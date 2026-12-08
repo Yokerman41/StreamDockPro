@@ -243,14 +243,37 @@ if errorlevel 1 (
 copy /Y "%BUILD_TMP%\app_out\StreamDockWinUI.exe" "%DIST_DIR%\StreamDockPro.exe" >nul
 
 echo.
-echo [5/5] Creando Instalador Grafico con Icono (StreamDockPro_Instalador.exe)...
+echo [5/5] Creando Instalador Grafico con Icono y ADB USB (StreamDockPro_Instalador.exe)...
+
+:: Localizar adb.exe + DLLs oficiales de Android Platform Tools para incluirlos comprimidos en el instalador
+set "ADB_SRC_DIR="
+if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" (
+    set "ADB_SRC_DIR=%LOCALAPPDATA%\Android\Sdk\platform-tools"
+) else (
+    for /f "delims=" %%A in ('where adb 2^>nul') do (
+        if not defined ADB_SRC_DIR set "ADB_SRC_DIR=%%~dpA"
+    )
+)
+set "ADB_ZIP=%BUILD_TMP%\adb_bundle.zip"
+if defined ADB_SRC_DIR (
+    if "!ADB_SRC_DIR:~-1!"=="\" set "ADB_SRC_DIR=!ADB_SRC_DIR:~0,-1!"
+    if exist "!ADB_SRC_DIR!\adb.exe" if exist "!ADB_SRC_DIR!\AdbWinApi.dll" if exist "!ADB_SRC_DIR!\AdbWinUsbApi.dll" (
+        echo   - Empaquetando ADB USB ^(adb.exe + AdbWinApi.dll + AdbWinUsbApi.dll^)...
+        powershell -NoProfile -Command "Compress-Archive -Path '!ADB_SRC_DIR!\adb.exe','!ADB_SRC_DIR!\AdbWinApi.dll','!ADB_SRC_DIR!\AdbWinUsbApi.dll' -DestinationPath '%ADB_ZIP%' -CompressionLevel Optimal -Force"
+    )
+)
+if not exist "%ADB_ZIP%" (
+    echo   [AVISO] No se encontro adb.exe para empaquetar; el instalador se creara sin ADB integrado.
+)
 
 set "INSTALLER_CS=%BUILD_TMP%\InstallerProgram.cs"
+setlocal DisableDelayedExpansion
 (
 echo using System;
 echo using System.Diagnostics;
 echo using System.Drawing;
 echo using System.IO;
+echo using System.IO.Compression;
 echo using System.Reflection;
 echo using System.Windows.Forms;
 echo.
@@ -270,12 +293,12 @@ echo         private CheckBox chkLaunch;
 echo.
 echo         public InstallerForm^(^)
 echo         {
-echo             Text = "Instalador de Stream Dock Pro (Servidor Rust + Editor PC)";
-echo             Size = new Size^(480, 310^);
+echo             Text = "Instalador de Stream Dock Pro (Servidor Rust + Editor PC + ADB)";
+echo             Size = new Size^(480, 315^);
 echo             FormBorderStyle = FormBorderStyle.FixedDialog;
 echo             MaximizeBox = false;
 echo             StartPosition = FormStartPosition.CenterScreen;
-echo             BackColor = Color.FromArgb^(17, 17, 27^);
+echo             BackColor = Color.FromArgb^(22, 22, 24^);
 echo             ForeColor = Color.White;
 echo             try { Icon = Icon.ExtractAssociatedIcon^(Application.ExecutablePath^); } catch { }
 echo.
@@ -283,16 +306,16 @@ echo             var lblTitle = new Label
 echo             {
 echo                 Text = "Stream Dock Pro",
 echo                 Font = new Font^("Segoe UI", 18, FontStyle.Bold^),
-echo                 ForeColor = Color.FromArgb^(137, 180, 250^),
+echo                 ForeColor = Color.FromArgb^(10, 132, 255^),
 echo                 Location = new Point^(24, 20^),
 echo                 AutoSize = true
 echo             };
 echo.
 echo             var lblDesc = new Label
 echo             {
-echo                 Text = "Este instalador configura el Servidor Rust silencioso y el Editor de PC\nen un solo paquete sin ventanas de consola (CMD).",
+echo                 Text = "Este instalador configura el Servidor Rust silencioso, el Editor de PC\ny ADB USB integrado en un solo paquete sin ventanas de consola (CMD).",
 echo                 Font = new Font^("Segoe UI", 9.5f^),
-echo                 ForeColor = Color.FromArgb^(166, 173, 200^),
+echo                 ForeColor = Color.FromArgb^(152, 152, 159^),
 echo                 Location = new Point^(26, 60^),
 echo                 Size = new Size^(420, 42^)
 echo             };
@@ -302,8 +325,8 @@ echo             {
 echo                 Text = "Crear acceso directo en el Escritorio y Menu Inicio",
 echo                 Checked = true,
 echo                 Font = new Font^("Segoe UI", 9.5f^),
-echo                 ForeColor = Color.FromArgb^(205, 214, 244^),
-echo                 Location = new Point^(28, 112^),
+echo                 ForeColor = Color.FromArgb^(245, 245, 247^),
+echo                 Location = new Point^(28, 114^),
 echo                 AutoSize = true
 echo             };
 echo.
@@ -312,14 +335,14 @@ echo             {
 echo                 Text = "Iniciar Stream Dock Pro al finalizar la instalacion",
 echo                 Checked = true,
 echo                 Font = new Font^("Segoe UI", 9.5f^),
-echo                 ForeColor = Color.FromArgb^(205, 214, 244^),
-echo                 Location = new Point^(28, 140^),
+echo                 ForeColor = Color.FromArgb^(245, 245, 247^),
+echo                 Location = new Point^(28, 142^),
 echo                 AutoSize = true
 echo             };
 echo.
 echo             progressBar = new ProgressBar
 echo             {
-echo                 Location = new Point^(28, 175^),
+echo                 Location = new Point^(28, 177^),
 echo                 Size = new Size^(410, 18^),
 echo                 Style = ProgressBarStyle.Continuous,
 echo                 Value = 0
@@ -329,8 +352,8 @@ echo             lblStatus = new Label
 echo             {
 echo                 Text = "Listo para instalar.",
 echo                 Font = new Font^("Segoe UI", 9f^),
-echo                 ForeColor = Color.FromArgb^(166, 227, 161^),
-echo                 Location = new Point^(28, 198^),
+echo                 ForeColor = Color.FromArgb^(48, 209, 88^),
+echo                 Location = new Point^(28, 200^),
 echo                 Size = new Size^(410, 20^)
 echo             };
 echo.
@@ -338,10 +361,10 @@ echo             btnInstall = new Button
 echo             {
 echo                 Text = "Instalar Stream Dock Pro",
 echo                 Font = new Font^("Segoe UI", 10.5f, FontStyle.Bold^),
-echo                 BackColor = Color.FromArgb^(137, 180, 250^),
-echo                 ForeColor = Color.FromArgb^(17, 17, 27^),
+echo                 BackColor = Color.FromArgb^(10, 132, 255^),
+echo                 ForeColor = Color.White,
 echo                 FlatStyle = FlatStyle.Flat,
-echo                 Location = new Point^(28, 224^),
+echo                 Location = new Point^(28, 226^),
 echo                 Size = new Size^(410, 38^),
 echo                 Cursor = Cursors.Hand
 echo             };
@@ -362,7 +385,7 @@ echo         {
 echo             try
 echo             {
 echo                 btnInstall.Enabled = false;
-echo                 progressBar.Value = 20;
+echo                 progressBar.Value = 15;
 echo                 lblStatus.Text = "Cerrando procesos previos...";
 echo                 Application.DoEvents^(^);
 echo.
@@ -370,15 +393,32 @@ echo                 foreach ^(var p in Process.GetProcessesByName^("StreamDockW
 echo                 foreach ^(var p in Process.GetProcessesByName^("StreamDockPro"^)^) { try { p.Kill^(^); p.WaitForExit^(1000^); } catch { } }
 echo                 foreach ^(var p in Process.GetProcessesByName^("pc-companion-rust"^)^) { try { p.Kill^(^); p.WaitForExit^(1000^); } catch { } }
 echo.
-echo                 progressBar.Value = 50;
+echo                 string installDir = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.LocalApplicationData^), "Programs", "StreamDockPro"^);
+echo                 string adbDir = Path.Combine^(installDir, "adb"^);
+echo                 Directory.CreateDirectory^(installDir^);
+echo.
+echo                 foreach ^(var p in Process.GetProcessesByName^("adb"^)^)
+echo                 {
+echo                     try
+echo                     {
+echo                         string fn = p.MainModule != null ? p.MainModule.FileName : "";
+echo                         if ^(fn.StartsWith^(adbDir, StringComparison.OrdinalIgnoreCase^)^)
+echo                         {
+echo                             p.Kill^(^);
+echo                             p.WaitForExit^(1000^);
+echo                         }
+echo                     }
+echo                     catch { }
+echo                 }
+echo.
+echo                 progressBar.Value = 45;
 echo                 lblStatus.Text = "Extrayendo Servidor Rust y Editor de PC...";
 echo                 Application.DoEvents^(^);
 echo.
-echo                 string installDir = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.LocalApplicationData^), "Programs", "StreamDockPro"^);
-echo                 Directory.CreateDirectory^(installDir^);
 echo                 string targetExe = Path.Combine^(installDir, "StreamDockPro.exe"^);
+echo                 var asm = Assembly.GetExecutingAssembly^(^);
 echo.
-echo                 using ^(var stream = Assembly.GetExecutingAssembly^(^).GetManifestResourceStream^("StreamDockProPayload.exe"^)^)
+echo                 using ^(var stream = asm.GetManifestResourceStream^("StreamDockProPayload.exe"^)^)
 echo                 {
 echo                     using ^(var fs = new FileStream^(targetExe, FileMode.Create, FileAccess.Write^)^)
 echo                     {
@@ -386,7 +426,35 @@ echo                         stream.CopyTo^(fs^);
 echo                     }
 echo                 }
 echo.
-echo                 progressBar.Value = 80;
+echo                 progressBar.Value = 68;
+echo                 using ^(var adbStream = asm.GetManifestResourceStream^("AdbBundle.zip"^)^)
+echo                 {
+echo                     if ^(adbStream != null^)
+echo                     {
+echo                         lblStatus.Text = "Instalando ADB para conexion USB automatica...";
+echo                         Application.DoEvents^(^);
+echo                         Directory.CreateDirectory^(adbDir^);
+echo                         using ^(var archive = new ZipArchive^(adbStream, ZipArchiveMode.Read^)^)
+echo                         {
+echo                             foreach ^(var entry in archive.Entries^)
+echo                             {
+echo                                 if ^(string.IsNullOrEmpty^(entry.Name^)^) continue;
+echo                                 string destPath = Path.Combine^(adbDir, entry.Name^);
+echo                                 try
+echo                                 {
+echo                                     using ^(var es = entry.Open^(^)^)
+echo                                     using ^(var dfs = new FileStream^(destPath, FileMode.Create, FileAccess.Write^)^)
+echo                                     {
+echo                                         es.CopyTo^(dfs^);
+echo                                     }
+echo                                 }
+echo                                 catch { }
+echo                             }
+echo                         }
+echo                     }
+echo                 }
+echo.
+echo                 progressBar.Value = 85;
 echo                 if ^(chkDesktop.Checked^)
 echo                 {
 echo                     lblStatus.Text = "Creando accesos directos...";
@@ -443,13 +511,30 @@ echo         }
 echo     }
 echo }
 ) > "%INSTALLER_CS%"
+endlocal
 
-"%CSC_EXE%" /nologo /target:winexe /optimize+ ^
-    /win32icon:"%ICON_PATH%" ^
-    /out:"%DIST_DIR%\StreamDockPro_Instalador.exe" ^
-    /resource:"%DIST_DIR%\StreamDockPro.exe",StreamDockProPayload.exe ^
-    /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll ^
-    "%INSTALLER_CS%"
+if exist "%ADB_ZIP%" (
+    "%CSC_EXE%" /nologo /target:winexe /optimize+ ^
+        /win32icon:"%ICON_PATH%" ^
+        /out:"%DIST_DIR%\StreamDockPro_Instalador.exe" ^
+        /resource:"%DIST_DIR%\StreamDockPro.exe",StreamDockProPayload.exe ^
+        /resource:"%ADB_ZIP%",AdbBundle.zip ^
+        /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll ^
+        "%INSTALLER_CS%"
+) else (
+    "%CSC_EXE%" /nologo /target:winexe /optimize+ ^
+        /win32icon:"%ICON_PATH%" ^
+        /out:"%DIST_DIR%\StreamDockPro_Instalador.exe" ^
+        /resource:"%DIST_DIR%\StreamDockPro.exe",StreamDockProPayload.exe ^
+        /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll ^
+        "%INSTALLER_CS%"
+)
+
+if errorlevel 1 (
+    echo [ERROR] Fallo la compilacion del instalador grafico.
+    pause
+    exit /b 1
+)
 
 rmdir /S /Q "%BUILD_TMP%" >nul 2>&1
 
