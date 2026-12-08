@@ -13,6 +13,7 @@ class ConnectionSettingsManager(context: Context) {
         private const val KEY_MODE = "connection_mode"
         private const val KEY_LAST_IP = "last_known_ip"
         private const val KEY_LAST_PORT = "last_known_port"
+        private const val KEY_PAIRING_PIN = "pairing_pin"
 
         const val MODE_USB = "USB"
         const val MODE_WIFI = "WIFI"
@@ -39,5 +40,13 @@ class ConnectionSettingsManager(context: Context) {
 
     fun getLastKnownPort(): Int {
         return prefs.getInt(KEY_LAST_PORT, AppConfig.SERVER_PORT)
+    }
+
+    fun setPairingPin(pin: String) {
+        prefs.edit { putString(KEY_PAIRING_PIN, pin.trim()) }
+    }
+
+    fun getPairingPin(): String {
+        return prefs.getString(KEY_PAIRING_PIN, "")?.trim().orEmpty()
     }
 }

@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -70,9 +71,13 @@ import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Button as ButtonModel
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
+import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.VoicemeeterState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+private const val SLIDER_REMOTE_SYNC_GRACE_MS = 400L
 
 @Composable
 fun GridScreen(
@@ -80,6 +85,8 @@ fun GridScreen(
     isLandscape: Boolean = false,
     isEditMode: Boolean = false,
     isConsoleMode: Boolean = false,
+    audioState: AudioState? = null,
+    voicemeeterState: VoicemeeterState? = null,
     onButtonPress: (position: Int) -> Unit,
     onCreatePage: (String, Int, Int) -> Unit,
     onSelectPage: (String) -> Unit,
@@ -98,7 +105,33 @@ fun GridScreen(
     var lastPcSendTime by remember { mutableLongStateOf(0L) }
     var lastSpotifySendTime by remember { mutableLongStateOf(0L) }
     val vmSliderPercents = remember { mutableStateMapOf<String, Int>() }
-    var lastVmSendTime by remember { mutableLongStateOf(0L) }
+    val lastVmSendTimes = remember { mutableMapOf<String, Long>() }
+
+    // Sincronizar los faders de volumen con el volumen real de Windows y Spotify
+    LaunchedEffect(audioState) {
+        val state = audioState ?: return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (now - lastPcSendTime > SLIDER_REMOTE_SYNC_GRACE_MS) {
+            pcVolumePercent = state.pcVolumePercent.coerceIn(0, 100)
+        }
+        if (now - lastSpotifySendTime > SLIDER_REMOTE_SYNC_GRACE_MS) {
+            spotifyVolumePercent = state.spotifyVolumePercent.coerceIn(0, 100)
+        }
+    }
+
+    // Sincronizar faders Voicemeeter con las ganancias reales de cada Strip
+    LaunchedEffect(voicemeeterState) {
+        val state = voicemeeterState ?: return@LaunchedEffect
+        if (!state.connected) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        state.strips.forEach { strip ->
+            val key = "VOLUME_SLIDER_VM_STRIP${strip.index}"
+            val lastSent = lastVmSendTimes[key] ?: 0L
+            if (now - lastSent > SLIDER_REMOTE_SYNC_GRACE_MS) {
+                vmSliderPercents[key] = strip.gainPercent()
+            }
+        }
+    }
 
     val updatePcVolume: (Int, Boolean) -> Unit = { newPct, forceSend ->
         val clamped = newPct.coerceIn(0, 100)
@@ -124,8 +157,9 @@ fun GridScreen(
         val clamped = newPct.coerceIn(0, 100)
         vmSliderPercents[actionKey] = clamped
         val now = System.currentTimeMillis()
-        if (forceSend || now - lastVmSendTime >= 45L) {
-            lastVmSendTime = now
+        val lastSent = lastVmSendTimes[actionKey] ?: 0L
+        if (forceSend || now - lastSent >= 45L) {
+            lastVmSendTimes[actionKey] = now
             onQuickAction("VOICEMEETER", "$actionKey:$clamped")
         }
     }
@@ -596,6 +630,9 @@ private fun VerticalVolumeFaderBar(
 ) {
     val haptic = LocalHapticFeedback.current
     var lastHapticStep by remember { mutableIntStateOf(volumePercent / 5) }
+    val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
+    val currentOnEditClick by rememberUpdatedState(onEditClick)
+    val currentVolumePercent by rememberUpdatedState(volumePercent)
 
     Column(
         modifier = Modifier
@@ -656,29 +693,29 @@ private fun VerticalVolumeFaderBar(
                     detectTapGestures(
                         onTap = { offset ->
                             if (isEditMode) {
-                                onEditClick()
+                                currentOnEditClick()
                             } else {
                                 val h = size.height.toFloat().coerceAtLeast(1f)
                                 val ratio = 1f - (offset.y / h).coerceIn(0f, 1f)
                                 val pct = (ratio * 100f).roundToInt().coerceIn(0, 100)
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onVolumeChange(pct, true)
+                                currentOnVolumeChange(pct, true)
                             }
                         },
                         onLongPress = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onEditClick()
+                            currentOnEditClick()
                         },
                     )
                 }
                 .pointerInput(Unit) {
-                    var currentDragPct = volumePercent
+                    var currentDragPct = currentVolumePercent
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
                             val h = size.height.toFloat().coerceAtLeast(1f)
                             val ratio = 1f - (offset.y / h).coerceIn(0f, 1f)
                             currentDragPct = (ratio * 100f).roundToInt().coerceIn(0, 100)
-                            onVolumeChange(currentDragPct, false)
+                            currentOnVolumeChange(currentDragPct, false)
                         },
                         onVerticalDrag = { change, _ ->
                             change.consume()
@@ -691,10 +728,10 @@ private fun VerticalVolumeFaderBar(
                                 lastHapticStep = step
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            onVolumeChange(pct, false)
+                            currentOnVolumeChange(pct, false)
                         },
                         onDragEnd = {
-                            onVolumeChange(currentDragPct, true)
+                            currentOnVolumeChange(currentDragPct, true)
                         },
                     )
                 },

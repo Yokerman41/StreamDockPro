@@ -1,0 +1,777 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
+using StreamDockWinUI.Models;
+using StreamDockWinUI.Services;
+using Application = System.Windows.Application;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+
+namespace StreamDockWinUI.ViewModels
+{
+    public partial class MainViewModel
+    {
+        private void LoadObsSettings()
+        {
+            _isLoadingObsSettings = true;
+            try
+            {
+                var saved = ObsSettingsStorage.Load();
+                ObsHost = saved.Host;
+                ObsPort = saved.Port.ToString();
+                ObsPassword = saved.Password;
+            }
+            finally
+            {
+                _isLoadingObsSettings = false;
+            }
+        }
+
+        private Task SyncObsConfigToServerAsync()
+        {
+            int portNumber = int.TryParse(ObsPort, out var p) && p > 0 ? p : 4455;
+            return _webSocketService.SendMessageAsync(new
+            {
+                type = "obs_config",
+                uuid = SelectedClientUuid,
+                payload = new
+                {
+                    host = ObsHost,
+                    port = portNumber,
+                    password = ObsPassword
+                }
+            });
+        }
+
+        private void SaveAndSyncObsConfig()
+        {
+            int portNumber = int.TryParse(ObsPort, out var p) && p > 0 ? p : 4455;
+            if (!_isLoadingObsSettings)
+            {
+                ObsSettingsStorage.Save(new ObsConnectionSettings
+                {
+                    Host = string.IsNullOrWhiteSpace(ObsHost) ? "127.0.0.1" : ObsHost.Trim(),
+                    Port = portNumber,
+                    Password = ObsPassword ?? string.Empty
+                });
+            }
+
+            _ = SyncObsConfigToServerAsync();
+        }
+
+        public async Task SwapButtonsDirectAsync(ButtonModel source, ButtonModel target)
+        {
+            if (source == null || target == null || source == target) return;
+            if (source.ProfileId != target.ProfileId) return;
+
+            int fromPos = source.Position;
+            int toPos = target.Position;
+
+            source.Position = toPos;
+            source.Id = $"btn-{source.ProfileId}-{toPos}";
+
+            target.Position = fromPos;
+            target.Id = $"btn-{target.ProfileId}-{fromPos}";
+
+            UpdateVisibleButtons();
+            SelectButton(source);
+            await SyncFullWorkspace();
+            StatusMessage = $"✓ Botón #{fromPos + 1} intercambiado con #{toPos + 1}";
+        }
+
+        public void StartMoveButton(ButtonModel? button)
+        {
+            if (button == null) return;
+
+            foreach (var b in _allButtons)
+            {
+                b.IsMoving = false;
+            }
+
+            MovingButton = button;
+            button.IsMoving = true;
+            StatusMessage = $"🔄 Modo Mover activado para Botón #{button.Position + 1}: haz clic en otro botón para cambiarlo de posición";
+        }
+
+        [RelayCommand]
+        public void SelectButton(ButtonModel? button)
+        {
+            if (button == null) return;
+
+            if (MovingButton != null)
+            {
+                var source = MovingButton;
+                source.IsMoving = false;
+                MovingButton = null;
+
+                if (source != button && source.ProfileId == button.ProfileId)
+                {
+                    int fromPos = source.Position;
+                    int toPos = button.Position;
+
+                    source.Position = toPos;
+                    source.Id = $"btn-{source.ProfileId}-{toPos}";
+
+                    button.Position = fromPos;
+                    button.Id = $"btn-{button.ProfileId}-{fromPos}";
+
+                    UpdateVisibleButtons();
+                    _ = SyncFullWorkspace();
+                    StatusMessage = $"✓ Botón movido de #{fromPos + 1} a #{toPos + 1}";
+                    return;
+                }
+            }
+
+            foreach (var b in GridButtons)
+            {
+                b.IsSelected = false;
+            }
+
+            button.IsSelected = true;
+            SelectedButton = button;
+            SelectedCategoryTab = InferCategoryTab(button);
+            StatusMessage = $"Configurando Botón #{button.Position + 1}";
+        }
+
+        [RelayCommand]
+        public void SelectActionType(string? categoryTab)
+        {
+            if (string.IsNullOrWhiteSpace(categoryTab)) return;
+
+            SelectedCategoryTab = categoryTab;
+
+            if (categoryTab == "SPOTIFY")
+            {
+                IsSpotifyInstalled = SpotifyController.IsSpotifyInstalled();
+            }
+            else if (categoryTab == "OBS_SCENE_SWITCH" && ObsScenes.Count == 0 && !IsObsScanning)
+            {
+                _ = ScanObsWebSocketAsync();
+            }
+
+            // Si el botón aún está vacío (NONE), asignamos el ActionType base sin sobrescribir etiquetas existentes
+            if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType)))
+            {
+                SelectedButton.ActionType = categoryTab switch
+                {
+                    "AUDIO_PC" or "SPOTIFY" => "MEDIA_CONTROL",
+                    "WINDOWS" => "LAUNCH_APP",
+                    _ => categoryTab
+                };
+            }
+
+            StatusMessage = $"Categoría abierta: {categoryTab}";
+        }
+
+        [RelayCommand]
+        public void SelectColorPreset(string? hexColor)
+        {
+            if (SelectedButton == null || string.IsNullOrWhiteSpace(hexColor)) return;
+            SelectedButton.BackgroundColor = hexColor;
+            StatusMessage = $"🎨 Color del botón cambiado a {hexColor}";
+        }
+
+        [RelayCommand]
+        public void SelectNavigateProfile(ProfileModel? targetProfile)
+        {
+            if (SelectedButton == null || targetProfile == null) return;
+            SelectedButton.ActionType = "NAVIGATE";
+            SelectedButton.ActionValue = targetProfile.Id;
+            SelectedButton.Label = targetProfile.Name;
+            SelectedButton.IconName = "folder";
+            SelectedButton.IconImage = null;
+            SelectedButton.BackgroundColor = "#4F46E5";
+            StatusMessage = $"📄 Botón configurado para ir a la página '{targetProfile.Name}'";
+        }
+
+        [RelayCommand]
+        public async Task ScanObsWebSocketAsync()
+        {
+            if (IsObsScanning) return;
+            IsObsScanning = true;
+            int portNumber = int.TryParse(ObsPort, out var p) ? p : 4455;
+            ObsScanStatus = $"Escaneando escenas y fuentes de OBS en ws://{ObsHost}:{portNumber}...";
+
+            try
+            {
+                // Guardar en disco y sincronizar configuración de OBS con el servidor Rust
+                SaveAndSyncObsConfig();
+
+                var scanResult = await ObsWebSocketClient.ScanAsync(ObsHost, portNumber, ObsPassword);
+
+                Application.Current?.Dispatcher?.Invoke(() =>
+                {
+                    ObsScenes.Clear();
+                    ObsSources.Clear();
+
+                    if (scanResult.Success)
+                    {
+                        foreach (var scene in scanResult.Scenes)
+                        {
+                            ObsScenes.Add(scene);
+                        }
+                        foreach (var source in scanResult.Sources)
+                        {
+                            ObsSources.Add(source);
+                        }
+
+                        OnPropertyChanged(nameof(HasObsScenes));
+                        OnPropertyChanged(nameof(HasObsSources));
+
+                        ObsScanStatus = scanResult.Message;
+                        StatusMessage = scanResult.Message;
+
+                        if (SelectedButton != null &&
+                            SelectedButton.ActionType == "OBS_SCENE_SWITCH" &&
+                            ObsScenes.Count > 0 &&
+                            (string.IsNullOrWhiteSpace(SelectedButton.ActionValue) || SelectedButton.ActionValue == "Escena Principal"))
+                        {
+                            SelectObsItem(ObsScenes.First());
+                        }
+                    }
+                    else
+                    {
+                        OnPropertyChanged(nameof(HasObsScenes));
+                        OnPropertyChanged(nameof(HasObsSources));
+                        ObsScanStatus = scanResult.Message;
+                        StatusMessage = scanResult.Message;
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                ObsScanStatus = $"Error al escanear OBS: {ex.Message}";
+                StatusMessage = ObsScanStatus;
+            }
+            finally
+            {
+                IsObsScanning = false;
+            }
+        }
+
+        [RelayCommand]
+        public void SelectObsItem(ObsPresetItem? item)
+        {
+            if (SelectedButton == null || item == null) return;
+
+            SelectedButton.ActionType = "OBS_SCENE_SWITCH";
+            SelectedButton.ActionValue = item.ActionValue;
+            SelectedButton.Label = item.ButtonLabel;
+            SelectedButton.IconName = item.ButtonIconName;
+            SelectedButton.BackgroundColor = item.ButtonBgColor;
+
+            StatusMessage = $"✓ OBS seleccionado: {item.Title} ({item.Subtitle})";
+        }
+
+        [RelayCommand]
+        public void SelectActionPreset(string? presetValue)
+        {
+            if (SelectedButton == null || string.IsNullOrWhiteSpace(presetValue)) return;
+
+            // Determinar automáticamente el ActionType del protocolo según el preset elegido
+            if (presetValue is "PLAY_PAUSE" or "PREV_TRACK" or "NEXT_TRACK" or "VOLUME_UP" or "VOLUME_DOWN" or "VOLUME_MUTE" or "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY" ||
+                presetValue.StartsWith("SPOTIFY_", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedButton.ActionType = "MEDIA_CONTROL";
+                SelectedButton.IconImage = null;
+            }
+            else if (presetValue is "WIN_MINIMIZE" or "WIN_MAXIMIZE" or "WIN_CLOSE")
+            {
+                SelectedButton.ActionType = "LAUNCH_APP";
+                SelectedButton.IconImage = null;
+            }
+            else if (presetValue is "LOCK_WORKSTATION" or "SLEEP" or "SHUTDOWN" or "REBOOT" or "SHOW_DESKTOP")
+            {
+                SelectedButton.ActionType = "SYSTEM_COMMAND";
+                SelectedButton.IconImage = null;
+            }
+            else if (presetValue is "Escena Principal" or "START_RECORD" or "START_STREAM" or "TOGGLE_MUTE")
+            {
+                SelectedButton.ActionType = "OBS_SCENE_SWITCH";
+                SelectedButton.IconImage = null;
+            }
+            else if (SelectedCategoryTab == "VOICEMEETER" ||
+                     presetValue.StartsWith("VOICEMEETER_", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("VOLUME_SLIDER_VM_", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("VM_", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedButton.ActionType = "VOICEMEETER";
+                SelectedButton.IconImage = null;
+            }
+            else if (SelectedCategoryTab == "KEYBOARD_HOTKEY" ||
+                     presetValue.Contains('+') ||
+                     presetValue is "CTRL+SHIFT+M" or "WIN+SHIFT+S" or "ALT+F4" or "CTRL+C" or "CTRL+V" or "ALT+TAB")
+            {
+                SelectedButton.ActionType = "KEYBOARD_HOTKEY";
+                SelectedButton.IconImage = null;
+            }
+
+            SelectedButton.ActionValue = presetValue;
+
+            if (SelectedButton.ActionType == "VOICEMEETER")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "VOICEMEETER_OUTPUT_A1" or "VOICEMEETER_TOGGLE:Bus[0].Mute" => "Salida A1",
+                    "VOICEMEETER_OUTPUT_A2" or "VOICEMEETER_TOGGLE:Bus[1].Mute" => "Salida A2",
+                    "VOICEMEETER_OUTPUT_A3" or "VOICEMEETER_TOGGLE:Bus[2].Mute" => "Salida A3",
+                    "VOICEMEETER_OUTPUT_B1" or "VOICEMEETER_TOGGLE:Bus[3].Mute" => "Salida B1",
+                    "VOICEMEETER_OUTPUT_B2" or "VOICEMEETER_TOGGLE:Bus[4].Mute" => "Salida B2",
+
+                    "VOICEMEETER_TOGGLE:Strip[0].Mute" => "Mute Mic",
+                    "VOICEMEETER_TOGGLE:Strip[0].A1" => "Mic -> A1",
+                    "VOICEMEETER_TOGGLE:Strip[0].A2" => "Mic -> A2",
+                    "VOICEMEETER_TOGGLE:Strip[0].A3" => "Mic -> A3",
+                    "VOICEMEETER_TOGGLE:Strip[0].B1" => "Mic -> B1",
+                    "VOICEMEETER_TOGGLE:Strip[0].B2" => "Mic -> B2",
+                    "VOLUME_SLIDER_VM_STRIP0" => "Fader Mic",
+
+                    "VOICEMEETER_TOGGLE:Strip[3].Mute" => "Mute VAIO",
+                    "VOICEMEETER_TOGGLE:Strip[3].A1" => "VAIO -> A1",
+                    "VOICEMEETER_TOGGLE:Strip[3].A2" => "VAIO -> A2",
+                    "VOICEMEETER_TOGGLE:Strip[3].A3" => "VAIO -> A3",
+                    "VOICEMEETER_TOGGLE:Strip[3].B1" => "VAIO -> B1",
+                    "VOICEMEETER_TOGGLE:Strip[3].B2" => "VAIO -> B2",
+                    "VOLUME_SLIDER_VM_STRIP3" => "Fader VAIO",
+
+                    "VOICEMEETER_TOGGLE:Strip[4].Mute" => "Mute AUX",
+                    "VOICEMEETER_TOGGLE:Strip[4].A1" => "AUX -> A1",
+                    "VOICEMEETER_TOGGLE:Strip[4].A2" => "AUX -> A2",
+                    "VOICEMEETER_TOGGLE:Strip[4].A3" => "AUX -> A3",
+                    "VOICEMEETER_TOGGLE:Strip[4].B1" => "AUX -> B1",
+                    "VOICEMEETER_TOGGLE:Strip[4].B2" => "AUX -> B2",
+                    "VOLUME_SLIDER_VM_STRIP4" => "Fader AUX",
+
+                    "VOICEMEETER_RESTART" => "Reiniciar Audio",
+                    "VOICEMEETER_SHOW" => "Voicemeeter",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "VOICEMEETER_TOGGLE:Strip[0].Mute" => "mic_off",
+                    "VOICEMEETER_TOGGLE:Strip[0].A1" or "VOICEMEETER_TOGGLE:Strip[0].A2" or "VOICEMEETER_TOGGLE:Strip[0].A3" => "mic",
+                    "VOICEMEETER_TOGGLE:Strip[0].B1" or "VOICEMEETER_TOGGLE:Strip[0].B2" => "stream",
+                    "VOLUME_SLIDER_VM_STRIP0" or "VOLUME_SLIDER_VM_STRIP3" or "VOLUME_SLIDER_VM_STRIP4" => "vol_up",
+                    var s when s.StartsWith("VOICEMEETER_OUTPUT") => "vol_up",
+                    var s when s.Contains("Mute") => "mute",
+                    "VOICEMEETER_RESTART" => "power",
+                    "VOICEMEETER_SHOW" => "apps",
+                    _ => "settings"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    var s when s.Contains("Mute") => "#E74C3C",
+                    var s when s.StartsWith("VOICEMEETER_OUTPUT") => "#2ECC71",
+                    var s when s.StartsWith("VOLUME_SLIDER") => "#FFB86C",
+                    "VOICEMEETER_RESTART" => "#E67E22",
+                    _ => "#2A2A3C"
+                };
+            }
+            else if (SelectedButton.ActionType == "MEDIA_CONTROL")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "PLAY_PAUSE" => "Play / Pausa",
+                    "PREV_TRACK" => "Anterior",
+                    "NEXT_TRACK" => "Siguiente",
+                    "VOLUME_UP" => "Subir Vol.",
+                    "VOLUME_DOWN" => "Bajar Vol.",
+                    "VOLUME_MUTE" => "Silenciar Audio",
+                    "VOLUME_SLIDER_PC" => "Barra Vol. PC",
+                    "VOLUME_SLIDER_SPOTIFY" => "Barra Spotify",
+                    "SPOTIFY_PLAY_PAUSE" => "Spotify Play",
+                    "SPOTIFY_NEXT" => "Spotify Sig.",
+                    "SPOTIFY_PREV" => "Spotify Ant.",
+                    "SPOTIFY_VOL_UP" => "Spotify Vol+",
+                    "SPOTIFY_VOL_DOWN" => "Spotify Vol-",
+                    "SPOTIFY_MUTE" => "Spotify Mute",
+                    "SPOTIFY_OPEN" => "Spotify",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "PLAY_PAUSE" or "SPOTIFY_PLAY_PAUSE" => "play",
+                    "PREV_TRACK" or "SPOTIFY_PREV" => "prev",
+                    "NEXT_TRACK" or "SPOTIFY_NEXT" => "next",
+                    "VOLUME_UP" or "SPOTIFY_VOL_UP" or "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY" => "vol_up",
+                    "VOLUME_DOWN" or "SPOTIFY_VOL_DOWN" => "vol_down",
+                    "VOLUME_MUTE" or "SPOTIFY_MUTE" => "mute",
+                    "SPOTIFY_OPEN" => "play",
+                    _ => "play"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    "VOLUME_MUTE" or "SPOTIFY_MUTE" => "#E74C3C",
+                    "VOLUME_UP" => "#2ECC71",
+                    "VOLUME_DOWN" => "#E67E22",
+                    "VOLUME_SLIDER_PC" => "#7C3AED",
+                    "VOLUME_SLIDER_SPOTIFY" => "#1DB954",
+                    var s when s.StartsWith("SPOTIFY_") => "#1DB954",
+                    _ => "#9B59B6"
+                };
+
+                if (presetValue == "SPOTIFY_OPEN")
+                {
+                    var spotifyExe = SpotifyController.FindSpotifyExecutablePath();
+                    if (!string.IsNullOrWhiteSpace(spotifyExe))
+                    {
+                        SelectedButton.TryExtractIcon(spotifyExe);
+                    }
+                }
+            }
+            else if (SelectedButton.ActionType == "SYSTEM_COMMAND")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "LOCK_WORKSTATION" => "Bloquear PC",
+                    "SLEEP" => "Suspender PC",
+                    "SHUTDOWN" => "Apagar PC",
+                    "REBOOT" => "Reiniciar PC",
+                    "SHOW_DESKTOP" => "Escritorio",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "LOCK_WORKSTATION" => "lock",
+                    "SHOW_DESKTOP" => "computer",
+                    _ => "power"
+                };
+                SelectedButton.BackgroundColor = presetValue == "SHOW_DESKTOP" ? "#3498DB" : "#E74C3C";
+            }
+            else if (SelectedButton.ActionType == "KEYBOARD_HOTKEY")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "CTRL+SHIFT+M" => "Mute Mic",
+                    "WIN+SHIFT+S" => "Captura",
+                    "ALT+F4" => "Cerrar App",
+                    "CTRL+C" => "Copiar",
+                    "CTRL+V" => "Pegar",
+                    "ALT+TAB" => "Cambiar App",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "CTRL+SHIFT+M" => "mic_off",
+                    "WIN+SHIFT+S" => "computer",
+                    "ALT+F4" => "error",
+                    _ => "keyboard"
+                };
+                SelectedButton.BackgroundColor = "#34495E";
+            }
+            else if (SelectedButton.ActionType == "OBS_SCENE_SWITCH")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "Escena Principal" => "OBS",
+                    "START_RECORD" => "Grabar",
+                    "START_STREAM" => "Stream",
+                    "TOGGLE_MUTE" => "Mute Mic",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "START_RECORD" => "record",
+                    "START_STREAM" => "stream",
+                    "TOGGLE_MUTE" => "mic_off",
+                    _ => "tv"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    "START_RECORD" => "#F38BA8",
+                    "START_STREAM" => "#A6E3A1",
+                    "TOGGLE_MUTE" => "#FAB387",
+                    _ => "#3498DB"
+                };
+            }
+            else if (SelectedButton.ActionType == "LAUNCH_APP")
+            {
+                SelectedButton.IconImage = null;
+                SelectedButton.Label = presetValue switch
+                {
+                    "WIN_MINIMIZE" => "Minimizar",
+                    "WIN_MAXIMIZE" => "Maximizar",
+                    "WIN_CLOSE" => "Cerrar Ventana",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "WIN_MINIMIZE" => "computer",
+                    "WIN_MAXIMIZE" => "apps",
+                    "WIN_CLOSE" => "error",
+                    _ => "launch"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    "WIN_MINIMIZE" => "#3498DB",
+                    "WIN_MAXIMIZE" => "#2ECC71",
+                    "WIN_CLOSE" => "#E74C3C",
+                    _ => "#2A2A3C"
+                };
+            }
+
+            RefreshProfileVolumeBarsState();
+            if (presetValue is "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY")
+            {
+                _ = SaveButtonConfiguration();
+                StatusMessage = $"🎚️ Barra deslizante '{SelectedButton.Label}' agregada al espacio de volumen del perfil";
+            }
+            else
+            {
+                StatusMessage = $"✓ Acción seleccionada: {SelectedButton.Label} ({presetValue})";
+            }
+        }
+
+        [RelayCommand]
+        public void BrowseFile()
+        {
+            if (SelectedButton == null) return;
+
+            var dialog = new OpenFileDialog
+            {
+                Title = "Seleccionar Ejecutable o Acceso Directo",
+                Filter = "Aplicaciones y Accesos Directos (*.exe;*.lnk;*.bat)|*.exe;*.lnk;*.bat|Todos los Archivos (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                var filePath = dialog.FileName;
+                var fileName = Path.GetFileNameWithoutExtension(filePath);
+
+                SelectedButton.ActionType = "LAUNCH_APP";
+                SelectedButton.ActionValue = filePath;
+                SelectedButton.Label = fileName;
+                SelectedButton.BackgroundColor = "#2A2A3C";
+                SelectedButton.TryExtractIcon(filePath);
+
+                StatusMessage = $"✓ Archivo seleccionado: {fileName}";
+            }
+        }
+
+        [RelayCommand]
+        public async Task ExecuteSelectedAction()
+        {
+            if (SelectedButton == null || string.IsNullOrWhiteSpace(SelectedButton.ActionValue)) return;
+
+            try
+            {
+                if (SelectedButton.ActionType == "NAVIGATE")
+                {
+                    var targetProfile = Profiles.FirstOrDefault(p =>
+                        string.Equals(p.Id, SelectedButton.ActionValue.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Name, SelectedButton.ActionValue.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (targetProfile != null)
+                    {
+                        SelectedProfile = targetProfile;
+                        StatusMessage = $"📄 Navegado al perfil '{targetProfile.Name}'";
+                    }
+                    return;
+                }
+
+                if (SelectedButton.ActionType == "MEDIA_CONTROL" &&
+                    SpotifyController.IsSpotifyAction(SelectedButton.ActionValue))
+                {
+                    var (ok, msg) = SpotifyController.ExecuteAction(SelectedButton.ActionValue);
+                    StatusMessage = ok ? $"▶ Spotify: {msg}" : $"⚠️ Spotify: {msg}";
+                    return;
+                }
+
+                if ((SelectedButton.ActionType == "LAUNCH_APP" || SelectedButton.ActionType == "SYSTEM_COMMAND") &&
+                    WindowController.IsWindowAction(SelectedButton.ActionValue))
+                {
+                    var (ok, msg) = WindowController.ExecuteWindowAction(SelectedButton.ActionValue);
+                    StatusMessage = ok ? $"▶ Ventana: {msg}" : $"⚠️ Ventana: {msg}";
+                    return;
+                }
+
+                if (SelectedButton.ActionType == "OBS_SCENE_SWITCH")
+                {
+                    int portNumber = int.TryParse(ObsPort, out var p) ? p : 4455;
+                    var (ok, msg) = await ObsWebSocketClient.ExecuteActionAsync(
+                        ObsHost,
+                        portNumber,
+                        ObsPassword,
+                        SelectedButton.ActionValue
+                    );
+                    StatusMessage = ok ? $"▶ OBS: {msg}" : $"⚠️ OBS: {msg}";
+                    return;
+                }
+
+                var actionPayload = new
+                {
+                    type = "action",
+                    uuid = SelectedClientUuid,
+                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    payload = new
+                    {
+                        action_type = SelectedButton.ActionType,
+                        action_value = SelectedButton.ActionValue
+                    }
+                };
+
+                bool sentToServer = await _webSocketService.SendMessageAsync(actionPayload);
+                if (sentToServer)
+                {
+                    // El servidor Rust es el ejecutor único: evita doble ejecución (Play/Pause doble o abrir la app 2 veces)
+                    StatusMessage = $"▶ Ejecutando acción en servidor: {SelectedButton.Label} ({SelectedButton.ActionValue})";
+                    return;
+                }
+
+                // Fallback local únicamente si el servidor Rust no está disponible
+                if (SelectedButton.ActionType == "MEDIA_CONTROL")
+                {
+                    byte vk = SelectedButton.ActionValue switch
+                    {
+                        "PLAY_PAUSE" => 0xB3,
+                        "NEXT_TRACK" => 0xB0,
+                        "PREV_TRACK" => 0xB1,
+                        "VOLUME_MUTE" => 0xAD,
+                        "VOLUME_DOWN" => 0xAE,
+                        "VOLUME_UP" => 0xAF,
+                        _ => 0
+                    };
+
+                    if (vk != 0)
+                    {
+                        keybd_event(vk, 0, 0, UIntPtr.Zero);
+                        keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                    }
+                }
+                else if (SelectedButton.ActionType == "SYSTEM_COMMAND" && SelectedButton.ActionValue == "LOCK_WORKSTATION")
+                {
+                    LockWorkStation();
+                }
+                else if (SelectedButton.ActionType == "SYSTEM_COMMAND" && SelectedButton.ActionValue.StartsWith("KILL_PROCESS:"))
+                {
+                    var pidStr = SelectedButton.ActionValue.Substring("KILL_PROCESS:".Length).Trim();
+                    if (int.TryParse(pidStr, out var pid))
+                    {
+                        try
+                        {
+                            using var proc = Process.GetProcessById(pid);
+                            proc.Kill();
+                            StatusMessage = $"✓ Proceso '{proc.ProcessName}' (PID {pid}) finalizado";
+                            return;
+                        }
+                        catch (Exception ex)
+                        {
+                            StatusMessage = $"⚠️ Error al finalizar proceso: {ex.Message}";
+                            return;
+                        }
+                    }
+                }
+                else if (SelectedButton.ActionType == "LAUNCH_APP")
+                {
+                    var processInfo = new ProcessStartInfo
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = $"/C start \"\" \"{SelectedButton.ActionValue}\"",
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    };
+                    Process.Start(processInfo);
+                }
+
+                StatusMessage = $"▶ Ejecutado localmente (servidor desconectado): {SelectedButton.Label} ({SelectedButton.ActionValue})";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error al ejecutar acción: {ex.Message}";
+            }
+        }
+
+        [RelayCommand]
+        public async Task SaveButtonConfiguration()
+        {
+            if (SelectedButton == null) return;
+
+            var syncPayload = new
+            {
+                type = "db_sync",
+                uuid = SelectedClientUuid,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                payload = new
+                {
+                    action = "update_button",
+                    button = new
+                    {
+                        id = SelectedButton.Id,
+                        profile_id = SelectedButton.ProfileId,
+                        position = SelectedButton.Position,
+                        label = SelectedButton.Label,
+                        action_type = SelectedButton.ActionType,
+                        action_value = SelectedButton.ActionValue,
+                        background_color = SelectedButton.BackgroundColor,
+                        icon_name = SelectedButton.IconName
+                    }
+                }
+            };
+
+            try
+            {
+                RefreshProfileVolumeBarsState();
+                await _webSocketService.SendMessageAsync(syncPayload);
+                StatusMessage = $"✓ Botón #{SelectedButton.Position + 1} guardado y sincronizado";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error al sincronizar: {ex.Message}";
+            }
+        }
+
+        [RelayCommand]
+        public async Task DeleteButtonConfiguration()
+        {
+            if (SelectedButton == null) return;
+
+            var profileId = SelectedButton.ProfileId;
+            var removedPosition = SelectedButton.Position;
+
+            // Compactar todos los botones configurados del perfil para que no queden huecos
+            var configuredInProfile = _allButtons
+                .Where(b => b.ProfileId == profileId && b.Position != removedPosition && b.IsConfigured)
+                .OrderBy(b => b.Position)
+                .ToList();
+
+            _allButtons.RemoveAll(b => b.ProfileId == profileId);
+
+            for (int pos = 0; pos < 20; pos++)
+            {
+                if (pos < configuredInProfile.Count)
+                {
+                    var item = configuredInProfile[pos];
+                    item.Position = pos;
+                    item.Id = $"btn-{profileId}-{pos}";
+                    _allButtons.Add(item);
+                }
+                else
+                {
+                    _allButtons.Add(new ButtonModel(pos, "")
+                    {
+                        Id = $"btn-{profileId}-{pos}",
+                        ProfileId = profileId,
+                        ActionType = "NONE",
+                        ActionValue = "",
+                        BackgroundColor = "#1E1E2E",
+                        IconName = "none",
+                        IconImage = null
+                    });
+                }
+            }
+
+            UpdateVisibleButtons();
+
+            try
+            {
+                await SyncFullWorkspace();
+                StatusMessage = $"🗑️ Botón #{removedPosition + 1} eliminado y cuadrícula reacomodada";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Error al eliminar botón: {ex.Message}";
+            }
+        }
+    }
+}

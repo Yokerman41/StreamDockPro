@@ -65,4 +65,23 @@ interface WorkspaceDao {
 
     @Query("DELETE FROM buttons WHERE profileId = :profileId AND position = :position")
     suspend fun deleteButton(profileId: String, position: Int)
+
+    @Query("UPDATE workspaces SET activeProfileId = :activeProfileId, version = :version WHERE clientUuid = :clientUuid")
+    suspend fun updateActiveProfile(clientUuid: String, activeProfileId: String, version: Long)
+
+    @Query("UPDATE workspaces SET version = :version WHERE clientUuid = :clientUuid")
+    suspend fun updateWorkspaceVersion(clientUuid: String, version: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertButton(button: ButtonEntity)
+
+    @Transaction
+    suspend fun upsertButtonAndVersion(
+        clientUuid: String,
+        version: Long,
+        button: ButtonEntity,
+    ) {
+        upsertButton(button)
+        updateWorkspaceVersion(clientUuid, version)
+    }
 }

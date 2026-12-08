@@ -65,10 +65,14 @@ fun ConfigurationScreen(
     discoveredServers: List<DiscoveryManager.DiscoveredServer>,
     onServerSelected: (String, Int) -> Unit,
     onUsbSelected: () -> Unit,
+    pairingPin: String = "",
+    onPairingPinChanged: (String) -> Unit = {},
 ) {
     var ip by remember { mutableStateOf("") }
+    var pinInput by remember(pairingPin) { mutableStateOf(pairingPin) }
     val clipboardManager = LocalClipboardManager.current
     val isConnected = connectionState == WebSocketClient.ConnectionState.CONNECTED
+    val isAuthRequired = connectionState == WebSocketClient.ConnectionState.AUTH_REQUIRED
 
     @Suppress("UnusedBoxWithConstraintsScope")
     BoxWithConstraints(
@@ -87,11 +91,19 @@ fun ConfigurationScreen(
         ) {
             // Live Connection Status Banner
             Surface(
-                color = if (isConnected) Color(0xFF0E231A) else Color(0xFF151822),
+                color = when {
+                    isConnected -> Color(0xFF0E231A)
+                    isAuthRequired -> Color(0xFF2B1418)
+                    else -> Color(0xFF151822)
+                },
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (isConnected) Color(0xFF00E676).copy(alpha = 0.6f) else Color(0xFF262B3D),
+                    when {
+                        isConnected -> Color(0xFF00E676).copy(alpha = 0.6f)
+                        isAuthRequired -> Color(0xFFFF5252).copy(alpha = 0.7f)
+                        else -> Color(0xFF262B3D)
+                    },
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -103,21 +115,35 @@ fun ConfigurationScreen(
                         modifier = Modifier
                             .size(12.dp)
                             .clip(CircleShape)
-                            .background(if (isConnected) Color(0xFF00E676) else Color(0xFFFF9800)),
+                            .background(
+                                when {
+                                    isConnected -> Color(0xFF00E676)
+                                    isAuthRequired -> Color(0xFFFF5252)
+                                    else -> Color(0xFFFF9800)
+                                },
+                            ),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (isConnected) "CONECTADO A TU PC" else "SIN CONEXIÓN ACTIVA",
-                            color = if (isConnected) Color(0xFF00E676) else Color.White,
+                            text = when {
+                                isConnected -> "CONECTADO A TU PC"
+                                isAuthRequired -> "PIN DE EMPAREJAMIENTO REQUERIDO"
+                                else -> "SIN CONEXIÓN ACTIVA"
+                            },
+                            color = when {
+                                isConnected -> Color(0xFF00E676)
+                                isAuthRequired -> Color(0xFFFF5252)
+                                else -> Color.White
+                            },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = if (isConnected) {
-                                "Modo activo: $currentMode • Los cambios se sincronizan en tiempo real"
-                            } else {
-                                "Elige WiFi (misma red) o Cable USB (Depuración USB) para vincular tu PC"
+                            text = when {
+                                isConnected -> "Modo activo: $currentMode • Los cambios se sincronizan en tiempo real"
+                                isAuthRequired -> "Tu PC exige un PIN para conexiones WiFi. Introdúcelo abajo y pulsa Guardar PIN."
+                                else -> "Elige WiFi (misma red) o Cable USB (Depuración USB) para vincular tu PC"
                             },
                             color = Color(0xFF9499B0),
                             fontSize = 11.sp,
@@ -160,6 +186,7 @@ fun ConfigurationScreen(
                                 }
                             },
                             onConnectIp = { rawIp ->
+                                onPairingPinChanged(pinInput)
                                 val parts = rawIp.trim().split(":", limit = 2)
                                 val host = parts[0].trim()
                                 val port = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: AppConfig.SERVER_PORT
@@ -167,6 +194,10 @@ fun ConfigurationScreen(
                                     onServerSelected(host, port)
                                 }
                             },
+                            pinInput = pinInput,
+                            onPinInputChange = { pinInput = it },
+                            onSavePin = { onPairingPinChanged(pinInput) },
+                            isAuthRequired = isAuthRequired,
                         )
                     }
                 }
@@ -194,6 +225,7 @@ fun ConfigurationScreen(
                         }
                     },
                     onConnectIp = { rawIp ->
+                        onPairingPinChanged(pinInput)
                         val parts = rawIp.trim().split(":", limit = 2)
                         val host = parts[0].trim()
                         val port = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: AppConfig.SERVER_PORT
@@ -201,6 +233,10 @@ fun ConfigurationScreen(
                             onServerSelected(host, port)
                         }
                     },
+                    pinInput = pinInput,
+                    onPinInputChange = { pinInput = it },
+                    onSavePin = { onPairingPinChanged(pinInput) },
+                    isAuthRequired = isAuthRequired,
                 )
             }
         }
@@ -337,11 +373,18 @@ private fun ManualIpConnectionCard(
     onIpChange: (String) -> Unit,
     onPasteIp: () -> Unit,
     onConnectIp: (String) -> Unit,
+    pinInput: String,
+    onPinInputChange: (String) -> Unit,
+    onSavePin: () -> Unit,
+    isAuthRequired: Boolean,
 ) {
     Surface(
         color = Color(0xFF151822),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFF262B3D)),
+        border = BorderStroke(
+            1.dp,
+            if (isAuthRequired) Color(0xFFFF5252).copy(alpha = 0.6f) else Color(0xFF262B3D),
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -396,6 +439,25 @@ private fun ManualIpConnectionCard(
                 placeholder = "192.168.1.15:8081",
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            StyledInput(
+                value = pinInput,
+                onValueChange = onPinInputChange,
+                label = "PIN de Seguridad LAN (opcional)",
+                placeholder = "Vacío si tu PC no usa PIN",
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (isAuthRequired) {
+                Spacer(modifier = Modifier.height(8.dp))
+                PrimaryActionButton(
+                    text = "APLICAR PIN Y REINTENTAR",
+                    onClick = onSavePin,
+                    containerColor = Color(0xFFE11D48),
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

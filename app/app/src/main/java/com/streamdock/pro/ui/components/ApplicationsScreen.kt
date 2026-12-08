@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,11 +48,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamdock.pro.network.dto.VoicemeeterState
+import com.streamdock.pro.network.websocket.WebSocketClient
 
 @Composable
 fun ApplicationsScreen(
+    connectionState: WebSocketClient.ConnectionState = WebSocketClient.ConnectionState.DISCONNECTED,
+    voicemeeterState: VoicemeeterState? = null,
+    onFetchVoicemeeterState: () -> Unit = {},
+    onToggleVoicemeeterParam: (String) -> Unit = {},
     onQuickAction: (actionType: String, actionValue: String) -> Unit,
 ) {
+    val isConnected = connectionState == WebSocketClient.ConnectionState.CONNECTED
+
+    LaunchedEffect(isConnected) {
+        if (isConnected) {
+            onFetchVoicemeeterState()
+        }
+    }
+
     @Suppress("UnusedBoxWithConstraintsScope")
     BoxWithConstraints(
         modifier = Modifier
@@ -77,7 +92,13 @@ fun ApplicationsScreen(
                         modifier = Modifier.weight(1.15f),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        VoicemeeterQuickCard(onQuickAction = onQuickAction)
+                        VoicemeeterQuickCard(
+                            isConnected = isConnected,
+                            voicemeeterState = voicemeeterState,
+                            onFetchVoicemeeterState = onFetchVoicemeeterState,
+                            onToggleVoicemeeterParam = onToggleVoicemeeterParam,
+                            onQuickAction = onQuickAction,
+                        )
                         SpotifyQuickCard(onQuickAction = onQuickAction)
                     }
                     Column(
@@ -90,7 +111,13 @@ fun ApplicationsScreen(
                 }
             } else {
                 // Portrait Single Column Layout
-                VoicemeeterQuickCard(onQuickAction = onQuickAction)
+                VoicemeeterQuickCard(
+                    isConnected = isConnected,
+                    voicemeeterState = voicemeeterState,
+                    onFetchVoicemeeterState = onFetchVoicemeeterState,
+                    onToggleVoicemeeterParam = onToggleVoicemeeterParam,
+                    onQuickAction = onQuickAction,
+                )
                 SpotifyQuickCard(onQuickAction = onQuickAction)
                 ActiveWindowQuickCard(onQuickAction = onQuickAction)
                 DesktopAndAudioQuickCard(onQuickAction = onQuickAction)
@@ -372,6 +399,10 @@ private fun QuickActionTile(
 
 @Composable
 private fun VoicemeeterQuickCard(
+    isConnected: Boolean,
+    voicemeeterState: VoicemeeterState?,
+    onFetchVoicemeeterState: () -> Unit,
+    onToggleVoicemeeterParam: (String) -> Unit,
     onQuickAction: (actionType: String, actionValue: String) -> Unit,
 ) {
     val routeStates = remember {
@@ -402,6 +433,58 @@ private fun VoicemeeterQuickCard(
         )
     }
 
+    // Sincronizar con el estado real que reporta Voicemeeter en la PC
+    LaunchedEffect(voicemeeterState) {
+        val state = voicemeeterState ?: return@LaunchedEffect
+        if (!state.connected) return@LaunchedEffect
+
+        val busByIndex = state.buses.associateBy { it.index }
+        busByIndex[0]?.let { routeStates["out_A1"] = !it.mute }
+        busByIndex[1]?.let { routeStates["out_A2"] = !it.mute }
+        busByIndex[2]?.let { routeStates["out_A3"] = !it.mute }
+        busByIndex[3]?.let { routeStates["out_B1"] = !it.mute }
+        busByIndex[4]?.let { routeStates["out_B2"] = !it.mute }
+
+        val stripByIndex = state.strips.associateBy { it.index }
+        stripByIndex[0]?.let { s ->
+            routeStates["mic_mute"] = s.mute
+            routeStates["mic_A1"] = s.a1
+            routeStates["mic_A2"] = s.a2
+            routeStates["mic_A3"] = s.a3
+            routeStates["mic_B1"] = s.b1
+            routeStates["mic_B2"] = s.b2
+        }
+        stripByIndex[3]?.let { s ->
+            routeStates["vaio_mute"] = s.mute
+            routeStates["vaio_A1"] = s.a1
+            routeStates["vaio_A2"] = s.a2
+            routeStates["vaio_A3"] = s.a3
+            routeStates["vaio_B1"] = s.b1
+            routeStates["vaio_B2"] = s.b2
+        }
+        stripByIndex[4]?.let { s ->
+            routeStates["aux_mute"] = s.mute
+            routeStates["aux_A1"] = s.a1
+            routeStates["aux_A2"] = s.a2
+            routeStates["aux_A3"] = s.a3
+            routeStates["aux_B1"] = s.b1
+            routeStates["aux_B2"] = s.b2
+        }
+    }
+
+    val vmLiveConnected = isConnected && voicemeeterState?.connected == true
+    val statusSubtitle = when {
+        !isConnected -> "Sin conexión con la PC"
+        vmLiveConnected -> "${voicemeeterState?.typeName?.ifBlank { "Voicemeeter" }} • Sincronizado en tiempo real"
+        voicemeeterState != null && !voicemeeterState.available -> "Voicemeeter no instalado en la PC"
+        else -> "Voicemeeter cerrado • toca aquí para refrescar"
+    }
+    val statusColor = when {
+        vmLiveConnected -> Color(0xFFA6E3A1)
+        isConnected -> Color(0xFFF9E2AF)
+        else -> Color(0xFFA6ADC8)
+    }
+
     Surface(
         color = Color(0xFF1E1A16),
         shape = RoundedCornerShape(16.dp),
@@ -416,7 +499,9 @@ private fun VoicemeeterQuickCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { if (isConnected) onFetchVoicemeeterState() },
                 ) {
                     Icon(
                         imageVector = Icons.Default.GraphicEq,
@@ -433,9 +518,11 @@ private fun VoicemeeterQuickCard(
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = "Matriz de Entradas y Salidas A1..B2",
-                            color = Color(0xFFA6ADC8),
+                            text = statusSubtitle,
+                            color = statusColor,
                             fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -484,13 +571,13 @@ private fun VoicemeeterQuickCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val outputs = listOf(
-                    Triple("out_A1", "A1", "VOICEMEETER_OUTPUT_A1"),
-                    Triple("out_A2", "A2", "VOICEMEETER_OUTPUT_A2"),
-                    Triple("out_A3", "A3", "VOICEMEETER_OUTPUT_A3"),
-                    Triple("out_B1", "B1", "VOICEMEETER_OUTPUT_B1"),
-                    Triple("out_B2", "B2", "VOICEMEETER_OUTPUT_B2"),
+                    Triple("out_A1", "A1", "Bus[0].Mute"),
+                    Triple("out_A2", "A2", "Bus[1].Mute"),
+                    Triple("out_A3", "A3", "Bus[2].Mute"),
+                    Triple("out_B1", "B1", "Bus[3].Mute"),
+                    Triple("out_B2", "B2", "Bus[4].Mute"),
                 )
-                outputs.forEach { (key, label, cmd) ->
+                outputs.forEach { (key, label, param) ->
                     val isActive = routeStates[key] ?: true
                     Surface(
                         color = if (isActive) Color(0xFF263321) else Color(0xFF2B181C),
@@ -500,7 +587,7 @@ private fun VoicemeeterQuickCard(
                             .weight(1f)
                             .clickable {
                                 routeStates[key] = !isActive
-                                onQuickAction("VOICEMEETER", cmd)
+                                onToggleVoicemeeterParam(param)
                             },
                     ) {
                         Column(
@@ -543,7 +630,7 @@ private fun VoicemeeterQuickCard(
                 onToggleMute = {
                     val m = !(routeStates["mic_mute"] ?: false)
                     routeStates["mic_mute"] = m
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[0].Mute")
+                    onToggleVoicemeeterParam("Strip[0].Mute")
                 },
                 busA1 = routeStates["mic_A1"] ?: false,
                 busA2 = routeStates["mic_A2"] ?: false,
@@ -554,7 +641,7 @@ private fun VoicemeeterQuickCard(
                     val k = "mic_$bus"
                     val cur = routeStates[k] ?: false
                     routeStates[k] = !cur
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[0].$bus")
+                    onToggleVoicemeeterParam("Strip[0].$bus")
                 },
             )
 
@@ -568,7 +655,7 @@ private fun VoicemeeterQuickCard(
                 onToggleMute = {
                     val m = !(routeStates["vaio_mute"] ?: false)
                     routeStates["vaio_mute"] = m
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[3].Mute")
+                    onToggleVoicemeeterParam("Strip[3].Mute")
                 },
                 busA1 = routeStates["vaio_A1"] ?: false,
                 busA2 = routeStates["vaio_A2"] ?: true,
@@ -579,7 +666,7 @@ private fun VoicemeeterQuickCard(
                     val k = "vaio_$bus"
                     val cur = routeStates[k] ?: false
                     routeStates[k] = !cur
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[3].$bus")
+                    onToggleVoicemeeterParam("Strip[3].$bus")
                 },
             )
 
@@ -593,7 +680,7 @@ private fun VoicemeeterQuickCard(
                 onToggleMute = {
                     val m = !(routeStates["aux_mute"] ?: false)
                     routeStates["aux_mute"] = m
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[4].Mute")
+                    onToggleVoicemeeterParam("Strip[4].Mute")
                 },
                 busA1 = routeStates["aux_A1"] ?: true,
                 busA2 = routeStates["aux_A2"] ?: false,
@@ -604,7 +691,7 @@ private fun VoicemeeterQuickCard(
                     val k = "aux_$bus"
                     val cur = routeStates[k] ?: false
                     routeStates[k] = !cur
-                    onQuickAction("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[4].$bus")
+                    onToggleVoicemeeterParam("Strip[4].$bus")
                 },
             )
         }

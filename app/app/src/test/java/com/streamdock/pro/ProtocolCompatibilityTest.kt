@@ -7,10 +7,13 @@ import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.data.repository.StreamDockRepository
 import com.streamdock.pro.network.dto.ActionTriggerPayload
+import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
+import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
 import com.streamdock.pro.ui.components.IconMapper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -150,5 +153,111 @@ class ProtocolCompatibilityTest {
         assertEquals("record", IconMapper.inferIconNameForAction("OBS_SCENE_SWITCH", "START_RECORD"))
         assertEquals("launch", IconMapper.inferIconNameForAction("LAUNCH_APP", "C:\\Windows\\notepad.exe"))
         assertTrue(IconMapper.isBase64Icon("data:image/png;base64,iVBORw0KGgo="))
+    }
+
+    @Test
+    fun `audio_state envelope from Rust server deserializes accurately`() {
+        val rustJson = """
+            {
+              "type": "audio_state",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000001000,
+              "payload": {
+                "pc_volume_percent": 62,
+                "pc_muted": true,
+                "spotify_volume_percent": 45,
+                "spotify_muted": false,
+                "spotify_running": true
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        assertEquals(MessageTypes.AUDIO_STATE, envelope.type)
+        val audio = gson.fromJson(envelope.payload, AudioState::class.java)
+        assertEquals(62, audio.pcVolumePercent)
+        assertTrue(audio.pcMuted)
+        assertEquals(45, audio.spotifyVolumePercent)
+        assertFalse(audio.spotifyMuted)
+        assertTrue(audio.spotifyRunning)
+    }
+
+    @Test
+    fun `voicemeeter_state envelope deserializes and maps gain_db to percent`() {
+        val rustJson = """
+            {
+              "type": "voicemeeter_state",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000002000,
+              "payload": {
+                "available": true,
+                "connected": true,
+                "type_id": 2,
+                "type_name": "Voicemeeter Banana",
+                "strips": [
+                  { "index": 0, "name": "Mic", "is_virtual": false, "gain_db": -30.0, "mute": true, "a1": false, "a2": false, "a3": false, "b1": true, "b2": false },
+                  { "index": 3, "name": "VAIO", "is_virtual": true, "gain_db": 0.0, "mute": false, "a1": true, "a2": true, "a3": false, "b1": false, "b2": false },
+                  { "index": 4, "name": "AUX", "is_virtual": true, "gain_db": -60.0, "mute": false, "a1": true, "a2": false, "a3": false, "b1": false, "b2": false }
+                ],
+                "buses": [
+                  { "index": 0, "name": "A1", "is_virtual": false, "gain_db": 0.0, "mute": false, "mono": false, "eq": false },
+                  { "index": 3, "name": "B1", "is_virtual": true, "gain_db": -6.0, "mute": true, "mono": false, "eq": false }
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        assertEquals(MessageTypes.VOICEMEETER_STATE, envelope.type)
+        val vm = gson.fromJson(envelope.payload, VoicemeeterState::class.java)
+        assertTrue(vm.available)
+        assertTrue(vm.connected)
+        assertEquals(2, vm.typeId)
+        assertEquals("Voicemeeter Banana", vm.typeName)
+        assertEquals(3, vm.strips.size)
+        assertEquals(50, vm.strips[0].gainPercent())
+        assertTrue(vm.strips[0].mute)
+        assertTrue(vm.strips[0].b1)
+        assertEquals(100, vm.strips[1].gainPercent())
+        assertEquals(0, vm.strips[2].gainPercent())
+        assertEquals(2, vm.buses.size)
+        assertFalse(vm.buses[0].mute)
+        assertTrue(vm.buses[1].mute)
+    }
+
+    @Test
+    fun `set_active_profile envelope preserves lightweight payload contract`() {
+        val raw = """
+            {
+              "type": "set_active_profile",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000003000,
+              "payload": {
+                "active_profile_id": "prof-gaming"
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(raw, WsEnvelope::class.java)
+        assertEquals(MessageTypes.SET_ACTIVE_PROFILE, envelope.type)
+        assertEquals("prof-gaming", envelope.payload?.get("active_profile_id")?.asString)
+    }
+
+    @Test
+    fun `auth_required envelope from Rust server deserializes cleanly`() {
+        val raw = """
+            {
+              "type": "auth_required",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000004000,
+              "payload": {
+                "reason": "invalid_pin"
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(raw, WsEnvelope::class.java)
+        assertEquals(MessageTypes.AUTH_REQUIRED, envelope.type)
+        assertEquals("invalid_pin", envelope.payload?.get("reason")?.asString)
     }
 }

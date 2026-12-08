@@ -91,7 +91,7 @@ Se reemplazó la lista desplegable técnica por una matriz visual de **8 Categor
 ### Fase 7: Administrador de Tareas Remoto de Windows en la App Android (`Tareas`)
 1. **Nueva Pestaña en la Barra Inferior y Riel Lateral**:
    - Integrada entre **`OBS Studio`** y **`Conexión`**: `Panel Deck` | `Quick Deck` | `OBS Studio` | `Tareas` | `Conexión`.
-   - Pantalla [`TaskManagerScreen.kt`](file:///C:/Users/yorke/Downloads/stream%20dock%20pro%20nuevo/app/app/src/main/java/com/streamdock/pro/ui/components/TaskManagerScreen.kt) con diseño obsidian, contador de apps con ventana y procesos totales, barra de búsqueda en vivo y selector de filtros (`Apps con Ventana` vs `Todos los Procesos`).
+   - Pantalla [`TaskManagerScreen.kt`](file:///C:/Users/yorke/StudioProjects/StreamDockPro/app/app/src/main/java/com/streamdock/pro/ui/components/TaskManagerScreen.kt) con diseño obsidian, contador de apps con ventana y procesos totales, barra de búsqueda en vivo y selector de filtros (`Apps con Ventana` vs `Todos los Procesos`).
 2. **Monitoreo en Tiempo Real de Procesos de Windows**:
    - Títulos reales de ventanas visibles (ej. `"YouTube - Google Chrome"`, `"OBS Studio 30.2"`), nombre del ejecutable (ej. `chrome.exe`, `obs64.exe`), identificador PID y consumo exacto de memoria RAM en Megabytes (`MB`).
 3. **Finalización Remota de Procesos (`kill_process`)**:
@@ -112,4 +112,29 @@ Se reemplazó la lista desplegable técnica por una matriz visual de **8 Categor
 4. **Faders Verticales Táctiles para Pistas de Voicemeeter**:
    - Soporte para botones deslizantes táctiles en el perfil de la app (`VOLUME_SLIDER_VM_STRIP0` para Micrófono, `VOLUME_SLIDER_VM_STRIP3` para PC VAIO, `VOLUME_SLIDER_VM_STRIP4` para AUX).
    - Permiten modular el volumen de cada pista deslizando el dedo de arriba a abajo directamente sobre el botón.
+
+---
+
+### Fase 9: Auditoría Integral y Optimizaciones de Estabilidad, Rendimiento y Seguridad (P0, P1 y P2)
+Tras auditar el ecosistema completo (Servidor Rust, Editor PC .NET 8 y App Android), se implementaron y verificaron mejoras en tres fases de prioridad:
+
+1. **Estabilidad y Correcciones Críticas (P0)**:
+   - **Persistencia Atómica de Workspaces en Rust (`storage_engine.rs`, `context_manager.rs`, `main.rs`)**: Guardado atómico en disco (`.json.tmp` → `rename`) en `%LOCALAPPDATA%\StreamDockPro\workspaces\` con sanitización de UUID y carga automática al iniciar el servidor.
+   - **Canales WebSocket por Conexión (`ws_server.rs`)**: Reemplazo de `broadcast::channel` (propenso a cierres por `RecvError::Lagged`) por `DashMap<u64, ClientConn>` con colas `mpsc` (capacidad 256), respuestas **unicast** para consultas puntuales, `broadcast_except` sin eco en `db_sync` y registro real de estado `Online`/`Offline`.
+   - **Ejecución Win32 No Bloqueante y Atajos Reales (`win32_input.rs`, `action_engine.rs`)**: Implementación completa de atajos vía `SendInput` (incluyendo teclas extendidas), `SHOW_DESKTOP` (`WIN+D`), `SLEEP` (`SetSuspendState`), `SHUTDOWN` y `REBOOT`; reemplazo de `SendMessageW` por `SendMessageTimeoutW` (`SMTO_ABORTIFHUNG`, 1 s) para evitar bloqueos con Spotify; aislamiento de tareas bloqueantes con `tokio::task::spawn_blocking`.
+   - **Robustez del Editor PC (`WebSocketService.cs`, `App.xaml.cs`, `MainWindow.xaml.cs`, `MainViewModel.cs`)**: Bloqueos `SemaphoreSlim` en envío/conexión, reconexión automática con backoff exponencial y `KeepAliveInterval`, cierre limpio del proceso Rust embebido (`App.StopRustServer()`), eliminación de doble ejecución de acciones y preservación del botón seleccionado al refrescar.
+
+2. **Rendimiento y Sincronización en Tiempo Real (P1)**:
+   - **Sesión Persistente OBS WebSocket v5 (`obs_websocket.rs`)**: Conexión reutilizable con reconexión automática, `requestId` únicos (`AtomicU64`), soporte `Ping`/`Pong` y reensamblado de tramas fragmentadas.
+   - **Ciclo de Vida Limpio de Voicemeeter (`voicemeeter.rs`)**: Liberación de recursos en `Drop` (`VBVMR_Logout` + `FreeLibrary`), recuperación segura de mutex, recarga perezosa de DLL, detección real de conexión (`vm_type > 0`) y una sola llamada `refresh_dirty()` por snapshot.
+   - **Sincronización Real de Audio y Voicemeeter (`win32_input.rs`, `ws_server.rs`, `ApplicationsScreen.kt`, `GridScreen.kt`)**: Nuevo flujo `get_audio_state` → `audio_state` (volumen maestro de Windows + sesión de Spotify) y lectura en vivo de Voicemeeter al registrar el cliente, manteniendo sliders y matriz sincronizados con el estado real del PC.
+   - **Sincronización Incremental Ligera (`set_active_profile`, `Daos.kt`, `StreamDockRepository.kt`, `MainViewModel.cs`)**: Cambio de perfil activo sin reenviar todo el `Workspace`, actualizaciones incrementales en Room (`updateActiveProfile`, `upsertButtonAndVersion`) y envío de botones individuales en `db_sync`.
+   - **Decodificación Asíncrona de Iconos y Ciclo de Vida Android (`IconMapper.kt`, `ButtonTile.kt`, `TaskManagerScreen.kt`, `StreamDockViewModel.kt`)**: Caché `LruCache` acotada a `16 MiB` con claves SHA-256, decodificación Base64 fuera del hilo principal (`Dispatchers.Default` + `produceState`), polling de procesos pausado en segundo plano (`repeatOnLifecycle(STARTED)`), reconexión con backoff exponencial (`1.5 s → 10 s`) y liberación de recursos en `onCleared()`.
+
+3. **Seguridad LAN, Descubrimiento Offline, Arquitectura y Empaquetado (P2)**:
+   - **PIN Opcional de Vinculación LAN (`security_engine.rs`, `ws_server.rs`, `ConnectionSettingsManager.kt`, `ConfigurationScreen.kt`, `CommandHeader.kt`)**: Configurado vía `STREAMDOCK_PAIRING_PIN` o `%LOCALAPPDATA%\StreamDockPro\security.json` con verificación en tiempo constante. Las conexiones locales `loopback` (USB ADB y Editor PC) quedan exentas automáticamente, mientras que los clientes LAN no autenticados reciben `auth_required` (`AUTH_REQUIRED` / badge `PIN REQ.`) y quedan aislados de broadcasts hasta autenticarse.
+   - **Descubrimiento mDNS Offline (`mdns_discovery.rs`)**: Detección de IPv4 LAN sin depender de salida a internet mediante sondeos de ruta UDP privados y `ToSocketAddrs`, priorizando `192.168.x` > `10.x` > `172.16-31.x` y filtrando loopback/APIPA.
+   - **Optimización de Monitor USB ADB (`UsbAdbMonitor.cs`)**: Caché de ruta de `adb.exe` con backoff de 60 s si no está instalado, seguimiento por número de serie (solo ejecuta `adb reverse` en dispositivos nuevos o cada 60 s), timeout de 4 s y sondeo adaptativo cada 10 s en estado estable.
+   - **Refactorización Modular de `MainViewModel`**: División del monolito de ~1,790 líneas en 4 clases parciales (`MainViewModel.cs`, `MainViewModel.Sync.cs`, `MainViewModel.Profiles.cs`, `MainViewModel.Actions.cs`).
+   - **R8 y Reducción de APK Release (`build.gradle.kts`, `proguard-rules.pro`)**: Activación de `isMinifyEnabled = true` e `isShrinkResources = true` con reglas mínimas para Gson/OkHttp; compilación y pruebas verificadas (`testDebugUnitTest` y `assembleRelease` exitosos, generando `app-release.apk` de **1.43 MB**).
 

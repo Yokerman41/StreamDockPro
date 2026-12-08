@@ -3,14 +3,16 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
 use tracing::{info, warn};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObsConfig {
     pub host: String,
     pub port: u16,
@@ -27,7 +29,23 @@ impl Default for ObsConfig {
     }
 }
 
+struct PersistentObsSession {
+    cfg: ObsConfig,
+    stream: TcpStream,
+}
+
 static OBS_CONFIG: RwLock<Option<ObsConfig>> = RwLock::new(None);
+static OBS_SESSION: OnceLock<AsyncMutex<Option<PersistentObsSession>>> = OnceLock::new();
+static NEXT_REQ_ID: AtomicU64 = AtomicU64::new(1);
+
+fn obs_session_lock() -> &'static AsyncMutex<Option<PersistentObsSession>> {
+    OBS_SESSION.get_or_init(|| AsyncMutex::new(None))
+}
+
+fn next_request_id(prefix: &str) -> String {
+    let n = NEXT_REQ_ID.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}-{n}")
+}
 
 pub struct ObsWebsocketPlugin;
 
@@ -96,6 +114,10 @@ impl ObsWebsocketPlugin {
         if let Ok(mut guard) = OBS_CONFIG.write() {
             *guard = Some(cfg);
         }
+        // Invalidate existing session asynchronously if config changed
+        if let Ok(mut session_guard) = obs_session_lock().try_lock() {
+            *session_guard = None;
+        }
     }
 
     pub fn get_config() -> ObsConfig {
@@ -111,14 +133,57 @@ impl ObsWebsocketPlugin {
         disk_cfg
     }
 
-    pub async fn fetch_scenes_and_sources() -> Result<Vec<String>, String> {
+    /// Ejecuta una petición OBS reutilizando la conexión TCP/WebSocket persistente.
+    /// Si el socket existente falló (p. ej. OBS se reinició), reconecta una vez y reintenta.
+    async fn execute_request_with_retry(
+        request_type: &str,
+        request_data: Option<Value>,
+    ) -> Result<Value, String> {
         let cfg = Self::get_config();
-        let mut stream = Self::connect_and_identify(&cfg).await?;
+        let mut guard = obs_session_lock().lock().await;
 
+        // Reconectar si no hay sesión o cambió la configuración
+        let needs_connect = match guard.as_ref() {
+            Some(sess) => sess.cfg != cfg,
+            None => true,
+        };
+        if needs_connect {
+            let stream = Self::connect_and_identify(&cfg).await?;
+            *guard = Some(PersistentObsSession {
+                cfg: cfg.clone(),
+                stream,
+            });
+        }
+
+        let req_id = next_request_id(request_type);
+        if let Some(sess) = guard.as_mut() {
+            match Self::send_request(&mut sess.stream, request_type, &req_id, request_data.clone()).await {
+                Ok(val) => return Ok(val),
+                Err(first_err) => {
+                    warn!("OBS persistent connection failed ({first_err}); reconnecting once...");
+                    *guard = None;
+                }
+            }
+        }
+
+        // Reintento limpio con nueva conexión
+        let mut new_stream = Self::connect_and_identify(&cfg).await?;
+        let retry_id = next_request_id(request_type);
+        let result = Self::send_request(&mut new_stream, request_type, &retry_id, request_data).await;
+        if result.is_ok() {
+            *guard = Some(PersistentObsSession {
+                cfg,
+                stream: new_stream,
+            });
+        }
+        result
+    }
+
+    pub async fn fetch_scenes_and_sources() -> Result<Vec<String>, String> {
         let mut items = Vec::new();
 
         // 1. GetSceneList
-        let scene_resp = Self::send_request(&mut stream, "GetSceneList", "req-scenes", None).await?;
+        let scene_resp = Self::execute_request_with_retry("GetSceneList", None).await?;
         let mut scene_names = Vec::new();
         if let Some(scenes) = scene_resp
             .pointer("/responseData/scenes")
@@ -132,12 +197,10 @@ impl ObsWebsocketPlugin {
             }
         }
 
-        // 2. GetSceneItemList for each scene
+        // 2. GetSceneItemList for each scene (reusing the persistent connection)
         for scene_name in &scene_names {
-            if let Ok(item_resp) = Self::send_request(
-                &mut stream,
+            if let Ok(item_resp) = Self::execute_request_with_retry(
                 "GetSceneItemList",
-                "req-scene-items",
                 Some(json!({ "sceneName": scene_name })),
             )
             .await
@@ -170,38 +233,34 @@ impl ObsWebsocketPlugin {
             cfg.host, cfg.port, action_value
         );
 
-        let mut stream = Self::connect_and_identify(&cfg).await?;
         let val = action_value.trim();
 
         if val.eq_ignore_ascii_case("START_RECORD") || val.eq_ignore_ascii_case("TOGGLE_RECORD") {
-            Self::send_request(&mut stream, "ToggleRecord", "req-rec", None).await?;
+            Self::execute_request_with_retry("ToggleRecord", None).await?;
             return Ok(());
         }
         if val.eq_ignore_ascii_case("STOP_RECORD") {
-            Self::send_request(&mut stream, "StopRecord", "req-stop-rec", None).await?;
+            Self::execute_request_with_retry("StopRecord", None).await?;
             return Ok(());
         }
         if val.eq_ignore_ascii_case("START_STREAM") || val.eq_ignore_ascii_case("TOGGLE_STREAM") {
-            Self::send_request(&mut stream, "ToggleStream", "req-stream", None).await?;
+            Self::execute_request_with_retry("ToggleStream", None).await?;
             return Ok(());
         }
         if val.eq_ignore_ascii_case("STOP_STREAM") {
-            Self::send_request(&mut stream, "StopStream", "req-stop-stream", None).await?;
+            Self::execute_request_with_retry("StopStream", None).await?;
             return Ok(());
         }
         if let Some(input_name) = val.strip_prefix("MUTE_INPUT:") {
-            Self::send_request(
-                &mut stream,
+            Self::execute_request_with_retry(
                 "ToggleInputMute",
-                "req-mute",
                 Some(json!({ "inputName": input_name.trim() })),
             )
             .await?;
             return Ok(());
         }
         if val.eq_ignore_ascii_case("TOGGLE_MUTE") {
-            let inputs_resp =
-                Self::send_request(&mut stream, "GetInputList", "req-inputs", None).await?;
+            let inputs_resp = Self::execute_request_with_retry("GetInputList", None).await?;
             if let Some(inputs) = inputs_resp
                 .pointer("/responseData/inputs")
                 .and_then(|v| v.as_array())
@@ -222,10 +281,8 @@ impl ObsWebsocketPlugin {
                     .and_then(|i| i.get("inputName"))
                     .and_then(|v| v.as_str())
                 {
-                    Self::send_request(
-                        &mut stream,
+                    Self::execute_request_with_retry(
                         "ToggleInputMute",
-                        "req-mute-def",
                         Some(json!({ "inputName": name })),
                     )
                     .await?;
@@ -237,10 +294,8 @@ impl ObsWebsocketPlugin {
             if let Some((scene_name, source_name)) = rest.split_once('|') {
                 let scene_name = scene_name.trim();
                 let source_name = source_name.trim();
-                let id_resp = Self::send_request(
-                    &mut stream,
+                let id_resp = Self::execute_request_with_retry(
                     "GetSceneItemId",
-                    "req-item-id",
                     Some(json!({ "sceneName": scene_name, "sourceName": source_name })),
                 )
                 .await?;
@@ -248,10 +303,8 @@ impl ObsWebsocketPlugin {
                     .pointer("/responseData/sceneItemId")
                     .and_then(|v| v.as_i64())
                 {
-                    let en_resp = Self::send_request(
-                        &mut stream,
+                    let en_resp = Self::execute_request_with_retry(
                         "GetSceneItemEnabled",
-                        "req-item-en",
                         Some(json!({ "sceneName": scene_name, "sceneItemId": item_id })),
                     )
                     .await?;
@@ -259,10 +312,8 @@ impl ObsWebsocketPlugin {
                         .pointer("/responseData/sceneItemEnabled")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(true);
-                    Self::send_request(
-                        &mut stream,
+                    Self::execute_request_with_retry(
                         "SetSceneItemEnabled",
-                        "req-set-en",
                         Some(json!({
                             "sceneName": scene_name,
                             "sceneItemId": item_id,
@@ -276,10 +327,8 @@ impl ObsWebsocketPlugin {
         }
 
         let target_scene = val.strip_prefix("SCENE:").unwrap_or(val).trim();
-        Self::send_request(
-            &mut stream,
+        Self::execute_request_with_retry(
             "SetCurrentProgramScene",
-            "req-scene",
             Some(json!({ "sceneName": target_scene })),
         )
         .await?;
@@ -293,6 +342,7 @@ impl ObsWebsocketPlugin {
             .await
             .map_err(|_| format!("Timeout conectando a OBS en {addr}"))?
             .map_err(|e| format!("No se pudo conectar a OBS en {addr}: {e}"))?;
+        let _ = stream.set_nodelay(true);
 
         let req = format!(
             "GET / HTTP/1.1\r\n\
@@ -319,6 +369,9 @@ impl ObsWebsocketPlugin {
                 return Err("OBS cerró la conexión durante el handshake".to_string());
             }
             header_buf.push(byte[0]);
+            if header_buf.len() > 8192 {
+                return Err("Respuesta HTTP de OBS demasiado grande".to_string());
+            }
         }
 
         // Read OpCode 0 (Hello)
@@ -344,7 +397,7 @@ impl ObsWebsocketPlugin {
             "op": 1,
             "d": identify_d
         });
-        Self::write_ws_text_frame(&mut stream, &identify_msg.to_string()).await?;
+        Self::write_ws_frame(&mut stream, 0x01, identify_msg.to_string().as_bytes()).await?;
 
         let identified_text = Self::read_ws_text_frame(&mut stream).await?;
         let identified_json: Value =
@@ -354,6 +407,7 @@ impl ObsWebsocketPlugin {
             return Err("Autenticación rechazada por OBS WebSocket".to_string());
         }
 
+        info!("✓ OBS WebSocket v5 persistent session established ({addr})");
         Ok(stream)
     }
 
@@ -374,7 +428,7 @@ impl ObsWebsocketPlugin {
             "op": 6,
             "d": d
         });
-        Self::write_ws_text_frame(stream, &payload.to_string()).await?;
+        Self::write_ws_frame(stream, 0x01, payload.to_string().as_bytes()).await?;
 
         loop {
             let text = Self::read_ws_text_frame(stream).await?;
@@ -387,12 +441,11 @@ impl ObsWebsocketPlugin {
         }
     }
 
-    async fn write_ws_text_frame(stream: &mut TcpStream, text: &str) -> Result<(), String> {
-        let bytes = text.as_bytes();
+    async fn write_ws_frame(stream: &mut TcpStream, opcode: u8, bytes: &[u8]) -> Result<(), String> {
         let len = bytes.len();
         let mask_key: [u8; 4] = [0x37, 0xFA, 0x21, 0x3D];
         let mut frame = Vec::with_capacity(len + 14);
-        frame.push(0x81); // FIN + Text frame
+        frame.push(0x80 | (opcode & 0x0F)); // FIN + opcode
 
         if len <= 125 {
             frame.push(0x80 | (len as u8));
@@ -416,6 +469,9 @@ impl ObsWebsocketPlugin {
     }
 
     async fn read_ws_text_frame(stream: &mut TcpStream) -> Result<String, String> {
+        let mut message_buf = Vec::new();
+        let mut collecting_text = false;
+
         loop {
             let mut header = [0u8; 2];
             timeout(Duration::from_secs(3), stream.read_exact(&mut header))
@@ -423,6 +479,7 @@ impl ObsWebsocketPlugin {
                 .map_err(|_| "Timeout leyendo respuesta de OBS".to_string())?
                 .map_err(|e| format!("Conexión cerrada por OBS: {e}"))?;
 
+            let fin = (header[0] & 0x80) != 0;
             let opcode = header[0] & 0x0F;
             let masked = (header[1] & 0x80) != 0;
             let mut payload_len = (header[1] & 0x7F) as usize;
@@ -465,11 +522,32 @@ impl ObsWebsocketPlugin {
                 }
             }
 
-            if opcode == 0x08 {
-                return Err("OBS cerró la sesión WebSocket (Verifica la contraseña)".to_string());
-            }
-            if opcode == 0x01 {
-                return String::from_utf8(payload).map_err(|e| e.to_string());
+            match opcode {
+                0x08 => {
+                    return Err("OBS cerró la sesión WebSocket (Verifica la contraseña)".to_string());
+                }
+                0x09 => {
+                    // Responder Pong a Ping para mantener viva la sesión persistente
+                    let _ = Self::write_ws_frame(stream, 0x0A, &payload).await;
+                }
+                0x0A => {
+                    // Ignorar Pong
+                }
+                0x01 => {
+                    message_buf.clear();
+                    message_buf.extend_from_slice(&payload);
+                    if fin {
+                        return String::from_utf8(message_buf).map_err(|e| e.to_string());
+                    }
+                    collecting_text = true;
+                }
+                0x00 if collecting_text => {
+                    message_buf.extend_from_slice(&payload);
+                    if fin {
+                        return String::from_utf8(message_buf).map_err(|e| e.to_string());
+                    }
+                }
+                _ => {}
             }
         }
     }

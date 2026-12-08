@@ -61,7 +61,9 @@ fun CommandHeader(
     val isConnected = connectionState == WebSocketClient.ConnectionState.CONNECTED
     val statusColor = when (connectionState) {
         WebSocketClient.ConnectionState.CONNECTED -> Color(0xFF00E676)
-        WebSocketClient.ConnectionState.ERROR -> Color(0xFFFF5252)
+        WebSocketClient.ConnectionState.ERROR,
+        WebSocketClient.ConnectionState.AUTH_REQUIRED,
+        -> Color(0xFFFF5252)
         else -> Color(0xFFFF9800)
     }
 
@@ -70,6 +72,7 @@ fun CommandHeader(
         WebSocketClient.ConnectionState.CONNECTING,
         WebSocketClient.ConnectionState.REGISTERING,
         -> "CONECTANDO"
+        WebSocketClient.ConnectionState.AUTH_REQUIRED -> "PIN REQ."
         WebSocketClient.ConnectionState.ERROR -> "ERROR"
         WebSocketClient.ConnectionState.DISCONNECTED -> "CONECTAR"
     }

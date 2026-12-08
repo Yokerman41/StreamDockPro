@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -131,7 +132,14 @@ fun ButtonTile(
         }
     }
 
-    val bitmapIcon = remember(iconName) { IconMapper.getBitmap(iconName) }
+    val bitmapIcon by produceState(
+        initialValue = IconMapper.getCachedBitmap(iconName),
+        key1 = iconName,
+    ) {
+        if (value == null && IconMapper.isBase64Icon(iconName)) {
+            value = IconMapper.decodeBitmapAsync(iconName)
+        }
+    }
     val vectorIcon = remember(iconName, actionType, actionValue) {
         IconMapper.getIconForButton(iconName, actionType, actionValue)
     }
@@ -365,6 +373,7 @@ fun ButtonTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
+                val resolvedBitmap = bitmapIcon
                 if (isVolumeSliderTile && sliderVolumePercent != null) {
                     Text(
                         text = "🎚️ ${sliderVolumePercent}%",
@@ -373,7 +382,7 @@ fun ButtonTile(
                         fontWeight = FontWeight.Black,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                } else if (bitmapIcon != null) {
+                } else if (resolvedBitmap != null) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -381,7 +390,7 @@ fun ButtonTile(
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
-                            bitmap = bitmapIcon,
+                            bitmap = resolvedBitmap,
                             contentDescription = label.ifEmpty { "App Icon" },
                             contentScale = ContentScale.Fit,
                             filterQuality = FilterQuality.High,

@@ -37,6 +37,18 @@ struct VmrApi {
 unsafe impl Send for VmrApi {}
 unsafe impl Sync for VmrApi {}
 
+impl Drop for VmrApi {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        unsafe {
+            let _ = (self._logout)();
+            if self._h_module != 0 {
+                let _ = FreeLibrary(self._h_module);
+            }
+        }
+    }
+}
+
 impl VmrApi {
     fn load() -> Option<Self> {
         #[cfg(not(windows))]
@@ -108,8 +120,11 @@ impl VmrApi {
         }
     }
 
-    fn get_float(&self, param: &str) -> Option<f32> {
+    fn refresh_dirty(&self) {
         let _ = unsafe { (self._is_dirty)() };
+    }
+
+    fn get_float_raw(&self, param: &str) -> Option<f32> {
         let c_str = CString::new(param).ok()?;
         let mut val = 0.0f32;
         let res = unsafe { (self.get_param_float)(c_str.as_ptr(), &mut val) };
@@ -118,6 +133,11 @@ impl VmrApi {
         } else {
             None
         }
+    }
+
+    fn get_float(&self, param: &str) -> Option<f32> {
+        self.refresh_dirty();
+        self.get_float_raw(param)
     }
 
     fn set_float(&self, param: &str, val: f32) -> Result<(), String> {
@@ -131,8 +151,8 @@ impl VmrApi {
     }
 
     fn toggle_bool(&self, param: &str) -> Result<bool, String> {
-        let _ = unsafe { (self._is_dirty)() };
-        let current = self.get_float(param).unwrap_or(0.0);
+        self.refresh_dirty();
+        let current = self.get_float_raw(param).unwrap_or(0.0);
         let new_val = if current > 0.5 { 0.0 } else { 1.0 };
         self.set_float(param, new_val)?;
         info!("Voicemeeter toggled '{}': {} -> {}", param, current, new_val);
@@ -141,10 +161,8 @@ impl VmrApi {
 
     fn get_vm_type(&self) -> i32 {
         let mut t = 0i32;
-        unsafe {
-            (self.get_type)(&mut t);
-        }
-        t
+        let res = unsafe { (self.get_type)(&mut t) };
+        if res == 0 { t } else { 0 }
     }
 
     fn run_script(&self, script: &str) -> Result<(), String> {
@@ -171,12 +189,15 @@ pub struct VoicemeeterPlugin;
 
 impl VoicemeeterPlugin {
     pub fn is_available() -> bool {
-        let lock = get_vmr().lock().unwrap();
+        let lock = get_vmr().lock().unwrap_or_else(|e| e.into_inner());
         lock.is_some()
     }
 
     pub fn get_state() -> serde_json::Value {
-        let lock = get_vmr().lock().unwrap();
+        let mut lock = get_vmr().lock().unwrap_or_else(|e| e.into_inner());
+        if lock.is_none() {
+            *lock = VmrApi::load();
+        }
         let api = match lock.as_ref() {
             Some(a) => a,
             None => {
@@ -188,30 +209,45 @@ impl VoicemeeterPlugin {
             }
         };
 
+        // Consultar una sola vez dirty por snapshot (evita 45+ llamadas FFI redundantes)
+        api.refresh_dirty();
+
         let vm_type = api.get_vm_type(); // 1=Standard, 2=Banana, 3=Potato
+        let is_running = vm_type > 0;
         let type_name = match vm_type {
             1 => "Voicemeeter",
             2 => "Voicemeeter Banana",
             3 => "Voicemeeter Potato",
-            _ => "Desconocido",
+            _ => "Voicemeeter no iniciado",
         };
+
+        if !is_running {
+            return serde_json::json!({
+                "available": true,
+                "connected": false,
+                "type_id": 0,
+                "type_name": type_name,
+                "strips": [],
+                "buses": []
+            });
+        }
 
         // En Banana hay 5 tiras (3 Hardware + 2 Virtuales) y 5 buses (3 Hardware + 2 Virtuales)
         let num_strips = if vm_type == 1 { 3 } else if vm_type == 2 { 5 } else { 8 };
         let num_buses = if vm_type == 1 { 2 } else if vm_type == 2 { 5 } else { 8 };
 
-        let mut strips = Vec::new();
+        let mut strips = Vec::with_capacity(num_strips);
         for i in 0..num_strips {
             let prefix = format!("Strip[{i}]");
-            let gain = api.get_float(&format!("{prefix}.Gain")).unwrap_or(0.0);
-            let mute = api.get_float(&format!("{prefix}.Mute")).unwrap_or(0.0) > 0.5;
-            let solo = api.get_float(&format!("{prefix}.Solo")).unwrap_or(0.0) > 0.5;
-            let mono = api.get_float(&format!("{prefix}.Mono")).unwrap_or(0.0) > 0.5;
-            let a1 = api.get_float(&format!("{prefix}.A1")).unwrap_or(0.0) > 0.5;
-            let a2 = api.get_float(&format!("{prefix}.A2")).unwrap_or(0.0) > 0.5;
-            let a3 = api.get_float(&format!("{prefix}.A3")).unwrap_or(0.0) > 0.5;
-            let b1 = api.get_float(&format!("{prefix}.B1")).unwrap_or(0.0) > 0.5;
-            let b2 = api.get_float(&format!("{prefix}.B2")).unwrap_or(0.0) > 0.5;
+            let gain = api.get_float_raw(&format!("{prefix}.Gain")).unwrap_or(0.0);
+            let mute = api.get_float_raw(&format!("{prefix}.Mute")).unwrap_or(0.0) > 0.5;
+            let solo = api.get_float_raw(&format!("{prefix}.Solo")).unwrap_or(0.0) > 0.5;
+            let mono = api.get_float_raw(&format!("{prefix}.Mono")).unwrap_or(0.0) > 0.5;
+            let a1 = api.get_float_raw(&format!("{prefix}.A1")).unwrap_or(0.0) > 0.5;
+            let a2 = api.get_float_raw(&format!("{prefix}.A2")).unwrap_or(0.0) > 0.5;
+            let a3 = api.get_float_raw(&format!("{prefix}.A3")).unwrap_or(0.0) > 0.5;
+            let b1 = api.get_float_raw(&format!("{prefix}.B1")).unwrap_or(0.0) > 0.5;
+            let b2 = api.get_float_raw(&format!("{prefix}.B2")).unwrap_or(0.0) > 0.5;
 
             let default_name = match i {
                 0 => "Micrófono (Input 1)",
@@ -238,13 +274,13 @@ impl VoicemeeterPlugin {
             }));
         }
 
-        let mut buses = Vec::new();
+        let mut buses = Vec::with_capacity(num_buses);
         for i in 0..num_buses {
             let prefix = format!("Bus[{i}]");
-            let gain = api.get_float(&format!("{prefix}.Gain")).unwrap_or(0.0);
-            let mute = api.get_float(&format!("{prefix}.Mute")).unwrap_or(0.0) > 0.5;
-            let mono = api.get_float(&format!("{prefix}.Mono")).unwrap_or(0.0) > 0.5;
-            let eq = api.get_float(&format!("{prefix}.EQ.on")).unwrap_or(0.0) > 0.5;
+            let gain = api.get_float_raw(&format!("{prefix}.Gain")).unwrap_or(0.0);
+            let mute = api.get_float_raw(&format!("{prefix}.Mute")).unwrap_or(0.0) > 0.5;
+            let mono = api.get_float_raw(&format!("{prefix}.Mono")).unwrap_or(0.0) > 0.5;
+            let eq = api.get_float_raw(&format!("{prefix}.EQ.on")).unwrap_or(0.0) > 0.5;
 
             let default_name = match i {
                 0 => "A1 (Hardware Out)",
@@ -277,13 +313,19 @@ impl VoicemeeterPlugin {
     }
 
     pub fn set_parameter_float(param: &str, val: f32) -> Result<(), String> {
-        let lock = get_vmr().lock().unwrap();
+        let mut lock = get_vmr().lock().unwrap_or_else(|e| e.into_inner());
+        if lock.is_none() {
+            *lock = VmrApi::load();
+        }
         let api = lock.as_ref().ok_or_else(|| "Voicemeeter API no conectada".to_string())?;
         api.set_float(param, val)
     }
 
     pub fn toggle_parameter(param: &str) -> Result<bool, String> {
-        let lock = get_vmr().lock().unwrap();
+        let mut lock = get_vmr().lock().unwrap_or_else(|e| e.into_inner());
+        if lock.is_none() {
+            *lock = VmrApi::load();
+        }
         let api = lock.as_ref().ok_or_else(|| "Voicemeeter API no conectada".to_string())?;
         api.toggle_bool(param)
     }

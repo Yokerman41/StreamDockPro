@@ -1,0 +1,68 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- macOS Sequoia / iOS 18 Dark System Surfaces -->
+    <SolidColorBrush x:Key="WindowBgBrush" Color="#161618"/>
+    <SolidColorBrush x:Key="TitleBarBgBrush" Color="#1E1E21"/>
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#1C1C1F"/>
+    <SolidColorBrush x:Key="InspectorBgBrush" Color="#1C1C1F"/>
+    <SolidColorBrush x:Key="CardBgBrush" Color="#242428"/>
+    <SolidColorBrush x:Key="CardElevatedBgBrush" Color="#2C2C31"/>
+    <SolidColorBrush x:Key="CardHoverBgBrush" Color="#35353B"/>
+    <SolidColorBrush x:Key="CardPressedBgBrush" Color="#3E3E45"/>
+    <SolidColorBrush x:Key="DeckWellBgBrush" Color="#111113"/>
+    <SolidColorBrush x:Key="InputBgBrush" Color="#18181B"/>
+    <SolidColorBrush x:Key="InputHoverBgBrush" Color="#202024"/>
+    <SolidColorBrush x:Key="PopupBgBrush" Color="#26262B"/>
+
+    <!-- Hairlines & Borders -->
+    <SolidColorBrush x:Key="WindowBorderBrush" Color="#3A3A3F"/>
+    <SolidColorBrush x:Key="HairlineBrush" Color="#2F2F35"/>
+    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#38383E"/>
+    <SolidColorBrush x:Key="TileRimBrush" Color="#33FFFFFF"/>
+
+    <!-- Typography -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F5F7"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#98989F"/>
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#686870"/>
+    <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFF"/>
+
+    <!-- Apple System Colors (Dark Vibrancy) -->
+    <SolidColorBrush x:Key="AppleBlueBrush" Color="#0A84FF"/>
+    <SolidColorBrush x:Key="AppleBlueHoverBrush" Color="#3399FF"/>
+    <SolidColorBrush x:Key="AppleBlueTintBrush" Color="#2A0A84FF"/>
+
+    <SolidColorBrush x:Key="AppleGreenBrush" Color="#30D158"/>
+    <SolidColorBrush x:Key="AppleGreenTintBrush" Color="#2630D158"/>
+
+    <SolidColorBrush x:Key="AppleIndigoBrush" Color="#5E5CE6"/>
+    <SolidColorBrush x:Key="AppleIndigoTintBrush" Color="#2A5E5CE6"/>
+
+    <SolidColorBrush x:Key="ApplePurpleBrush" Color="#BF5AF2"/>
+    <SolidColorBrush x:Key="ApplePurpleTintBrush" Color="#28BF5AF2"/>
+
+    <SolidColorBrush x:Key="AppleOrangeBrush" Color="#FF9F0A"/>
+    <SolidColorBrush x:Key="AppleOrangeTintBrush" Color="#28FF9F0A"/>
+
+    <SolidColorBrush x:Key="AppleRedBrush" Color="#FF453A"/>
+    <SolidColorBrush x:Key="AppleRedTintBrush" Color="#28FF453A"/>
+
+    <SolidColorBrush x:Key="AppleCyanBrush" Color="#64D2FF"/>
+    <SolidColorBrush x:Key="AppleCyanTintBrush" Color="#2664D2FF"/>
+
+    <SolidColorBrush x:Key="AppleYellowBrush" Color="#FFD60A"/>
+    <SolidColorBrush x:Key="AppleYellowTintBrush" Color="#26FFD60A"/>
+
+    <SolidColorBrush x:Key="SpotifyGreenBrush" Color="#1DB954"/>
+    <SolidColorBrush x:Key="SpotifyTintBrush" Color="#261DB954"/>
+
+    <!-- Interactive Control States -->
+    <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#330A84FF"/>
+    <SolidColorBrush x:Key="SidebarHoverBrush" Color="#18FFFFFF"/>
+    <SolidColorBrush x:Key="SwitchOffTrackBrush" Color="#39393D"/>
+    <SolidColorBrush x:Key="SliderWellBgBrush" Color="#141417"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#48FFFFFF"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#78FFFFFF"/>
+    <SolidColorBrush x:Key="SwatchRingBrush" Color="#55FFFFFF"/>
+
+</ResourceDictionary>

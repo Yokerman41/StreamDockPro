@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
                 val isScanning by viewModel.isScanning.collectAsState()
                 val obsScenes by viewModel.obsScenes.collectAsState()
                 val processes by viewModel.processes.collectAsState()
+                val audioState by viewModel.audioState.collectAsState()
+                val voicemeeterState by viewModel.voicemeeterState.collectAsState()
+                val pairingPin by viewModel.pairingPin.collectAsState()
 
                 Surface(modifier = Modifier.fillMaxSize()) {
                     MainScreen(
@@ -72,6 +75,12 @@ class MainActivity : ComponentActivity() {
                         processes = processes,
                         onFetchProcesses = viewModel::fetchProcesses,
                         onKillProcess = viewModel::killProcess,
+                        audioState = audioState,
+                        voicemeeterState = voicemeeterState,
+                        onFetchVoicemeeterState = viewModel::fetchVoicemeeterState,
+                        onToggleVoicemeeterParam = viewModel::toggleVoicemeeterParam,
+                        pairingPin = pairingPin,
+                        onPairingPinChanged = viewModel::setPairingPin,
                     )
                 }
             }

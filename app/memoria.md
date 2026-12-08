@@ -127,3 +127,25 @@ Tanto en el panel derecho del **Editor de PC (`MainWindow.xaml`)** como en el mo
   - Soporte para botones deslizantes táctiles en el perfil de la app (`VOLUME_SLIDER_VM_STRIP0` para Micrófono, `VOLUME_SLIDER_VM_STRIP3` para PC VAIO, `VOLUME_SLIDER_VM_STRIP4` para AUX).
   - Permiten modular la ganancia en decibelios de cada canal deslizando el dedo de arriba a abajo directamente sobre el botón.
 
+---
+
+## 9. Optimizaciones de Rendimiento, Sincronización Incremental, Seguridad LAN y R8 (P1 y P2)
+- **Sincronización Incremental en Room y WebSocket (`Daos.kt`, `StreamDockRepository.kt`, `ProtocolModels.kt`)**:
+  - Nuevas operaciones incrementales en Room (`updateActiveProfile`, `upsertButtonAndVersion`) para evitar reescribir toda la base de datos ante cambios puntuales.
+  - Protocolo ligero `set_active_profile` para cambiar de perfil al instante y `db_sync` incremental de un solo botón al editar teclas.
+- **Sincronización en Tiempo Real de Audio y Voicemeeter (`StreamDockRepository.kt`, `StreamDockViewModel.kt`, `ApplicationsScreen.kt`, `GridScreen.kt`)**:
+  - Nuevos DTOs `AudioState` y `VoicemeeterState` (`Strip`/`Bus`) consultados automáticamente tras `REGISTER_ACK`.
+  - Los sliders verticales de PC, Spotify y Voicemeeter (`GridScreen.kt`) y la matriz de control rápido (`ApplicationsScreen.kt`) reflejan el volumen y estado mute real del PC, incorporando throttling por clave y `rememberUpdatedState` para gestos táctiles fluidos.
+- **Decodificación Asíncrona de Iconos con Caché Acotada (`IconMapper.kt`, `ButtonTile.kt`)**:
+  - Sustitución de mapa ilimitado por `LruCache<String, ImageBitmap>` acotada a **16 MiB** indexada por hash **SHA-256**.
+  - Decodificación Base64 fuera del hilo principal mediante `decodeBitmapAsync` en `Dispatchers.Default` integrado con `produceState` en `ButtonTile.kt`, eliminando tirones al renderizar cuadrículas con muchos iconos personalizados.
+- **Ciclo de Vida, Polling y Reconexión Resiliente (`TaskManagerScreen.kt`, `StreamDockViewModel.kt`, `WebSocketClient.kt`)**:
+  - Polling automático de procesos en `TaskManagerScreen.kt` gobernado por `repeatOnLifecycle(Lifecycle.State.STARTED)` para detener tráfico y batería cuando la app pasa a segundo plano.
+  - Reconexión WebSocket con backoff exponencial (`1.5 s → 3 s → 6 s → 10 s`) y cierre limpio de corrutinas y cliente mediante `repository.close()` en `ViewModel.onCleared()`.
+- **Autenticación LAN Opcional por PIN (`ConnectionSettingsManager.kt`, `WebSocketClient.kt`, `CommandHeader.kt`, `ConfigurationScreen.kt`, `MainScreen.kt`, `MainActivity.kt`)**:
+  - Persistencia del PIN opcional de vinculación LAN y envío en el registro WebSocket (`register`).
+  - Nuevo estado `ConnectionStatus.AUTH_REQUIRED` cuando el servidor rechaza una conexión LAN sin PIN válido (badge `PIN REQ.` en `CommandHeader`, banner informativo y campo dedicado en `ConfigurationScreen.kt`), manteniendo las conexiones USB ADB (`127.0.0.1`) libres de PIN.
+- **Compilación Release con R8 y Pruebas Unitarias (`build.gradle.kts`, `proguard-rules.pro`, `ProtocolCompatibilityTest.kt`)**:
+  - Habilitados `isMinifyEnabled = true` e `isShrinkResources = true` en `release` con reglas ProGuard/R8 mínimas para Gson y OkHttp.
+  - Verificación completa con `testDebugUnitTest` (incluyendo pruebas de compatibilidad para `audio_state`, `voicemeeter_state`, `set_active_profile`, `auth_required` y PIN) y `assembleRelease` sin errores de `lintVitalRelease`, logrando un `app-release.apk` compacto de **1.43 MB**.
+

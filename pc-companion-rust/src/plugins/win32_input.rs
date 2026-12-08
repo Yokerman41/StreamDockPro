@@ -14,15 +14,63 @@ pub struct GUID {
 }
 
 #[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct MOUSEINPUT {
+    pub dx: i32,
+    pub dy: i32,
+    pub mouse_data: u32,
+    pub dw_flags: u32,
+    pub time: u32,
+    pub dw_extra_info: usize,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct KEYBDINPUT {
+    pub w_vk: u16,
+    pub w_scan: u16,
+    pub dw_flags: u32,
+    pub time: u32,
+    pub dw_extra_info: usize,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union INPUT_UNION {
+    pub mi: MOUSEINPUT,
+    pub ki: KEYBDINPUT,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct INPUT {
+    pub r#type: u32,
+    pub u: INPUT_UNION,
+}
+
+#[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     pub fn keybd_event(bVk: u8, bScan: u8, dwFlags: u32, dwExtraInfo: usize);
+    pub fn SendInput(cInputs: u32, pInputs: *const INPUT, cbSize: i32) -> u32;
     pub fn LockWorkStation() -> i32;
     pub fn EnumWindows(lpEnumFunc: unsafe extern "system" fn(isize, isize) -> i32, lParam: isize) -> i32;
     pub fn GetWindowThreadProcessId(hWnd: isize, lpdwProcessId: *mut u32) -> u32;
     pub fn GetClassNameW(hWnd: isize, lpClassName: *mut u16, nMaxCount: i32) -> i32;
     pub fn GetWindowTextLengthW(hWnd: isize) -> i32;
-    pub fn SendMessageW(hWnd: isize, Msg: u32, wParam: usize, lParam: isize) -> isize;
+    pub fn SendMessageTimeoutW(
+        hWnd: isize,
+        Msg: u32,
+        wParam: usize,
+        lParam: isize,
+        fuFlags: u32,
+        uTimeout: u32,
+        lpdwResult: *mut usize,
+    ) -> isize;
     pub fn PostMessageW(hWnd: isize, Msg: u32, wParam: usize, lParam: isize) -> i32;
     pub fn ShowWindow(hWnd: isize, nCmdShow: i32) -> i32;
     pub fn ShowWindowAsync(hWnd: isize, nCmdShow: i32) -> i32;
@@ -31,6 +79,12 @@ extern "system" {
     pub fn IsWindowVisible(hWnd: isize) -> i32;
     pub fn IsZoomed(hWnd: isize) -> i32;
     pub fn IsIconic(hWnd: isize) -> i32;
+}
+
+#[cfg(windows)]
+#[link(name = "powrprof")]
+extern "system" {
+    pub fn SetSuspendState(bHibernate: u8, bForce: u8, bWakeupEventsDisabled: u8) -> u8;
 }
 
 #[cfg(windows)]
@@ -60,6 +114,10 @@ extern "system" {
 }
 
 const WM_APPCOMMAND: u32 = 0x0319;
+const SMTO_ABORTIFHUNG: u32 = 0x0002;
+const INPUT_KEYBOARD: u32 = 1;
+const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
+const KEYEVENTF_KEYUP: u32 = 0x0002;
 const APPCOMMAND_MEDIA_NEXTTRACK: isize = 11;
 const APPCOMMAND_MEDIA_PREVIOUSTRACK: isize = 12;
 const APPCOMMAND_MEDIA_STOP: isize = 13;
@@ -70,8 +128,183 @@ const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
 pub struct Win32InputPlugin;
 
 impl Win32InputPlugin {
+    fn parse_vk(token: &str) -> Option<(u16, bool)> {
+        let t = token.trim().to_uppercase();
+        if t.is_empty() {
+            return None;
+        }
+        match t.as_str() {
+            "CTRL" | "CONTROL" | "LCTRL" | "LEFTCTRL" => Some((0xA2, true)),
+            "RCTRL" | "RIGHTCTRL" => Some((0xA3, true)),
+            "ALT" | "MENU" | "LALT" | "LEFTALT" => Some((0xA4, true)),
+            "RALT" | "RIGHTALT" | "ALTGR" => Some((0xA5, true)),
+            "SHIFT" | "LSHIFT" | "LEFTSHIFT" => Some((0xA0, true)),
+            "RSHIFT" | "RIGHTSHIFT" => Some((0xA1, true)),
+            "WIN" | "LWIN" | "WINDOWS" | "SUPER" | "META" => Some((0x5B, true)),
+            "RWIN" => Some((0x5C, true)),
+
+            "ENTER" | "RETURN" => Some((0x0D, false)),
+            "BACKSPACE" | "BACK" => Some((0x08, false)),
+            "TAB" => Some((0x09, false)),
+            "SPACE" | "SPACEBAR" => Some((0x20, false)),
+            "ESC" | "ESCAPE" => Some((0x1B, false)),
+            "DELETE" | "DEL" => Some((0x2E, false)),
+            "INSERT" | "INS" => Some((0x2D, false)),
+            "HOME" => Some((0x24, false)),
+            "END" => Some((0x23, false)),
+            "PAGEUP" | "PGUP" | "PRIOR" => Some((0x21, false)),
+            "PAGEDOWN" | "PGDN" | "NEXT" => Some((0x22, false)),
+            "LEFT" => Some((0x25, false)),
+            "UP" => Some((0x26, false)),
+            "RIGHT" => Some((0x27, false)),
+            "DOWN" => Some((0x28, false)),
+            "PRINTSCREEN" | "PRTSC" | "SNAPSHOT" => Some((0x2C, false)),
+            "PAUSE" => Some((0x13, false)),
+            "CAPSLOCK" | "CAPITAL" => Some((0x14, false)),
+            "NUMLOCK" => Some((0x90, false)),
+            "SCROLLLOCK" | "SCROLL" => Some((0x91, false)),
+            "PLUS" | "OEMPLUS" => Some((0xBB, false)),
+            "MINUS" | "OEMMINUS" => Some((0xBD, false)),
+            "COMMA" | "OEMCOMMA" => Some((0xBC, false)),
+            "PERIOD" | "OEMPERIOD" => Some((0xBE, false)),
+            "ADD" => Some((0x6B, false)),
+            "SUBTRACT" => Some((0x6D, false)),
+            "MULTIPLY" => Some((0x6A, false)),
+            "DIVIDE" => Some((0x6F, false)),
+            "DECIMAL" => Some((0x6E, false)),
+            "OEM1" | "SEMICOLON" => Some((0xBA, false)),
+            "OEM2" | "SLASH" => Some((0xBF, false)),
+            "OEM3" | "TILDE" | "GRAVE" => Some((0xC0, false)),
+            "OEM4" | "LBRACKET" => Some((0xDB, false)),
+            "OEM5" | "BACKSLASH" => Some((0xDC, false)),
+            "OEM6" | "RBRACKET" => Some((0xDD, false)),
+            "OEM7" | "QUOTE" => Some((0xDE, false)),
+
+            _ => {
+                if t.len() == 1 {
+                    let b = t.as_bytes()[0];
+                    if b.is_ascii_uppercase() || b.is_ascii_digit() {
+                        return Some((b as u16, false));
+                    }
+                }
+                if t.len() == 2 && t.starts_with('D') {
+                    let d = t.as_bytes()[1];
+                    if d.is_ascii_digit() {
+                        return Some((d as u16, false));
+                    }
+                }
+                if let Some(rest) = t.strip_prefix("NUMPAD") {
+                    if let Ok(n) = rest.parse::<u16>() {
+                        if n <= 9 {
+                            return Some((0x60 + n, false));
+                        }
+                    }
+                }
+                if let Some(rest) = t.strip_prefix('F') {
+                    if let Ok(n) = rest.parse::<u16>() {
+                        if (1..=24).contains(&n) {
+                            return Some((0x6F + n, false));
+                        }
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    fn is_extended_vk(vk: u16) -> bool {
+        matches!(
+            vk,
+            0x21..=0x28
+                | 0x2C
+                | 0x2D
+                | 0x2E
+                | 0x5B
+                | 0x5C
+                | 0x6F
+                | 0x90
+                | 0xA3
+                | 0xA5
+        )
+    }
+
+    pub fn parse_hotkey_vks(hotkey: &str) -> Result<(Vec<u16>, Vec<u16>), String> {
+        let mut modifiers = Vec::new();
+        let mut keys = Vec::new();
+        for part in hotkey.split('+') {
+            let trimmed = part.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match Self::parse_vk(trimmed) {
+                Some((vk, true)) => {
+                    if !modifiers.contains(&vk) {
+                        modifiers.push(vk);
+                    }
+                }
+                Some((vk, false)) => keys.push(vk),
+                None => return Err(format!("Tecla no reconocida en atajo '{hotkey}': '{trimmed}'")),
+            }
+        }
+        if modifiers.is_empty() && keys.is_empty() {
+            return Err(format!("Atajo vacío o inválido: '{hotkey}'"));
+        }
+        Ok((modifiers, keys))
+    }
+
     pub fn send_hotkey(hotkey: &str) -> Result<(), String> {
-        info!("Win32 SendInput hotkey simulated: {hotkey}");
+        let (modifiers, keys) = Self::parse_hotkey_vks(hotkey)?;
+        info!("Win32 SendInput hotkey executing: '{hotkey}' (mods={modifiers:?}, keys={keys:?})");
+
+        #[cfg(windows)]
+        {
+            let make_input = |vk: u16, key_up: bool| -> INPUT {
+                let mut flags = 0u32;
+                if Self::is_extended_vk(vk) {
+                    flags |= KEYEVENTF_EXTENDEDKEY;
+                }
+                if key_up {
+                    flags |= KEYEVENTF_KEYUP;
+                }
+                INPUT {
+                    r#type: INPUT_KEYBOARD,
+                    u: INPUT_UNION {
+                        ki: KEYBDINPUT {
+                            w_vk: vk,
+                            w_scan: 0,
+                            dw_flags: flags,
+                            time: 0,
+                            dw_extra_info: 0,
+                        },
+                    },
+                }
+            };
+
+            let mut inputs = Vec::with_capacity((modifiers.len() + keys.len()) * 2);
+            for &m in &modifiers {
+                inputs.push(make_input(m, false));
+            }
+            for &k in &keys {
+                inputs.push(make_input(k, false));
+            }
+            for &k in keys.iter().rev() {
+                inputs.push(make_input(k, true));
+            }
+            for &m in modifiers.iter().rev() {
+                inputs.push(make_input(m, true));
+            }
+
+            let sent = unsafe {
+                SendInput(
+                    inputs.len() as u32,
+                    inputs.as_ptr(),
+                    std::mem::size_of::<INPUT>() as i32,
+                )
+            };
+            if sent == 0 {
+                return Err(format!("SendInput falló al ejecutar el atajo '{hotkey}'"));
+            }
+        }
         Ok(())
     }
 
@@ -109,7 +342,7 @@ impl Win32InputPlugin {
             #[cfg(windows)]
             unsafe {
                 keybd_event(vk, 0, 0, 0);
-                keybd_event(vk, 0, 0x0002, 0);
+                keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
             }
         }
         Ok(())
@@ -160,8 +393,17 @@ impl Win32InputPlugin {
 
                     let lparam = app_cmd << 16;
                     for hwnd in hwnds {
+                        let mut result: usize = 0;
                         unsafe {
-                            SendMessageW(hwnd, WM_APPCOMMAND, hwnd as usize, lparam);
+                            SendMessageTimeoutW(
+                                hwnd,
+                                WM_APPCOMMAND,
+                                hwnd as usize,
+                                lparam,
+                                SMTO_ABORTIFHUNG,
+                                1000,
+                                &mut result,
+                            );
                         }
                     }
                 }
@@ -429,6 +671,144 @@ impl Win32InputPlugin {
             release_ep(ep_vol);
         }
         Ok(())
+    }
+
+    pub fn get_audio_state() -> serde_json::Value {
+        #[cfg(windows)]
+        {
+            let (pc_vol, pc_muted) = Self::get_master_audio_state().unwrap_or((80, false));
+            let mut spotify_vol: Option<u8> = None;
+            let mut spotify_muted = false;
+            let _ = Self::with_spotify_audio_volumes(|vol_ptr, _, get_vol, _, get_mute| unsafe {
+                if spotify_vol.is_none() {
+                    let mut v: f32 = 0.85;
+                    if get_vol(vol_ptr, &mut v) >= 0 {
+                        spotify_vol = Some((v.clamp(0.0, 1.0) * 100.0).round() as u8);
+                    }
+                    let mut m: i32 = 0;
+                    if get_mute(vol_ptr, &mut m) >= 0 {
+                        spotify_muted = m != 0;
+                    }
+                }
+            });
+
+            serde_json::json!({
+                "pc_volume_percent": pc_vol,
+                "pc_muted": pc_muted,
+                "spotify_volume_percent": spotify_vol.unwrap_or(85),
+                "spotify_muted": spotify_muted,
+                "spotify_running": spotify_vol.is_some()
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            serde_json::json!({
+                "pc_volume_percent": 80,
+                "pc_muted": false,
+                "spotify_volume_percent": 85,
+                "spotify_muted": false,
+                "spotify_running": false
+            })
+        }
+    }
+
+    #[cfg(windows)]
+    fn get_master_audio_state() -> Result<(u8, bool), String> {
+        const CLSID_MMDEVICE_ENUMERATOR: GUID = GUID {
+            data1: 0xBCDE0395,
+            data2: 0xE52F,
+            data3: 0x467C,
+            data4: [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E],
+        };
+        const IID_IMMDEVICE_ENUMERATOR: GUID = GUID {
+            data1: 0xA95664D2,
+            data2: 0x9614,
+            data3: 0x4F35,
+            data4: [0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6],
+        };
+        const IID_IAUDIO_ENDPOINT_VOLUME: GUID = GUID {
+            data1: 0x5CDF2C82,
+            data2: 0x841E,
+            data3: 0x4546,
+            data4: [0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A],
+        };
+
+        unsafe {
+            let _ = CoInitializeEx(std::ptr::null_mut(), 0);
+
+            let mut enumerator: *mut c_void = std::ptr::null_mut();
+            let hr = CoCreateInstance(
+                &CLSID_MMDEVICE_ENUMERATOR,
+                std::ptr::null_mut(),
+                23,
+                &IID_IMMDEVICE_ENUMERATOR,
+                &mut enumerator,
+            );
+            if hr < 0 || enumerator.is_null() {
+                return Err("No se pudo abrir MMDeviceEnumerator".to_string());
+            }
+
+            let enum_vtbl = *(enumerator as *mut *mut usize);
+            let get_default_endpoint: unsafe extern "system" fn(
+                *mut c_void,
+                u32,
+                u32,
+                *mut *mut c_void,
+            ) -> i32 = std::mem::transmute(*enum_vtbl.add(4));
+            let release_enum: unsafe extern "system" fn(*mut c_void) -> u32 =
+                std::mem::transmute(*enum_vtbl.add(2));
+
+            let mut device: *mut c_void = std::ptr::null_mut();
+            let hr_dev = get_default_endpoint(enumerator, 0, 1, &mut device);
+            if hr_dev < 0 || device.is_null() {
+                release_enum(enumerator);
+                return Err("No se encontró endpoint de audio".to_string());
+            }
+
+            let dev_vtbl = *(device as *mut *mut usize);
+            let activate: unsafe extern "system" fn(
+                *mut c_void,
+                *const GUID,
+                u32,
+                *const usize,
+                *mut *mut c_void,
+            ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
+            let release_dev: unsafe extern "system" fn(*mut c_void) -> u32 =
+                std::mem::transmute(*dev_vtbl.add(2));
+
+            let mut ep_vol: *mut c_void = std::ptr::null_mut();
+            let hr_ep = activate(
+                device,
+                &IID_IAUDIO_ENDPOINT_VOLUME,
+                23,
+                std::ptr::null(),
+                &mut ep_vol,
+            );
+            release_dev(device);
+            release_enum(enumerator);
+
+            if hr_ep < 0 || ep_vol.is_null() {
+                return Err("No se pudo activar IAudioEndpointVolume".to_string());
+            }
+
+            let ep_vtbl = *(ep_vol as *mut *mut usize);
+            let release_ep: unsafe extern "system" fn(*mut c_void) -> u32 =
+                std::mem::transmute(*ep_vtbl.add(2));
+            // IAudioEndpointVolume::GetMasterVolumeLevelScalar (slot 9)
+            let get_master_scalar: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
+                std::mem::transmute(*ep_vtbl.add(9));
+            // IAudioEndpointVolume::GetMute (slot 15)
+            let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+                std::mem::transmute(*ep_vtbl.add(15));
+
+            let mut scalar: f32 = 0.8;
+            let _ = get_master_scalar(ep_vol, &mut scalar);
+            let mut muted: i32 = 0;
+            let _ = get_mute(ep_vol, &mut muted);
+            release_ep(ep_vol);
+
+            Ok(((scalar.clamp(0.0, 1.0) * 100.0).round() as u8, muted != 0))
+        }
     }
 
     #[cfg(windows)]
@@ -784,16 +1164,71 @@ impl Win32InputPlugin {
             return Self::execute_window_action(command);
         }
 
-        info!("Win32 System Command executing: {command}");
-        match command {
+        info!("Win32 System Command executing: {upper}");
+        match upper.as_str() {
             "LOCK_WORKSTATION" => {
                 #[cfg(windows)]
                 unsafe {
                     LockWorkStation();
                 }
             }
-            _ => {}
+            "SHOW_DESKTOP" => {
+                return Self::send_hotkey("WIN+D");
+            }
+            "SLEEP" => {
+                #[cfg(windows)]
+                unsafe {
+                    SetSuspendState(0, 0, 0);
+                }
+            }
+            "SHUTDOWN" => {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x08000000;
+                    Command::new("shutdown")
+                        .args(["/s", "/t", "0"])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .spawn()
+                        .map_err(|e| format!("Error al apagar el PC: {e}"))?;
+                }
+            }
+            "REBOOT" | "RESTART" => {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    const CREATE_NO_WINDOW: u32 = 0x08000000;
+                    Command::new("shutdown")
+                        .args(["/r", "/t", "0"])
+                        .creation_flags(CREATE_NO_WINDOW)
+                        .spawn()
+                        .map_err(|e| format!("Error al reiniciar el PC: {e}"))?;
+                }
+            }
+            _ => {
+                warn!("Unknown system command: '{upper}'");
+            }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_common_hotkeys() {
+        let (mods, keys) = Win32InputPlugin::parse_hotkey_vks("CTRL+SHIFT+M").unwrap();
+        assert_eq!(mods, vec![0xA2, 0xA0]);
+        assert_eq!(keys, vec![b'M' as u16]);
+
+        let (mods, keys) = Win32InputPlugin::parse_hotkey_vks("WIN+SHIFT+S").unwrap();
+        assert_eq!(mods, vec![0x5B, 0xA0]);
+        assert_eq!(keys, vec![b'S' as u16]);
+
+        let (mods, keys) = Win32InputPlugin::parse_hotkey_vks("ALT+F4").unwrap();
+        assert_eq!(mods, vec![0xA4]);
+        assert_eq!(keys, vec![0x73]);
     }
 }
