@@ -182,6 +182,25 @@ namespace StreamDockWinUI.Services
                 return sdkCandidate;
             }
 
+            // 3. ADB incluido por el instalador junto a StreamDockPro.exe
+            var bundledCandidates = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "adb", "adb.exe"),
+                !string.IsNullOrEmpty(Environment.ProcessPath)
+                    ? Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? string.Empty, "adb", "adb.exe")
+                    : string.Empty,
+                Path.Combine(localAppData, "Programs", "StreamDockPro", "adb", "adb.exe")
+            };
+
+            foreach (var candidate in bundledCandidates)
+            {
+                if (!string.IsNullOrEmpty(candidate) && File.Exists(candidate))
+                {
+                    _resolvedAdbPath = candidate;
+                    return candidate;
+                }
+            }
+
             return null;
         }
 
@@ -212,6 +231,7 @@ namespace StreamDockWinUI.Services
             {
                 FileName = adbPath,
                 Arguments = arguments,
+                WorkingDirectory = Path.GetDirectoryName(adbPath) ?? string.Empty,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
