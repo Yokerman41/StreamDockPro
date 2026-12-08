@@ -13,8 +13,10 @@ import com.streamdock.pro.data.models.Button as ButtonModel
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.dto.ActionTriggerPayload
+import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
 import com.streamdock.pro.network.dto.ProcessItem
+import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
 import com.streamdock.pro.network.websocket.WebSocketClient
 import com.streamdock.pro.network.websocket.WebSocketClient.ConnectionState
@@ -26,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +57,12 @@ class StreamDockRepository(
     private val _processes = MutableStateFlow<List<ProcessItem>>(emptyList())
     val processes: StateFlow<List<ProcessItem>> = _processes.asStateFlow()
 
+    private val _audioState = MutableStateFlow<AudioState?>(null)
+    val audioState: StateFlow<AudioState?> = _audioState.asStateFlow()
+
+    private val _voicemeeterState = MutableStateFlow<VoicemeeterState?>(null)
+    val voicemeeterState: StateFlow<VoicemeeterState?> = _voicemeeterState.asStateFlow()
+
     private val gson = GsonProvider.gson
     private val dao = database.workspaceDao()
 
@@ -74,6 +83,8 @@ class StreamDockRepository(
     @Volatile private var manualDisconnect = false
     @Volatile private var lastIp: String? = null
     @Volatile private var lastPort: Int = AppConfig.SERVER_PORT
+    @Volatile private var lastPairingPin: String = ""
+    @Volatile private var reconnectAttempt = 0
     private var reconnectJob: Job? = null
 
     init {
@@ -281,6 +292,69 @@ class StreamDockRepository(
         syncToServer(workspace)
     }
 
+    /**
+     * Cambio ligero de página/perfil activo: actualiza solo `activeProfileId` en Room
+     * y envía `set_active_profile` sin reenviar todos los botones ni iconos Base64.
+     */
+    fun selectActiveProfile(profileId: String) {
+        val current = _workspace.value ?: return
+        if (current.activeProfileId == profileId) return
+        if (current.profiles.none { it.id == profileId }) return
+
+        val updated = current.copy(
+            version = current.version + 1,
+            activeProfileId = profileId,
+        )
+        _workspace.value = updated
+        repositoryScope.launch(dbDispatcher) {
+            dao.updateActiveProfile(clientUuid, profileId, updated.version)
+        }
+        val envelope = WsEnvelope(
+            type = MessageTypes.SET_ACTIVE_PROFILE,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("active_profile_id", profileId)
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    /**
+     * Actualización incremental de un solo botón: evita borrar/reinsertar toda la tabla
+     * `buttons` en Room y evita enviar el workspace completo por WebSocket.
+     */
+    fun updateSingleButton(updatedWorkspace: Workspace, button: ButtonModel) {
+        _workspace.value = updatedWorkspace
+        repositoryScope.launch(dbDispatcher) {
+            dao.upsertButtonAndVersion(clientUuid, updatedWorkspace.version, button.toEntity())
+        }
+        val envelope = WsEnvelope(
+            type = MessageTypes.DB_SYNC,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("action", "update_button")
+                add("button", gson.toJsonTree(button))
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    private fun ButtonModel.toEntity() = ButtonEntity(
+        id = id,
+        profileId = profileId,
+        position = position,
+        label = label,
+        iconName = iconName,
+        iconTint = iconTint,
+        backgroundColor = backgroundColor,
+        fontSize = fontSize,
+        actionType = actionType,
+        actionValue = actionValue,
+        isActiveState = isActiveState,
+    )
+
     private fun applyRemoteWorkspace(workspace: Workspace) {
         _workspace.value = workspace
         saveToDb(workspace)
@@ -299,6 +373,39 @@ class StreamDockRepository(
 
     private fun processEnvelope(envelope: WsEnvelope) {
         val type = envelope.type.asNullable() ?: return
+        val payload = envelope.payload ?: return
+
+        // Estado global del PC (audio y Voicemeeter): aplica a todos los dispositivos conectados.
+        if (type == MessageTypes.AUDIO_STATE) {
+            try {
+                val parsed = gson.fromJson(payload, AudioState::class.java)
+                if (parsed != null) {
+                    _audioState.value = parsed.copy(
+                        pcVolumePercent = parsed.pcVolumePercent.coerceIn(0, 100),
+                        spotifyVolumePercent = parsed.spotifyVolumePercent.coerceIn(0, 100),
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error procesando '$type'", e)
+            }
+            return
+        }
+
+        if (type == MessageTypes.VOICEMEETER_STATE) {
+            try {
+                val parsed = gson.fromJson(payload, VoicemeeterState::class.java)
+                if (parsed != null) {
+                    _voicemeeterState.value = parsed.copy(
+                        typeName = parsed.typeName.asNullable().orEmpty(),
+                        strips = parsed.strips.asNullable().orEmpty(),
+                        buses = parsed.buses.asNullable().orEmpty(),
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error procesando '$type'", e)
+            }
+            return
+        }
 
         // El servidor Rust hace broadcast a TODOS los sockets conectados: si el mensaje trae un
         // uuid distinto al nuestro, va dirigido a otro dispositivo y debemos ignorarlo.
@@ -307,7 +414,6 @@ class StreamDockRepository(
             return
         }
 
-        val payload = envelope.payload ?: return
         try {
             when (type) {
                 MessageTypes.REGISTER_ACK -> {
@@ -315,8 +421,8 @@ class StreamDockRepository(
                     val incoming = parseWorkspace(wsJson) ?: return
                     val current = _workspace.value
 
-                    // El servidor Rust guarda en RAM: al reiniciarse crea un workspace vacío
-                    // ("Default Profile", version=1, buttons=[]). Si nosotros ya tenemos datos en
+                    // El servidor Rust guarda en RAM/disco: si el servidor no tiene datos previos
+                    // ("Default Profile", version=1, buttons=[]) y nosotros ya tenemos datos en
                     // Room, subimos nuestra copia al servidor en vez de borrarla con el default vacío.
                     val incomingIsFreshServerDefault =
                         incoming.version <= 1L && incoming.buttons.isEmpty() && incoming.profiles.size <= 1
@@ -330,6 +436,29 @@ class StreamDockRepository(
                         applyRemoteWorkspace(pruneReplacedProfiles(current, incoming))
                     } else {
                         syncToServer(current)
+                    }
+
+                    // Sincronizar estado real de volumen del PC y Voicemeeter al conectarse
+                    requestAudioState()
+                    requestVoicemeeterState()
+                }
+
+                MessageTypes.SET_ACTIVE_PROFILE -> {
+                    val profileId = payload.get("active_profile_id")
+                        ?.takeIf { it.isJsonPrimitive }
+                        ?.asString
+                        ?.takeIf { it.isNotBlank() } ?: return
+                    val current = _workspace.value ?: return
+                    if (current.activeProfileId == profileId) return
+                    if (current.profiles.none { it.id == profileId }) return
+
+                    val updated = current.copy(
+                        version = current.version + 1,
+                        activeProfileId = profileId,
+                    )
+                    _workspace.value = updated
+                    repositoryScope.launch(dbDispatcher) {
+                        dao.updateActiveProfile(clientUuid, profileId, updated.version)
                     }
                 }
 
@@ -364,8 +493,9 @@ class StreamDockRepository(
                             val isDeleted = action == "delete_button" ||
                                 (updatedBtn.actionType == "NONE" && updatedBtn.label.isBlank() && updatedBtn.iconName == "none")
 
-                            val updatedWs = if (isDeleted) {
-                                compactProfileButtons(current, targetProfileId, removedPosition = updatedBtn.position)
+                            if (isDeleted) {
+                                val updatedWs = compactProfileButtons(current, targetProfileId, removedPosition = updatedBtn.position)
+                                applyRemoteWorkspace(updatedWs)
                             } else {
                                 val normalizedBtn = updatedBtn.copy(profileId = targetProfileId)
                                 val exists = current.buttons.any {
@@ -382,12 +512,15 @@ class StreamDockRepository(
                                 } else {
                                     current.buttons + normalizedBtn
                                 }
-                                current.copy(
+                                val updatedWs = current.copy(
                                     version = current.version + 1,
                                     buttons = updatedButtons,
                                 )
+                                _workspace.value = updatedWs
+                                repositoryScope.launch(dbDispatcher) {
+                                    dao.upsertButtonAndVersion(clientUuid, updatedWs.version, normalizedBtn.toEntity())
+                                }
                             }
-                            applyRemoteWorkspace(updatedWs)
                         }
                     }
                 }
@@ -590,6 +723,52 @@ class StreamDockRepository(
         webSocketClient?.sendEnvelope(envelope)
     }
 
+    fun requestAudioState() {
+        val envelope = WsEnvelope(
+            type = MessageTypes.GET_AUDIO_STATE,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject(),
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun requestVoicemeeterState() {
+        val envelope = WsEnvelope(
+            type = MessageTypes.VOICEMEETER_GET_STATE,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject(),
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun toggleVoicemeeterParam(param: String) {
+        val envelope = WsEnvelope(
+            type = MessageTypes.VOICEMEETER_SET_PARAM,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("param", param)
+                addProperty("action", "toggle")
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun setVoicemeeterParam(param: String, value: Float) {
+        val envelope = WsEnvelope(
+            type = MessageTypes.VOICEMEETER_SET_PARAM,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("param", param)
+                addProperty("value", value)
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
     fun sendAction(profileId: String, position: Int, actionType: String, actionValue: String) {
         val payload = ActionTriggerPayload(
             clientUuid = clientUuid,
@@ -605,12 +784,14 @@ class StreamDockRepository(
     // Gestión de la conexión
     // ==========================================
     @Synchronized
-    fun connect(ip: String? = null, port: Int = AppConfig.SERVER_PORT) {
+    fun connect(ip: String? = null, port: Int = AppConfig.SERVER_PORT, pairingPin: String = lastPairingPin) {
         manualDisconnect = false
+        reconnectAttempt = 0
         reconnectJob?.cancel()
         reconnectJob = null
         lastIp = ip
         lastPort = port
+        lastPairingPin = pairingPin.trim()
         openConnection()
     }
 
@@ -623,7 +804,8 @@ class StreamDockRepository(
         val serverUrl = "ws://$targetIp:$lastPort/ws"
 
         val client = WebSocketClient(
-            clientUuid,
+            clientUuid = clientUuid,
+            pairingPin = lastPairingPin,
             onConnectionStateChanged = { state ->
                 if (generation == connectionGeneration) onClientStateChanged(state)
             },
@@ -637,8 +819,19 @@ class StreamDockRepository(
 
     private fun onClientStateChanged(state: ConnectionState) {
         _connectionState.value = state
-        if ((state == ConnectionState.ERROR || state == ConnectionState.DISCONNECTED) && !manualDisconnect) {
-            scheduleReconnect()
+        when (state) {
+            ConnectionState.CONNECTED -> reconnectAttempt = 0
+            ConnectionState.AUTH_REQUIRED -> {
+                // No reconectar en bucle si el PIN LAN es requerido o incorrecto
+                reconnectJob?.cancel()
+                reconnectJob = null
+            }
+            ConnectionState.ERROR, ConnectionState.DISCONNECTED -> {
+                if (!manualDisconnect) {
+                    scheduleReconnect()
+                }
+            }
+            else -> Unit
         }
     }
 
@@ -646,8 +839,11 @@ class StreamDockRepository(
     private fun scheduleReconnect() {
         if (reconnectJob?.isActive == true) return
         val generation = connectionGeneration
+        val shift = reconnectAttempt.coerceAtMost(3)
+        val delayMs = (INITIAL_RECONNECT_DELAY_MS shl shift).coerceAtMost(MAX_RECONNECT_DELAY_MS)
+        reconnectAttempt++
         reconnectJob = repositoryScope.launch {
-            delay(AppConfig.RECONNECT_DELAY_MS)
+            delay(delayMs)
             if (!manualDisconnect && generation == connectionGeneration) {
                 openConnection()
             }
@@ -657,6 +853,7 @@ class StreamDockRepository(
     @Synchronized
     fun disconnect() {
         manualDisconnect = true
+        reconnectAttempt = 0
         reconnectJob?.cancel()
         reconnectJob = null
         connectionGeneration++
@@ -665,11 +862,18 @@ class StreamDockRepository(
         _connectionState.value = ConnectionState.DISCONNECTED
     }
 
+    fun close() {
+        disconnect()
+        repositoryScope.cancel()
+    }
+
     companion object {
         private const val TAG = "StreamDockRepository"
         /** Coincide con `Workspace::new_default` en Rust y con la cuadrícula de 20 botones (5x4) de WinUI. */
         const val DEFAULT_ROWS = 5
         const val DEFAULT_COLS = 4
         const val DEFAULT_PROFILE_BG = "#1A1B26"
+        private const val INITIAL_RECONNECT_DELAY_MS = 1_500L
+        private const val MAX_RECONNECT_DELAY_MS = 10_000L
     }
 }

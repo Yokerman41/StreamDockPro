@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using StreamDockWinUI.ViewModels;
 using Forms = System.Windows.Forms;
 using DragDropEffects = System.Windows.DragDropEffects;
@@ -19,18 +21,158 @@ namespace StreamDockWinUI
 {
     public partial class MainWindow : Window
     {
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWCP_ROUND = 2;
+
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private static readonly string ThemePrefPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "StreamDockPro",
+            "ui_theme.txt");
+
         private CancellationTokenSource? _holdCts;
         private bool _moveTriggeredOnCurrentHold;
         private Point? _dragStartPoint;
         private ButtonModel? _draggedButton;
         private Forms.NotifyIcon? _notifyIcon;
         private bool _isExplicitExit;
+        private bool _isDarkTheme = true;
 
         public MainWindow()
         {
             InitializeComponent();
             InitializeSystemTray();
+            LoadSavedTheme();
             PreviewKeyDown += MainWindow_PreviewKeyDown;
+            SourceInitialized += MainWindow_SourceInitialized;
+            StateChanged += MainWindow_StateChanged;
+        }
+
+        private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+        {
+            ApplyNativeWindowChromeAttributes();
+        }
+
+        private void ApplyNativeWindowChromeAttributes()
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero) return;
+
+                int cornerPreference = DWMWCP_ROUND;
+                DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPreference, sizeof(int));
+
+                int darkMode = _isDarkTheme ? 1 : 0;
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
+            }
+            catch
+            {
+                // Ignorar en versiones de Windows anteriores a Win 11
+            }
+        }
+
+        private void MainWindow_StateChanged(object? sender, EventArgs e)
+        {
+            if (RootWindowBorder == null) return;
+
+            if (WindowState == WindowState.Maximized)
+            {
+                RootWindowBorder.Margin = new Thickness(7);
+                RootWindowBorder.CornerRadius = new CornerRadius(0);
+                RootWindowBorder.BorderThickness = new Thickness(0);
+            }
+            else
+            {
+                RootWindowBorder.Margin = new Thickness(0);
+                RootWindowBorder.CornerRadius = new CornerRadius(14);
+                RootWindowBorder.BorderThickness = new Thickness(1);
+            }
+        }
+
+        private void LoadSavedTheme()
+        {
+            try
+            {
+                if (File.Exists(ThemePrefPath))
+                {
+                    var saved = File.ReadAllText(ThemePrefPath).Trim();
+                    ApplyTheme(!string.Equals(saved, "light", StringComparison.OrdinalIgnoreCase), persist: false);
+                    return;
+                }
+            }
+            catch
+            {
+            }
+
+            UpdateThemeToggleVisual();
+        }
+
+        private void ApplyTheme(bool isDark, bool persist)
+        {
+            _isDarkTheme = isDark;
+            var merged = System.Windows.Application.Current.Resources.MergedDictionaries;
+            var themeUri = new Uri(isDark ? "Themes/MacDark.xaml" : "Themes/MacLight.xaml", UriKind.Relative);
+            var newDict = new ResourceDictionary { Source = themeUri };
+
+            if (merged.Count > 0)
+            {
+                merged[0] = newDict;
+            }
+            else
+            {
+                merged.Add(newDict);
+            }
+
+            UpdateThemeToggleVisual();
+            ApplyNativeWindowChromeAttributes();
+
+            if (persist)
+            {
+                try
+                {
+                    var dir = Path.GetDirectoryName(ThemePrefPath);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    File.WriteAllText(ThemePrefPath, isDark ? "dark" : "light");
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private void UpdateThemeToggleVisual()
+        {
+            if (ThemeToggleButton == null) return;
+            ThemeToggleButton.Content = _isDarkTheme ? "☀️" : "🌙";
+            ThemeToggleButton.ToolTip = _isDarkTheme
+                ? "Cambiar a modo claro (macOS Light)"
+                : "Cambiar a modo oscuro (macOS Dark)";
+        }
+
+        private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyTheme(!_isDarkTheme, persist: true);
+        }
+
+        private void TrafficClose_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void TrafficMinimize_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void TrafficMaximize_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
         }
 
         private void InitializeSystemTray()
@@ -62,6 +204,11 @@ namespace StreamDockWinUI
                 {
                     _isExplicitExit = true;
                     _notifyIcon?.Dispose();
+                    if (DataContext is MainViewModel vm)
+                    {
+                        vm.Dispose();
+                    }
+                    App.StopRustServer();
                     System.Windows.Application.Current.Shutdown();
                 };
 
@@ -116,6 +263,10 @@ namespace StreamDockWinUI
                 return;
             }
 
+            if (DataContext is MainViewModel vm)
+            {
+                vm.Dispose();
+            }
             _notifyIcon?.Dispose();
             base.OnClosing(e);
         }

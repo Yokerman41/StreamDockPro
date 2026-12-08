@@ -27,6 +27,8 @@ class StreamDockViewModel(
     val connectionState: StateFlow<WebSocketClient.ConnectionState> = repository.connectionState
     val obsScenes: StateFlow<List<String>> = repository.obsScenes
     val processes = repository.processes
+    val audioState = repository.audioState
+    val voicemeeterState = repository.voicemeeterState
 
     private val settingsManager = ConnectionSettingsManager(application)
     private val discoveryManager = DiscoveryManager(application)
@@ -39,6 +41,9 @@ class StreamDockViewModel(
     /** Observable: antes se leía de SharedPreferences en cada composición y la UI no se actualizaba. */
     private val _connectionMode = MutableStateFlow(settingsManager.getConnectionMode())
     val connectionMode: StateFlow<String> = _connectionMode.asStateFlow()
+
+    private val _pairingPin = MutableStateFlow(settingsManager.getPairingPin())
+    val pairingPin: StateFlow<String> = _pairingPin.asStateFlow()
 
     private var scanTimeoutJob: Job? = null
 
@@ -61,10 +66,10 @@ class StreamDockViewModel(
     private fun connectForCurrentMode() {
         if (_connectionMode.value == ConnectionSettingsManager.MODE_USB) {
             stopDiscovery()
-            repository.connect() // Usa 127.0.0.1 (adb reverse)
+            repository.connect(pairingPin = _pairingPin.value) // Usa 127.0.0.1 (adb reverse)
         } else {
             settingsManager.getLastKnownIp()?.let { ip ->
-                repository.connect(ip, settingsManager.getLastKnownPort())
+                repository.connect(ip, settingsManager.getLastKnownPort(), _pairingPin.value)
             }
             startDiscovery()
         }
@@ -93,13 +98,24 @@ class StreamDockViewModel(
         connectForCurrentMode()
     }
 
+    fun setPairingPin(pin: String) {
+        val trimmed = pin.trim()
+        settingsManager.setPairingPin(trimmed)
+        _pairingPin.value = trimmed
+        if (_connectionMode.value == ConnectionSettingsManager.MODE_WIFI) {
+            settingsManager.getLastKnownIp()?.let { ip ->
+                repository.connect(ip, settingsManager.getLastKnownPort(), trimmed)
+            }
+        }
+    }
+
     fun connectToWifiServer(ip: String, port: Int) {
         settingsManager.setLastKnownServer(ip, port)
-        repository.connect(ip, port)
+        repository.connect(ip, port, _pairingPin.value)
     }
 
     fun connectToUsbServer() {
-        repository.connect() // Siempre usa 127.0.0.1
+        repository.connect(pairingPin = _pairingPin.value) // Siempre usa 127.0.0.1
     }
 
     private fun startDiscovery() {
@@ -131,6 +147,18 @@ class StreamDockViewModel(
 
     fun killProcess(pid: Long) {
         repository.killProcess(pid)
+    }
+
+    fun fetchAudioState() {
+        repository.requestAudioState()
+    }
+
+    fun fetchVoicemeeterState() {
+        repository.requestVoicemeeterState()
+    }
+
+    fun toggleVoicemeeterParam(param: String) {
+        repository.toggleVoicemeeterParam(param)
     }
 
     fun switchToScene(sceneName: String) {
@@ -190,15 +218,7 @@ class StreamDockViewModel(
     }
 
     fun selectPage(profileId: String) {
-        val current = workspace.value ?: return
-        if (current.activeProfileId == profileId) return
-        if (current.profiles.none { it.id == profileId }) return
-        repository.updateWorkspace(
-            current.copy(
-                version = current.version + 1,
-                activeProfileId = profileId,
-            ),
-        )
+        repository.selectActiveProfile(profileId)
     }
 
     fun deleteActiveProfile() {
@@ -236,38 +256,27 @@ class StreamDockViewModel(
         val currentWs = workspace.value ?: return
         if (currentWs.profiles.none { it.id == profileId }) return
 
-        val exists = currentWs.buttons.any { it.profileId == profileId && it.position == position }
-        val updatedButtons = if (exists) {
+        val existing = currentWs.buttons.find { it.profileId == profileId && it.position == position }
+        val savedButton = (existing ?: emptyButton(profileId, position)).copy(
+            label = label,
+            iconName = icon,
+            backgroundColor = color,
+            actionType = actionType,
+            actionValue = actionValue,
+        )
+        val updatedButtons = if (existing != null) {
             currentWs.buttons.map { button ->
-                if (button.profileId == profileId && button.position == position) {
-                    button.copy(
-                        label = label,
-                        iconName = icon,
-                        backgroundColor = color,
-                        actionType = actionType,
-                        actionValue = actionValue,
-                    )
-                } else {
-                    button
-                }
+                if (button.profileId == profileId && button.position == position) savedButton else button
             }
         } else {
-            // Antes la configuración de una celda sin botón previo se perdía en silencio.
-            currentWs.buttons + emptyButton(profileId, position).copy(
-                label = label,
-                iconName = icon,
-                backgroundColor = color,
-                actionType = actionType,
-                actionValue = actionValue,
-            )
+            currentWs.buttons + savedButton
         }
 
-        repository.updateWorkspace(
-            currentWs.copy(
-                version = currentWs.version + 1,
-                buttons = updatedButtons,
-            ),
+        val updatedWs = currentWs.copy(
+            version = currentWs.version + 1,
+            buttons = updatedButtons,
         )
+        repository.updateSingleButton(updatedWs, savedButton)
     }
 
     fun deleteButton(profileId: String, position: Int) {
@@ -318,7 +327,7 @@ class StreamDockViewModel(
     override fun onCleared() {
         super.onCleared()
         stopDiscovery() // Libera el MulticastLock y detiene los sockets UDP
-        repository.disconnect()
+        repository.close()
     }
 
     companion object {

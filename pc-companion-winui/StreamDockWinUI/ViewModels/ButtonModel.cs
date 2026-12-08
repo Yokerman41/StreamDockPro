@@ -55,13 +55,32 @@ namespace StreamDockWinUI.ViewModels
             _label = label;
         }
 
+        private bool _suppressIconNameDecode;
+
         partial void OnActionValueChanged(string value)
         {
-            TryExtractIcon(value);
+            if (LooksLikeFilePath(value))
+            {
+                TryExtractIcon(value);
+            }
+        }
+
+        private static bool LooksLikeFilePath(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var v = value.Trim().Trim('"');
+            return v.Contains('\\') || v.Contains('/') ||
+                   v.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                   v.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ||
+                   v.EndsWith(".url", StringComparison.OrdinalIgnoreCase) ||
+                   v.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ||
+                   v.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
         }
 
         partial void OnIconNameChanged(string value)
         {
+            if (_suppressIconNameDecode) return;
+
             if (!string.IsNullOrWhiteSpace(value) &&
                 value.StartsWith(IconExtractor.Base64PngPrefix, StringComparison.OrdinalIgnoreCase))
             {
@@ -75,7 +94,7 @@ namespace StreamDockWinUI.ViewModels
 
         public void TryExtractIcon(string path)
         {
-            if (!string.IsNullOrWhiteSpace(path))
+            if (LooksLikeFilePath(path))
             {
                 var bitmap = IconExtractor.ExtractBitmapFromFile(path);
                 if (bitmap != null)
@@ -84,13 +103,22 @@ namespace StreamDockWinUI.ViewModels
                     var base64Png = IconExtractor.BitmapSourceToBase64Png(bitmap);
                     if (!string.IsNullOrEmpty(base64Png))
                     {
-                        IconName = base64Png;
+                        _suppressIconNameDecode = true;
+                        try
+                        {
+                            IconName = base64Png;
+                        }
+                        finally
+                        {
+                            _suppressIconNameDecode = false;
+                        }
                     }
                     return;
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(IconName) &&
+            if (IconImage == null &&
+                !string.IsNullOrWhiteSpace(IconName) &&
                 IconName.StartsWith(IconExtractor.Base64PngPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 IconImage = IconExtractor.Base64PngToImageSource(IconName);

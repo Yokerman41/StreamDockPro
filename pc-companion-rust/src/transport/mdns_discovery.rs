@@ -1,15 +1,69 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket as StdUdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs, UdpSocket as StdUdpSocket};
 use std::sync::Arc;
 use tokio::net::UdpSocket;
 use tracing::{info, warn};
 
-pub fn get_local_ipv4() -> Option<Ipv4Addr> {
-    let socket = StdUdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("8.8.8.8:80").ok()?;
-    match socket.local_addr().ok()?.ip() {
-        IpAddr::V4(ipv4) => Some(ipv4),
-        IpAddr::V6(_) => None,
+fn is_usable_lan_ipv4(ip: Ipv4Addr) -> bool {
+    !ip.is_loopback()
+        && !ip.is_unspecified()
+        && !ip.is_link_local()
+        && !ip.is_multicast()
+        && !ip.is_broadcast()
+}
+
+fn ipv4_priority(ip: Ipv4Addr) -> u8 {
+    let octets = ip.octets();
+    match octets {
+        [192, 168, _, _] => 100,
+        [10, _, _, _] => 90,
+        [172, second, _, _] if (16..=31).contains(&second) => 70,
+        _ => 50,
     }
+}
+
+pub fn select_best_ipv4(candidates: &[Ipv4Addr]) -> Option<Ipv4Addr> {
+    candidates
+        .iter()
+        .copied()
+        .filter(|ip| is_usable_lan_ipv4(*ip))
+        .max_by_key(|ip| ipv4_priority(*ip))
+}
+
+fn probe_udp_route_ipv4(target: &str) -> Option<Ipv4Addr> {
+    let socket = StdUdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect(target).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ipv4) if is_usable_lan_ipv4(ipv4) => Some(ipv4),
+        _ => None,
+    }
+}
+
+/// Detecta la IPv4 LAN local sin depender de acceso a Internet:
+/// 1) Consulta la tabla de rutas local para gateways privados y públicos (no envía paquetes).
+/// 2) Enumera las direcciones IPv4 locales del hostname vía `getaddrinfo` (funciona 100% offline).
+pub fn get_local_ipv4() -> Option<Ipv4Addr> {
+    let mut candidates = Vec::new();
+
+    for target in ["192.168.1.1:80", "10.0.0.1:80", "172.16.0.1:80", "8.8.8.8:80"] {
+        if let Some(ip) = probe_udp_route_ipv4(target) {
+            if !candidates.contains(&ip) {
+                candidates.push(ip);
+            }
+        }
+    }
+
+    let hostname = get_hostname();
+    if let Ok(addrs) = (hostname.as_str(), 0).to_socket_addrs() {
+        for addr in addrs {
+            if let IpAddr::V4(ip) = addr.ip() {
+                if is_usable_lan_ipv4(ip) && !candidates.contains(&ip) {
+                    candidates.push(ip);
+                }
+            }
+        }
+    }
+
+    select_best_ipv4(&candidates)
 }
 
 pub fn get_hostname() -> String {
@@ -94,21 +148,28 @@ pub fn start_mdns_responder(port: u16) {
 }
 
 pub fn start_discovery_services(ws_port: u16) {
+    let hostname = Arc::new(get_hostname());
+
     // 1. mDNS Responder Service
+    let mdns_hostname = hostname.clone();
     tokio::spawn(async move {
         let multicast_addr = SocketAddrV4::new(Ipv4Addr::new(224, 0, 0, 251), 5353);
 
         match UdpSocket::bind("0.0.0.0:0").await {
             Ok(socket) => {
                 let _ = socket.set_broadcast(true);
+                let mut last_logged_ip: Option<Ipv4Addr> = None;
                 info!("✓ Native mDNS responder active: broadcasting '_streamdock._tcp.' on port {ws_port}");
 
                 loop {
-                    let local_ip = get_local_ipv4().unwrap_or(Ipv4Addr::new(127, 0, 0, 1));
-                    let hostname = get_hostname();
-                    let packet = build_mdns_packet(ws_port, local_ip, &hostname);
-
-                    let _ = socket.send_to(&packet, multicast_addr).await;
+                    if let Some(local_ip) = get_local_ipv4() {
+                        if last_logged_ip != Some(local_ip) {
+                            info!("Discovery advertising LAN IPv4: {local_ip}:{ws_port}");
+                            last_logged_ip = Some(local_ip);
+                        }
+                        let packet = build_mdns_packet(ws_port, local_ip, &mdns_hostname);
+                        let _ = socket.send_to(&packet, multicast_addr).await;
+                    }
                     tokio::time::sleep(tokio::time::Duration::from_secs(3)).await;
                 }
             }
@@ -136,6 +197,7 @@ pub fn start_discovery_services(ws_port: u16) {
 
         // Listener for direct discover probes from mobile
         let listener_socket = socket.clone();
+        let listener_hostname = hostname.clone();
         tokio::spawn(async move {
             let mut buf = [0u8; 1024];
             loop {
@@ -143,17 +205,17 @@ pub fn start_discovery_services(ws_port: u16) {
                     Ok((len, peer)) => {
                         let msg = String::from_utf8_lossy(&buf[..len]);
                         if msg.contains("STREAMDOCK_DISCOVER") || msg.contains("discover") || msg.contains("STREAMDOCK") {
-                            let local_ip = get_local_ipv4().unwrap_or(Ipv4Addr::new(127, 0, 0, 1));
-                            let hostname = get_hostname();
-                            let response = serde_json::json!({
-                                "service": "streamdock",
-                                "name": format!("Stream Dock Pro ({hostname})"),
-                                "host": local_ip.to_string(),
-                                "port": ws_port,
-                                "version": "0.1.0"
-                            });
-                            let resp_bytes = response.to_string();
-                            let _ = listener_socket.send_to(resp_bytes.as_bytes(), peer).await;
+                            if let Some(local_ip) = get_local_ipv4() {
+                                let response = serde_json::json!({
+                                    "service": "streamdock",
+                                    "name": format!("Stream Dock Pro ({})", listener_hostname.as_str()),
+                                    "host": local_ip.to_string(),
+                                    "port": ws_port,
+                                    "version": "0.1.0"
+                                });
+                                let resp_bytes = response.to_string();
+                                let _ = listener_socket.send_to(resp_bytes.as_bytes(), peer).await;
+                            }
                         }
                     }
                     Err(_) => break,
@@ -163,17 +225,43 @@ pub fn start_discovery_services(ws_port: u16) {
 
         // Periodic UDP Beacon (every 2 seconds)
         loop {
-            let local_ip = get_local_ipv4().unwrap_or(Ipv4Addr::new(127, 0, 0, 1));
-            let hostname = get_hostname();
-            let beacon = serde_json::json!({
-                "service": "streamdock",
-                "name": format!("Stream Dock Pro ({hostname})"),
-                "host": local_ip.to_string(),
-                "port": ws_port,
-                "version": "0.1.0"
-            });
-            let _ = socket.send_to(beacon.to_string().as_bytes(), broadcast_target).await;
+            if let Some(local_ip) = get_local_ipv4() {
+                let beacon = serde_json::json!({
+                    "service": "streamdock",
+                    "name": format!("Stream Dock Pro ({})", hostname.as_str()),
+                    "host": local_ip.to_string(),
+                    "port": ws_port,
+                    "version": "0.1.0"
+                });
+                let _ = socket.send_to(beacon.to_string().as_bytes(), broadcast_target).await;
+            }
             tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prefers_private_lan_and_skips_loopback_and_apipa() {
+        let candidates = vec![
+            Ipv4Addr::new(127, 0, 0, 1),
+            Ipv4Addr::new(169, 254, 12, 34),
+            Ipv4Addr::new(172, 24, 16, 1),
+            Ipv4Addr::new(192, 168, 1, 42),
+        ];
+        assert_eq!(select_best_ipv4(&candidates), Some(Ipv4Addr::new(192, 168, 1, 42)));
+    }
+
+    #[test]
+    fn returns_none_when_only_non_routable_ips() {
+        let candidates = vec![
+            Ipv4Addr::new(127, 0, 0, 1),
+            Ipv4Addr::new(0, 0, 0, 0),
+            Ipv4Addr::new(169, 254, 1, 2),
+        ];
+        assert_eq!(select_best_ipv4(&candidates), None);
+    }
 }

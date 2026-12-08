@@ -192,6 +192,18 @@ echo }
 copy /Y "%ICON_PATH%" "%DIST_DIR%\StreamDockPro.ico" >nul
 
 echo [3/5] Compilando Servidor Rust en modo Release (100%% silencioso sin ventana CMD)...
+if exist "%USERPROFILE%\.cargo\bin\cargo.exe" set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+where cargo >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo [ERROR] No se encontro Rust ^(cargo^) instalado en esta PC.
+    echo         Instalalo con:
+    echo           winget install Rustlang.Rustup
+    echo         ^(Requiere Visual Studio Build Tools C++ y reiniciar la consola^)
+    echo.
+    pause
+    exit /b 1
+)
 cargo build --release --manifest-path "%ROOT_DIR%pc-companion-rust\Cargo.toml"
 if errorlevel 1 (
     echo [ERROR] Fallo la compilacion del Servidor Rust.
@@ -201,6 +213,16 @@ if errorlevel 1 (
 
 echo.
 echo [4/5] Empaquetando Servidor Rust + Icono DENTRO del Editor de PC en un solo ejecutable...
+dotnet --list-sdks 2>nul | findstr /R "^8\." >nul
+if errorlevel 1 (
+    echo.
+    echo [ERROR] No se encontro el SDK de .NET 8 ^(solo puede estar instalado el Runtime^).
+    echo         Instalalo con:
+    echo           winget install Microsoft.DotNet.SDK.8
+    echo.
+    pause
+    exit /b 1
+)
 dotnet publish "%ROOT_DIR%pc-companion-winui\StreamDockWinUI\StreamDockWinUI.csproj" ^
     -c Release ^
     -r win-x64 ^

@@ -38,11 +38,22 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 object IconMapper {
     const val BASE64_IMAGE_PREFIX = "data:image/"
 
-    private val bitmapCache = LruCache<Int, ImageBitmap>(64)
+    /** Presupuesto máximo de caché LRU en KiB (16 MiB) para bitmaps decodificados. */
+    private const val MAX_BITMAP_CACHE_KB = 16 * 1024
+
+    private val bitmapCache = object : LruCache<String, ImageBitmap>(MAX_BITMAP_CACHE_KB) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            val bytes = value.width.toLong() * value.height.toLong() * 4L
+            return (bytes / 1024L).toInt().coerceAtLeast(1)
+        }
+    }
 
     private val iconMap: Map<String, ImageVector?> = mapOf(
         "none" to null,
@@ -90,6 +101,35 @@ object IconMapper {
         return iconName.startsWith(BASE64_IMAGE_PREFIX, ignoreCase = true)
     }
 
+    private fun cacheKeyFor(raw: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            sb.append(String.format("%02x", b))
+        }
+        return sb.toString()
+    }
+
+    /** Consulta rápida solo en memoria (no decodifica en el hilo principal). */
+    fun getCachedBitmap(iconName: String?): ImageBitmap? {
+        if (!isBase64Icon(iconName)) return null
+        return bitmapCache.get(cacheKeyFor(iconName!!))
+    }
+
+    /**
+     * Decodifica un icono Base64 fuera del hilo principal (`Dispatchers.Default`)
+     * y lo guarda en la caché LRU acotada por memoria.
+     */
+    suspend fun decodeBitmapAsync(iconName: String?): ImageBitmap? {
+        if (!isBase64Icon(iconName)) return null
+        val raw = iconName!!
+        val key = cacheKeyFor(raw)
+        bitmapCache.get(key)?.let { return it }
+        return withContext(Dispatchers.Default) {
+            decodeAndCache(raw, key)
+        }
+    }
+
     /**
      * Decodifica un icono PNG/WebP en Base64 enviado por el servidor o el editor de PC
      * (p.ej. iconos extraídos de ejecutables `.exe`) y lo almacena en caché LRU.
@@ -97,9 +137,13 @@ object IconMapper {
     fun getBitmap(iconName: String?): ImageBitmap? {
         if (!isBase64Icon(iconName)) return null
         val raw = iconName!!
-        val cacheKey = raw.hashCode()
-        bitmapCache.get(cacheKey)?.let { return it }
+        val key = cacheKeyFor(raw)
+        bitmapCache.get(key)?.let { return it }
+        return decodeAndCache(raw, key)
+    }
 
+    private fun decodeAndCache(raw: String, cacheKey: String): ImageBitmap? {
+        bitmapCache.get(cacheKey)?.let { return it }
         return try {
             val base64Part = raw.substringAfter("base64,", missingDelimiterValue = raw)
             val bytes = Base64.decode(base64Part, Base64.DEFAULT)
@@ -109,6 +153,9 @@ object IconMapper {
             }
             val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
             val trimmed = trimTransparentBorder(decoded)
+            if (trimmed !== decoded) {
+                decoded.recycle()
+            }
             val bmp = trimmed.asImageBitmap()
             bitmapCache.put(cacheKey, bmp)
             bmp

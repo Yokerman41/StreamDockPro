@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.discovery.DiscoveryManager
+import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.websocket.WebSocketClient
 
 @Composable
@@ -64,6 +66,12 @@ fun MainScreen(
     processes: List<com.streamdock.pro.network.dto.ProcessItem> = emptyList(),
     onFetchProcesses: () -> Unit = {},
     onKillProcess: (Long) -> Unit = {},
+    audioState: AudioState? = null,
+    voicemeeterState: VoicemeeterState? = null,
+    onFetchVoicemeeterState: () -> Unit = {},
+    onToggleVoicemeeterParam: (String) -> Unit = {},
+    pairingPin: String = "",
+    onPairingPinChanged: (String) -> Unit = {},
 ) {
     var selectedRoute by rememberSaveable { mutableStateOf(NavItem.Panel.route) }
     var isEditMode by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +107,8 @@ fun MainScreen(
                     isLandscape = isLandscape,
                     isEditMode = isEditMode,
                     isConsoleMode = isConsoleMode,
+                    audioState = audioState,
+                    voicemeeterState = voicemeeterState,
                     onButtonPress = onButtonPress,
                     onCreatePage = onCreatePage,
                     onSelectPage = onSelectPage,
@@ -110,6 +120,10 @@ fun MainScreen(
             }
             NavItem.Aplicaciones.route -> {
                 ApplicationsScreen(
+                    connectionState = connectionState,
+                    voicemeeterState = voicemeeterState,
+                    onFetchVoicemeeterState = onFetchVoicemeeterState,
+                    onToggleVoicemeeterParam = onToggleVoicemeeterParam,
                     onQuickAction = onQuickAction,
                 )
             }
@@ -139,6 +153,8 @@ fun MainScreen(
                     discoveredServers = discoveredServers,
                     onServerSelected = onConnectToServer,
                     onUsbSelected = onUsbSelected,
+                    pairingPin = pairingPin,
+                    onPairingPinChanged = onPairingPinChanged,
                 )
             }
         }

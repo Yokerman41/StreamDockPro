@@ -25,7 +25,35 @@ namespace StreamDockWinUI
         protected override void OnExit(ExitEventArgs e)
         {
             _adbMonitor?.Stop();
+            StopRustServer();
             base.OnExit(e);
+        }
+
+        public static void StopRustServer()
+        {
+            try
+            {
+                foreach (var proc in Process.GetProcessesByName("pc-companion-rust"))
+                {
+                    try
+                    {
+                        using (proc)
+                        {
+                            if (!proc.HasExited)
+                            {
+                                proc.Kill();
+                                proc.WaitForExit(1500);
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch
+            {
+            }
         }
 
         private static void EnsureRustServerRunning()
@@ -91,10 +119,7 @@ namespace StreamDockWinUI
                 {
                     try
                     {
-                        foreach (var proc in Process.GetProcessesByName("pc-companion-rust"))
-                        {
-                            try { proc.Kill(); proc.WaitForExit(1000); } catch { }
-                        }
+                        StopRustServer();
                         using var fs = new FileStream(targetExe, FileMode.Create, FileAccess.Write, FileShare.None);
                         stream.CopyTo(fs);
                     }

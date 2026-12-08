@@ -22,11 +22,12 @@ import java.util.concurrent.TimeUnit
  */
 class WebSocketClient(
     private val clientUuid: String,
+    private val pairingPin: String = "",
     private val onConnectionStateChanged: (ConnectionState) -> Unit,
     private val onMessageReceived: (WsEnvelope) -> Unit,
 ) {
     enum class ConnectionState {
-        DISCONNECTED, CONNECTING, REGISTERING, CONNECTED, ERROR
+        DISCONNECTED, CONNECTING, REGISTERING, CONNECTED, AUTH_REQUIRED, ERROR
     }
 
     @Volatile
@@ -50,8 +51,9 @@ class WebSocketClient(
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     try {
                         val envelope = gson.fromJson(text, WsEnvelope::class.java) ?: return
-                        if (envelope.type == MessageTypes.REGISTER_ACK) {
-                            onConnectionStateChanged(ConnectionState.CONNECTED)
+                        when (envelope.type) {
+                            MessageTypes.REGISTER_ACK -> onConnectionStateChanged(ConnectionState.CONNECTED)
+                            MessageTypes.AUTH_REQUIRED -> onConnectionStateChanged(ConnectionState.AUTH_REQUIRED)
                         }
                         onMessageReceived(envelope)
                     } catch (e: Exception) {
@@ -82,6 +84,10 @@ class WebSocketClient(
         }
         val payload = JsonObject().apply {
             addProperty("display_name", "$manufacturer ${Build.MODEL}")
+            val trimmedPin = pairingPin.trim()
+            if (trimmedPin.isNotEmpty()) {
+                addProperty("pin", trimmedPin)
+            }
         }
         val registerEnvelope = WsEnvelope(
             type = MessageTypes.REGISTER_CLIENT,

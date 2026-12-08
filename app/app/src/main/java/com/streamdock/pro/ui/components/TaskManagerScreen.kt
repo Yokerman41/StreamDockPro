@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.streamdock.pro.network.dto.ProcessItem
 import com.streamdock.pro.network.websocket.WebSocketClient
 import kotlinx.coroutines.delay
@@ -79,19 +83,17 @@ fun TaskManagerScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isConnected = connectionState == WebSocketClient.ConnectionState.CONNECTED
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnFetchProcesses by rememberUpdatedState(onFetchProcesses)
 
-    // Cargar procesos al entrar a la pantalla
-    LaunchedEffect(isConnected) {
-        if (isConnected) {
-            onFetchProcesses()
-        }
-    }
-
-    // Auto-refresco suave cada 5 segundos si está conectado
-    LaunchedEffect(isConnected) {
-        while (isConnected) {
-            delay(5000L)
-            onFetchProcesses()
+    // Carga inicial + auto-refresco cada 5s pausado automáticamente en segundo plano
+    LaunchedEffect(isConnected, lifecycleOwner) {
+        if (!isConnected) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                currentOnFetchProcesses()
+                delay(5_000L)
+            }
         }
     }
 
