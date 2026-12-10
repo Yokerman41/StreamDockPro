@@ -211,7 +211,7 @@ pub fn start_discovery_services(ws_port: u16) {
                                     "name": format!("Stream Dock Pro ({})", listener_hostname.as_str()),
                                     "host": local_ip.to_string(),
                                     "port": ws_port,
-                                    "version": "0.1.0"
+                                    "version": env!("CARGO_PKG_VERSION")
                                 });
                                 let resp_bytes = response.to_string();
                                 let _ = listener_socket.send_to(resp_bytes.as_bytes(), peer).await;
@@ -231,7 +231,7 @@ pub fn start_discovery_services(ws_port: u16) {
                     "name": format!("Stream Dock Pro ({})", hostname.as_str()),
                     "host": local_ip.to_string(),
                     "port": ws_port,
-                    "version": "0.1.0"
+                    "version": env!("CARGO_PKG_VERSION")
                 });
                 let _ = socket.send_to(beacon.to_string().as_bytes(), broadcast_target).await;
             }

@@ -933,6 +933,28 @@
                                             Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
                             </UniformGrid>
+
+                            <!-- 10. TikTok LIVE Studio (Fila destacada completa) -->
+                            <Border CornerRadius="9" Margin="2,4,2,2" BorderThickness="1.2">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="TIKTOK_LIVE_STUDIO">
+                                                <Setter Property="Background" Value="{DynamicResource TikTokTintBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource TikTokAccentBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Button Content="📱 TikTok LIVE Studio  •  Escenas, Fuentes y Directo"
+                                        Command="{Binding SelectActionTypeCommand}"
+                                        CommandParameter="TIKTOK_LIVE_STUDIO"
+                                        Style="{StaticResource MacGhostButton}"
+                                        Foreground="{DynamicResource TextPrimaryBrush}"
+                                        Padding="6,6" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
                         </StackPanel>
 
                         <!-- ZONA 2: CATÁLOGO DE ACCIONES (IOS GROUPED CARDS) -->
@@ -1620,6 +1642,214 @@
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
+                                </StackPanel>
+
+                                <!-- ==================== 10. TIKTOK LIVE STUDIO ==================== -->
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="TIKTOK_LIVE_STUDIO">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock Text="CONTROL NATIVO TIKTOK LIVE STUDIO" FontWeight="Bold" Foreground="{DynamicResource TikTokAccentBrush}" FontSize="10" Margin="2,0,0,6"/>
+
+                                    <!-- Conexión y Escaneo Automático -->
+                                    <Border Background="{DynamicResource CardBgBrush}"
+                                            BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="10"
+                                            Margin="2,0,2,8">
+                                        <StackPanel>
+                                            <Button Command="{Binding ScanTikTokLiveStudioCommand}"
+                                                    Style="{StaticResource MacPrimaryButton}"
+                                                    Content="🔍 Escanear Escenas y Fuentes TikTok"
+                                                    FontSize="11"
+                                                    Padding="8,7"/>
+                                            <TextBlock Text="{Binding TikTokScanStatus}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       FontSize="10"
+                                                       Margin="0,6,0,0"
+                                                       TextWrapping="Wrap"
+                                                       HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Escenas Detectadas en TikTok LIVE Studio -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokScenes}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="ESCENAS DETECTADAS" FontWeight="Bold" Foreground="{DynamicResource TikTokAccentBrush}" FontSize="10" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokScenes}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding IconEmoji}" FontSize="11" Margin="0,0,4,0"/>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Fuentes Detectadas en TikTok LIVE Studio -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokSources}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="FUENTES (MOSTRAR / OCULTAR)" FontWeight="Bold" Foreground="{DynamicResource AppleCyanBrush}" FontSize="10" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokSources}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="1"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <DockPanel>
+                                                            <TextBlock Text="{Binding IconEmoji}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Controles Principales de Directo y Audio -->
+                                    <TextBlock Text="DIRECTO Y AUDIO" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="9" Margin="2,2,0,4"/>
+                                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="LIVE_START_END">
+                                            <StackPanel>
+                                                <TextBlock Text="🔴 Iniciar / Fin LIVE" FontWeight="SemiBold" Foreground="{DynamicResource TikTokAccentBrush}" FontSize="11"/>
+                                                <TextBlock Text="Transmisión TikTok" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="LIVE_PAUSE_RESUME">
+                                            <StackPanel>
+                                                <TextBlock Text="⏸️ Pausar LIVE" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="11"/>
+                                                <TextBlock Text="Pausa / Reanudar" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="TOGGLE_RECORD">
+                                            <StackPanel>
+                                                <TextBlock Text="⏺️ Grabar LIVE" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="11"/>
+                                                <TextBlock Text="Grabación local" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="HIGHLIGHT">
+                                            <StackPanel>
+                                                <TextBlock Text="⭐ Destacado" FontWeight="SemiBold" Foreground="{DynamicResource AppleYellowBrush}" FontSize="11"/>
+                                                <TextBlock Text="Crear clip LIVE" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="TOGGLE_MIC">
+                                            <StackPanel>
+                                                <TextBlock Text="🎙️ Mute Mic" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="11"/>
+                                                <TextBlock Text="Micrófono en LIVE" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="TOGGLE_AUDIO">
+                                            <StackPanel>
+                                                <TextBlock Text="🔇 Mute Audio" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="11"/>
+                                                <TextBlock Text="Audio escritorio LIVE" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <!-- Herramientas Interactivas LIVE -->
+                                    <TextBlock Text="HERRAMIENTAS INTERACTIVAS LIVE" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="9" Margin="2,0,0,4"/>
+                                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="CO_HOST">
+                                            <StackPanel>
+                                                <TextBlock Text="🤝 Co-Host" FontWeight="SemiBold" Foreground="{DynamicResource AppleCyanBrush}" FontSize="11"/>
+                                                <TextBlock Text="Panel anfitriones" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="MULTI_GUEST">
+                                            <StackPanel>
+                                                <TextBlock Text="👥 Multi-Guest" FontWeight="SemiBold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="11"/>
+                                                <TextBlock Text="Invitados en vivo" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="TREASURE_BOX">
+                                            <StackPanel>
+                                                <TextBlock Text="🎁 Cofre" FontWeight="SemiBold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="11"/>
+                                                <TextBlock Text="Treasure Box" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="VOTE">
+                                            <StackPanel>
+                                                <TextBlock Text="📊 Encuesta" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="11"/>
+                                                <TextBlock Text="Votación audiencia" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="LIVE_GOAL">
+                                            <StackPanel>
+                                                <TextBlock Text="🎯 Meta LIVE" FontWeight="SemiBold" Foreground="{DynamicResource AppleIndigoBrush}" FontSize="11"/>
+                                                <TextBlock Text="Objetivo regalos" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="SOUND_EFFECT">
+                                            <StackPanel>
+                                                <TextBlock Text="🔊 Efecto Sonido" FontWeight="SemiBold" Foreground="{DynamicResource AppleYellowBrush}" FontSize="11"/>
+                                                <TextBlock Text="Panel sonidos LIVE" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <Border Background="{DynamicResource CardBgBrush}"
+                                            BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Padding="8"
+                                            Margin="2,2,2,0">
+                                        <TextBlock Text="💡 TikTok LIVE Studio no expone sliders de volumen individuales por canal; usa Audio, Spotify o Voicemeeter para faders continuos."
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   FontSize="9.5"
+                                                   TextWrapping="Wrap"/>
+                                    </Border>
                                 </StackPanel>
 
                                 <!-- Comando / Ruta Asignada -->

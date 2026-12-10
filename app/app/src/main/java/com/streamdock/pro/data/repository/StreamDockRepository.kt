@@ -16,6 +16,7 @@ import com.streamdock.pro.network.dto.ActionTriggerPayload
 import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
 import com.streamdock.pro.network.dto.ProcessItem
+import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
 import com.streamdock.pro.network.websocket.WebSocketClient
@@ -62,6 +63,9 @@ class StreamDockRepository(
 
     private val _voicemeeterState = MutableStateFlow<VoicemeeterState?>(null)
     val voicemeeterState: StateFlow<VoicemeeterState?> = _voicemeeterState.asStateFlow()
+
+    private val _tiktokState = MutableStateFlow<TikTokLiveStudioState?>(null)
+    val tiktokState: StateFlow<TikTokLiveStudioState?> = _tiktokState.asStateFlow()
 
     private val gson = GsonProvider.gson
     private val dao = database.workspaceDao()
@@ -407,6 +411,29 @@ class StreamDockRepository(
             return
         }
 
+        if (type == MessageTypes.TIKTOK_STATE) {
+            try {
+                val parsed = gson.fromJson(payload, TikTokLiveStudioState::class.java)
+                if (parsed != null) {
+                    val safeScenes = parsed.scenes.asNullable().orEmpty().map { scene ->
+                        scene.copy(
+                            name = scene.name.asNullable().orEmpty(),
+                            sources = scene.sources.asNullable().orEmpty().map { src ->
+                                src.copy(
+                                    label = src.label.asNullable().orEmpty(),
+                                    value = src.value.asNullable().orEmpty(),
+                                )
+                            },
+                        )
+                    }
+                    _tiktokState.value = parsed.copy(scenes = safeScenes)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error procesando '$type'", e)
+            }
+            return
+        }
+
         // El servidor Rust hace broadcast a TODOS los sockets conectados: si el mensaje trae un
         // uuid distinto al nuestro, va dirigido a otro dispositivo y debemos ignorarlo.
         val targetUuid = envelope.uuid.asNullable()
@@ -438,9 +465,10 @@ class StreamDockRepository(
                         syncToServer(current)
                     }
 
-                    // Sincronizar estado real de volumen del PC y Voicemeeter al conectarse
+                    // Sincronizar estado real de volumen del PC, Voicemeeter y TikTok LIVE Studio al conectarse
                     requestAudioState()
                     requestVoicemeeterState()
+                    requestTikTokState()
                 }
 
                 MessageTypes.SET_ACTIVE_PROFILE -> {
@@ -736,6 +764,16 @@ class StreamDockRepository(
     fun requestVoicemeeterState() {
         val envelope = WsEnvelope(
             type = MessageTypes.VOICEMEETER_GET_STATE,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject(),
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun requestTikTokState() {
+        val envelope = WsEnvelope(
+            type = MessageTypes.TIKTOK_GET_STATE,
             uuid = clientUuid,
             timestamp = System.currentTimeMillis(),
             payload = JsonObject(),

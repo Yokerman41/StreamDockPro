@@ -1,4 +1,4 @@
-# Stream Dock Pro
+# Stream Dock Pro `v2.0.0`
 
 Plataforma profesional de control remoto, automatización de escritorio y superficie táctil interactiva multi-dispositivo para Windows y Android, basada en una arquitectura **Cliente-Servidor asíncrona** en tiempo real con **Aislamiento por `ClientContext`**.
 
@@ -11,25 +11,29 @@ Plataforma profesional de control remoto, automatización de escritorio y superf
 
 ---
 
-## 📦 Descargas Directas (Releases)
+## 📦 Descargas Directas (`v2.0.0`)
 
 Puedes descargar el instalador de Windows y el APK de Android directamente desde la sección [**Releases**](https://github.com/Yokerman41/StreamDockPro/releases/latest) o desde la carpeta [`dist/`](./dist):
 
 | Plataforma | Archivo | Descripción |
 | :--- | :--- | :--- |
-| **Windows (Instalador)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico todo-en-uno (instala el Editor de PC + Servidor Rust integrado en 1 solo `.exe` sin ventanas CMD y crea accesos directos). |
+| **Windows (Instalador)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos. |
 | **Windows (Portable)** | [`StreamDockPro.exe`](./dist/StreamDockPro.exe) | Ejecutable único portable con el Servidor Rust incrustado automáticamente. |
-| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android lista para instalar en teléfonos o tablets (orientación vertical y horizontal adaptativa). |
+| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android `v2.0.0` lista para instalar en teléfonos o tablets (orientación vertical y horizontal adaptativa). |
 
 ---
 
 ## ✨ Características Principales
 
+* **Integración Nativa con TikTok LIVE Studio**: Conexión directa por Socket.IO (`streamdeck_ttls_v1`) con autodescubrimiento de puerto, escaneo de escenas y fuentes, control LIVE (iniciar/detener/pausar), micrófono/cámara, alertas, encuestas y panel unificado junto a OBS Studio en Android y PC.
+* **Integración Nativa con Voicemeeter Banana**: Control completo en tiempo real de matriz `A1–B2`, silencios, faders de ganancia y reinicio del motor de audio.
+* **Editor de PC Rediseñado estilo macOS / iOS**: Interfaz moderna con cambio en vivo entre tema Oscuro y Claro, bandeja del sistema y seguridad opcional con emparejamiento por PIN en LAN.
+* **Administrador de Tareas Remoto**: Visualiza y finaliza procesos de Windows directamente desde la app Android.
 * **Barras Deslizantes Verticales de Volumen en el Perfil (`0% - 100%`)**: Espacio lateral dedicado dentro del perfil para subir o bajar el **Volumen Maestro del PC** (`VOLUME_SLIDER_PC`) y el **Volumen Exclusivo de Spotify** (`VOLUME_SLIDER_SPOTIFY`) deslizando de arriba a abajo tanto en la App Android como en el Editor de PC.
-* **Ejecutable Único en Windows (Sin ventanas CMD)**: El servidor de alto rendimiento en Rust (`pc-companion-rust`) está incrustado dentro del Editor de PC (`StreamDockPro.exe`) y se inicia y cierra automáticamente en segundo plano, con soporte para minimizar a la bandeja del sistema.
+* **Instalador Autocontenido con ADB USB**: Incluye `adb.exe`, `AdbWinApi.dll` y `AdbWinUsbApi.dll` empaquetados para conexión automática por cable USB sin instalaciones manuales.
 * **Control Exclusivo de Spotify**: Botones y barras dedicadas para `Play/Pause`, `Siguiente`, `Anterior`, `Subir/Bajar Volumen`, `Barra Deslizante` y `Silenciar` exclusivos de Spotify mediante `WM_APPCOMMAND` directo a la ventana de Spotify y `ISimpleAudioVolume` (CoreAudio por proceso) sin afectar el volumen de juegos ni del resto de Windows.
-* **Integración Completa con OBS Studio (WebSocket v5)**: Auto-escaneo en 1 clic de escenas y fuentes, autenticación SHA-256 persistente, cambio de escenas, control de visibilidad de fuentes, muteo de entradas de audio y control de transmisión/grabación.
-* **8 Categorías Visuales de Acciones + Grabador de Atajos**: Selector visual organizado en *Audio PC*, *Spotify Exclusivo*, *Abrir Aplicación*, *Gestión de Ventanas*, *OBS Studio*, *Atajo de Teclado* (con grabador en vivo), *Ir a Página* y *Sistema PC*.
+* **Integración Completa con OBS Studio (WebSocket v5)**: Auto-escaneo en 1 clic de escenas y fuentes, autenticación SHA-256 con conexión persistente, cambio de escenas, control de visibilidad de fuentes, muteo de entradas de audio y control de transmisión/grabación.
+* **10 Categorías Visuales de Acciones + Grabador de Atajos**: Selector visual organizado en *Audio PC*, *Spotify Exclusivo*, *Abrir Aplicación*, *Gestión de Ventanas*, *OBS Studio*, *TikTok LIVE Studio*, *Voicemeeter*, *Atajo de Teclado* (con grabador en vivo), *Ir a Página* y *Sistema PC*.
 * **Cambio Automático de Perfil (Auto-Switch)**: Detecta la ventana o juego activo en Windows y cambia automáticamente al perfil asignado.
 * **Sincronización de Iconos de Alta Resolución (256×256)**: Extracción nativa en Windows (`SHGetFileInfo` / `SHGetImageList` Jumbo) sincronizada en tiempo real con el teléfono Android.
 * **Interfaz Android Moderna y Adaptativa**: `NavigationRail` en horizontal, barra inferior en vertical, Modo Consola a pantalla completa, Modo Edición rápida en 1 toque y rotación inteligente de cuadrículas.

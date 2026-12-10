@@ -2,6 +2,7 @@ use tracing::info;
 use crate::plugins::obs_websocket::ObsWebsocketPlugin;
 use crate::plugins::process_launcher::ProcessLauncherPlugin;
 use crate::plugins::streamer_bot::StreamerBotPlugin;
+use crate::plugins::tiktok_live_studio::TikTokLiveStudioPlugin;
 use crate::plugins::voicemeeter::VoicemeeterPlugin;
 use crate::plugins::win32_input::Win32InputPlugin;
 
@@ -13,6 +14,9 @@ impl ActionEngine {
 
         if action_type == "OBS_SCENE_SWITCH" {
             return ObsWebsocketPlugin::switch_scene(action_value).await;
+        }
+        if action_type == "TIKTOK_LIVE_STUDIO" {
+            return TikTokLiveStudioPlugin::execute_action(action_value).await;
         }
 
         let action_type_owned = action_type.to_string();

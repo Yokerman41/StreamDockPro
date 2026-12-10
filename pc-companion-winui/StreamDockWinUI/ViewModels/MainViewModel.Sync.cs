@@ -213,6 +213,100 @@ namespace StreamDockWinUI.ViewModels
                         });
                     }
                 }
+                else if (type == "tiktok_state")
+                {
+                    var payload = env["payload"] as JObject;
+                    if (payload != null)
+                    {
+                        Application.Current?.Dispatcher?.Invoke(() =>
+                        {
+                            IsTikTokScanning = false;
+                            bool connected = payload["connected"]?.Value<bool>() ?? false;
+                            bool running = payload["running"]?.Value<bool>() ?? false;
+                            string? activeScene = payload["active_scene"]?.ToString();
+                            string? errorMsg = payload["error"]?.ToString();
+                            int streamStatus = payload["stream_status"]?.Value<int>() ?? 0;
+                            bool recording = payload["recording"]?.Value<bool>() ?? false;
+                            bool micMuted = payload["mic_muted"]?.Value<bool>() ?? false;
+                            bool audioMuted = payload["audio_muted"]?.Value<bool>() ?? false;
+
+                            IsTikTokConnected = connected;
+                            TikTokScenes.Clear();
+                            TikTokSources.Clear();
+
+                            if (connected)
+                            {
+                                var scenesArr = payload["scenes"] as JArray;
+                                if (scenesArr != null)
+                                {
+                                    foreach (var sObj in scenesArr)
+                                    {
+                                        var sceneName = sObj["name"]?.ToString() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(sceneName)) continue;
+
+                                        bool isActive = string.Equals(sceneName, activeScene, StringComparison.OrdinalIgnoreCase);
+                                        TikTokScenes.Add(new ObsPresetItem
+                                        {
+                                            Title = sceneName,
+                                            Subtitle = isActive ? "Escena activa en TikTok LIVE" : "Cambiar escena TikTok",
+                                            ActionValue = $"SCENE:{sceneName}",
+                                            IconEmoji = isActive ? "🔴" : "🎬",
+                                            AccentColor = "#FE2C55",
+                                            ButtonLabel = sceneName,
+                                            ButtonIconName = "tv",
+                                            ButtonBgColor = "#FE2C55"
+                                        });
+
+                                        var sourcesArr = sObj["sources"] as JArray;
+                                        if (sourcesArr != null)
+                                        {
+                                            foreach (var srcObj in sourcesArr)
+                                            {
+                                                var label = srcObj["label"]?.ToString() ?? string.Empty;
+                                                var value = srcObj["value"]?.ToString() ?? string.Empty;
+                                                bool visible = srcObj["visible"]?.Value<bool>() ?? true;
+                                                if (string.IsNullOrWhiteSpace(label) || string.IsNullOrWhiteSpace(value)) continue;
+
+                                                TikTokSources.Add(new ObsPresetItem
+                                                {
+                                                    Title = label,
+                                                    Subtitle = $"Escena: {sceneName} • {(visible ? "Visible" : "Oculta")}",
+                                                    ActionValue = $"SOURCE_TOGGLE:{sceneName}|{value}|{label}",
+                                                    IconEmoji = visible ? "👁️" : "🙈",
+                                                    AccentColor = "#25F4EE",
+                                                    ButtonLabel = label,
+                                                    ButtonIconName = "apps",
+                                                    ButtonBgColor = "#1F2937"
+                                                });
+                                            }
+                                        }
+                                    }
+                                }
+
+                                string liveLabel = streamStatus switch
+                                {
+                                    2 => "EN VIVO",
+                                    1 => "PAUSADO",
+                                    _ => "Offline"
+                                };
+                                TikTokScanStatus =
+                                    $"✓ Conectado ({liveLabel}{(recording ? " • REC" : "")}{(micMuted ? " • Mic Mute" : "")}{(audioMuted ? " • Audio Mute" : "")}) — {TikTokScenes.Count} escenas, {TikTokSources.Count} fuentes";
+                                StatusMessage = $"TikTok LIVE Studio: {TikTokScanStatus}";
+                            }
+                            else
+                            {
+                                TikTokScanStatus = !string.IsNullOrWhiteSpace(errorMsg)
+                                    ? errorMsg
+                                    : (running
+                                        ? "TikTok LIVE Studio detectado, pero no respondió el canal Stream Deck."
+                                        : "TikTok LIVE Studio no está abierto. Ábrelo y vuelve a escanear.");
+                            }
+
+                            OnPropertyChanged(nameof(HasTikTokScenes));
+                            OnPropertyChanged(nameof(HasTikTokSources));
+                        });
+                    }
+                }
                 else if (type == "set_active_profile")
                 {
                     var msgUuid = env["uuid"]?.ToString();

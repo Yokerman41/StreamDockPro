@@ -56,6 +56,9 @@
     <SolidColorBrush x:Key="SpotifyGreenBrush" Color="#1DB954"/>
     <SolidColorBrush x:Key="SpotifyTintBrush" Color="#261DB954"/>
 
+    <SolidColorBrush x:Key="TikTokAccentBrush" Color="#FE2C55"/>
+    <SolidColorBrush x:Key="TikTokTintBrush" Color="#28FE2C55"/>
+
     <!-- Interactive Control States -->
     <SolidColorBrush x:Key="SidebarSelectionBrush" Color="#330A84FF"/>
     <SolidColorBrush x:Key="SidebarHoverBrush" Color="#18FFFFFF"/>

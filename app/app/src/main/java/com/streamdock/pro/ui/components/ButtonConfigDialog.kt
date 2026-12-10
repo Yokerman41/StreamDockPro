@@ -76,6 +76,7 @@ private val categoryTabs = listOf(
     ActionCategoryTab("LAUNCH_APP", "🚀 Abrir App", "LAUNCH_APP", Color(0xFF89B4FA)),
     ActionCategoryTab("WINDOWS", "🪟 Ventanas", "LAUNCH_APP", Color(0xFF38BDF8)),
     ActionCategoryTab("OBS_SCENE_SWITCH", "🎥 OBS Studio", "OBS_SCENE_SWITCH", Color(0xFF89DCEB)),
+    ActionCategoryTab("TIKTOK_LIVE_STUDIO", "📱 TikTok LIVE", "TIKTOK_LIVE_STUDIO", Color(0xFFFE2C55)),
     ActionCategoryTab("KEYBOARD_HOTKEY", "⌨️ Atajo Teclado", "KEYBOARD_HOTKEY", Color(0xFFF9E2AF)),
     ActionCategoryTab("NAVIGATE", "📄 Ir a Página", "NAVIGATE", Color(0xFF818CF8)),
     ActionCategoryTab("SYSTEM_COMMAND", "⚙️ Sistema PC", "SYSTEM_COMMAND", Color(0xFFF38BA8)),
@@ -152,6 +153,20 @@ private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
         ActionPreset("OBS_SCENE_SWITCH", "TOGGLE_MUTE", "Mute Mic OBS", "Silenciar micro en OBS", "mic_off", "#E67E22"),
         ActionPreset("OBS_SCENE_SWITCH", "Escena Principal", "Escena OBS", "Cambiar a escena", "tv", "#3498DB"),
     ),
+    "TIKTOK_LIVE_STUDIO" to listOf(
+        ActionPreset("TIKTOK_LIVE_STUDIO", "LIVE_START_END", "Iniciar / Fin LIVE", "Transmisión TikTok LIVE", "stream", "#FE2C55"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "LIVE_PAUSE_RESUME", "Pausar LIVE", "Pausar / Reanudar directo", "play", "#F59E0B"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "TOGGLE_RECORD", "Grabar TikTok", "Grabación local en PC", "record", "#E11D48"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "TOGGLE_MIC", "Mute Mic LIVE", "Silenciar micrófono", "mic_off", "#EF4444"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "TOGGLE_AUDIO", "Mute Audio LIVE", "Silenciar audio escritorio", "mute", "#F97316"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "HIGHLIGHT", "Destacado", "Guardar clip destacado", "tv", "#EAB308"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "CO_HOST", "Co-Host", "Abrir panel Co-Host", "stream", "#06B6D4"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "MULTI_GUEST", "Multi-Guest", "Invitados en directo", "apps", "#3B82F6"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "TREASURE_BOX", "Cofre", "Abrir Treasure Box", "apps", "#8B5CF6"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "VOTE", "Encuesta", "Lanzar votación LIVE", "apps", "#10B981"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "LIVE_GOAL", "Meta LIVE", "Objetivo de regalos", "stream", "#6366F1"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "SOUND_EFFECT", "Efecto Sonido", "Efectos de sonido LIVE", "vol_up", "#EC4899"),
+    ),
     "KEYBOARD_HOTKEY" to listOf(
         ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+M", "Mute Discord", "Ctrl + Shift + M", "mic_off", "#34495E"),
         ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+S", "Captura", "Win + Shift + S", "computer", "#34495E"),
@@ -192,6 +207,7 @@ private fun inferInitialCategory(actionType: String, actionValue: String): Strin
     actionType == "SYSTEM_COMMAND" && actionValue.equals("SHOW_DESKTOP", ignoreCase = true) -> "WINDOWS"
     actionType == "LAUNCH_APP" || actionType == "LAUNCH_SHORTCUT" -> "LAUNCH_APP"
     actionType == "OBS_SCENE_SWITCH" -> "OBS_SCENE_SWITCH"
+    actionType == "TIKTOK_LIVE_STUDIO" -> "TIKTOK_LIVE_STUDIO"
     actionType == "KEYBOARD_HOTKEY" -> "KEYBOARD_HOTKEY"
     actionType == "NAVIGATE" -> "NAVIGATE"
     actionType == "SYSTEM_COMMAND" -> "SYSTEM_COMMAND"

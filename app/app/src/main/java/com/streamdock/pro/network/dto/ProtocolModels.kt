@@ -36,6 +36,10 @@ object MessageTypes {
     const val VOICEMEETER_GET_STATE = "voicemeeter_get_state"
     const val VOICEMEETER_STATE = "voicemeeter_state"
     const val VOICEMEETER_SET_PARAM = "voicemeeter_set_param"
+
+    // TikTok LIVE Studio
+    const val TIKTOK_GET_STATE = "tiktok_get_state"
+    const val TIKTOK_STATE = "tiktok_state"
 }
 
 data class ActionTriggerPayload(
@@ -111,4 +115,32 @@ data class VoicemeeterState(
     val typeName: String = "",
     val strips: List<VoicemeeterStrip> = emptyList(),
     val buses: List<VoicemeeterBus> = emptyList(),
+)
+
+data class TikTokSource(
+    val label: String = "",
+    val value: String = "",
+    val visible: Boolean = true,
+)
+
+data class TikTokScene(
+    val name: String = "",
+    val sources: List<TikTokSource> = emptyList(),
+)
+
+data class TikTokLiveStudioState(
+    val running: Boolean = false,
+    val connected: Boolean = false,
+    val endpoint: String? = null,
+    @SerializedName("active_scene")
+    val activeScene: String? = null,
+    @SerializedName("audio_muted")
+    val audioMuted: Boolean = false,
+    @SerializedName("mic_muted")
+    val micMuted: Boolean = false,
+    val recording: Boolean = false,
+    @SerializedName("stream_status")
+    val streamStatus: Int = 0,
+    val scenes: List<TikTokScene> = emptyList(),
+    val error: String? = null,
 )

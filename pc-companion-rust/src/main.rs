@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .finish();
     tracing::subscriber::set_global_default(subscriber)?;
 
-    info!("Starting Stream Dock Pro - Rust Server Core v0.1.0");
+    info!("Starting Stream Dock Pro - Rust Server Core v{}", env!("CARGO_PKG_VERSION"));
 
     let _mdns = start_mdns_responder(8081);
 

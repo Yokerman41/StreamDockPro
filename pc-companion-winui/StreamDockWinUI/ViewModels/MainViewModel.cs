@@ -139,6 +139,24 @@ namespace StreamDockWinUI.ViewModels
         public bool HasObsSources => ObsSources.Count > 0;
 
         [ObservableProperty]
+        private string _tikTokScanStatus = "Abre TikTok LIVE Studio y presiona 'Escanear Escenas y Fuentes TikTok'";
+
+        [ObservableProperty]
+        private bool _isTikTokScanning = false;
+
+        [ObservableProperty]
+        private bool _isTikTokConnected = false;
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokScenes = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokSources = new();
+
+        public bool HasTikTokScenes => TikTokScenes.Count > 0;
+        public bool HasTikTokSources => TikTokSources.Count > 0;
+
+        [ObservableProperty]
         private bool _isSpotifyInstalled = SpotifyController.IsSpotifyInstalled();
 
         private bool _isLoadingObsSettings = false;
@@ -189,6 +207,7 @@ namespace StreamDockWinUI.ViewModels
                 "LAUNCH_APP" or "LAUNCH_SHORTCUT" => "LAUNCH_APP",
                 "KEYBOARD_HOTKEY" => "KEYBOARD_HOTKEY",
                 "OBS_SCENE_SWITCH" => "OBS_SCENE_SWITCH",
+                "TIKTOK_LIVE_STUDIO" => "TIKTOK_LIVE_STUDIO",
                 "NAVIGATE" => "NAVIGATE",
                 "SYSTEM_COMMAND" => "SYSTEM_COMMAND",
                 "STREAMER_BOT_ACTION" => "STREAMER_BOT_ACTION",
