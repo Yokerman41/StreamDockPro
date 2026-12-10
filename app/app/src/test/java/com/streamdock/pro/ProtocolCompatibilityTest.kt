@@ -9,6 +9,7 @@ import com.streamdock.pro.data.repository.StreamDockRepository
 import com.streamdock.pro.network.dto.ActionTriggerPayload
 import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
+import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
 import com.streamdock.pro.ui.components.IconMapper
@@ -259,5 +260,52 @@ class ProtocolCompatibilityTest {
         val envelope = gson.fromJson(raw, WsEnvelope::class.java)
         assertEquals(MessageTypes.AUTH_REQUIRED, envelope.type)
         assertEquals("invalid_pin", envelope.payload?.get("reason")?.asString)
+    }
+
+    @Test
+    fun `tiktok_state envelope from Rust server deserializes scenes sources and live flags`() {
+        val rustJson = """
+            {
+              "type": "tiktok_state",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000005000,
+              "payload": {
+                "running": true,
+                "connected": true,
+                "endpoint": "ws://127.0.0.1:28189",
+                "active_scene": "Gameplay",
+                "audio_muted": false,
+                "mic_muted": true,
+                "recording": true,
+                "stream_status": 2,
+                "scenes": [
+                  {
+                    "name": "Gameplay",
+                    "sources": [
+                      {"label": "Camara", "value": "src-cam-1", "visible": true},
+                      {"label": "Alertas", "value": "src-alert-2", "visible": false}
+                    ]
+                  }
+                ],
+                "error": null
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        assertEquals(MessageTypes.TIKTOK_STATE, envelope.type)
+        val tt = gson.fromJson(envelope.payload, TikTokLiveStudioState::class.java)
+        assertTrue(tt.running)
+        assertTrue(tt.connected)
+        assertEquals("ws://127.0.0.1:28189", tt.endpoint)
+        assertEquals("Gameplay", tt.activeScene)
+        assertFalse(tt.audioMuted)
+        assertTrue(tt.micMuted)
+        assertTrue(tt.recording)
+        assertEquals(2, tt.streamStatus)
+        assertEquals(1, tt.scenes.size)
+        assertEquals(2, tt.scenes[0].sources.size)
+        assertTrue(tt.scenes[0].sources[0].visible)
+        assertFalse(tt.scenes[0].sources[1].visible)
     }
 }

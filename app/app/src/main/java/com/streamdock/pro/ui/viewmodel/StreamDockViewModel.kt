@@ -29,6 +29,7 @@ class StreamDockViewModel(
     val processes = repository.processes
     val audioState = repository.audioState
     val voicemeeterState = repository.voicemeeterState
+    val tiktokState = repository.tiktokState
 
     private val settingsManager = ConnectionSettingsManager(application)
     private val discoveryManager = DiscoveryManager(application)
@@ -159,6 +160,19 @@ class StreamDockViewModel(
 
     fun toggleVoicemeeterParam(param: String) {
         repository.toggleVoicemeeterParam(param)
+    }
+
+    fun fetchTikTokState() {
+        repository.requestTikTokState()
+    }
+
+    fun triggerTikTokAction(actionValue: String) {
+        repository.sendAction(
+            profileId = "quick_action",
+            position = 0,
+            actionType = ACTION_TIKTOK_LIVE_STUDIO,
+            actionValue = actionValue,
+        )
     }
 
     fun switchToScene(sceneName: String) {
@@ -334,6 +348,7 @@ class StreamDockViewModel(
         const val ACTION_NONE = "NONE"
         const val ACTION_NAVIGATE = "NAVIGATE"
         const val ACTION_OBS_SCENE_SWITCH = "OBS_SCENE_SWITCH"
+        const val ACTION_TIKTOK_LIVE_STUDIO = "TIKTOK_LIVE_STUDIO"
         const val DEFAULT_ROWS = StreamDockRepository.DEFAULT_ROWS
         const val DEFAULT_COLS = StreamDockRepository.DEFAULT_COLS
         const val MAX_GRID_SIZE = 10

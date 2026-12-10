@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 sealed class NavItem(val route: String, val label: String, val icon: ImageVector) {
     object Panel : NavItem("panel", "Panel Deck", Icons.Default.GridView)
     object Aplicaciones : NavItem("apps", "Quick Deck", Icons.Default.Bolt)
-    object OBS : NavItem("obs", "OBS Studio", Icons.Default.Videocam)
+    object OBS : NavItem("obs", "OBS / LIVE", Icons.Default.Videocam)
     object Tareas : NavItem("tasks", "Tareas", Icons.Default.Memory)
     object Config : NavItem("config", "Conexión", Icons.Default.SettingsInputAntenna)
 }

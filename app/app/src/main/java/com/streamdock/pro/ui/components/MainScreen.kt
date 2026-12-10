@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.discovery.DiscoveryManager
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.websocket.WebSocketClient
 
@@ -62,6 +63,9 @@ fun MainScreen(
     obsScenes: List<String>,
     onFetchObsScenes: () -> Unit,
     onSwitchToScene: (String) -> Unit,
+    tiktokState: TikTokLiveStudioState? = null,
+    onFetchTikTokState: () -> Unit = {},
+    onTikTokAction: (String) -> Unit = {},
     onQuickAction: (actionType: String, actionValue: String) -> Unit = { _, _ -> },
     processes: List<com.streamdock.pro.network.dto.ProcessItem> = emptyList(),
     onFetchProcesses: () -> Unit = {},
@@ -133,6 +137,9 @@ fun MainScreen(
                     scenes = obsScenes,
                     onFetchScenes = onFetchObsScenes,
                     onSwitchToScene = onSwitchToScene,
+                    tiktokState = tiktokState,
+                    onFetchTikTokState = onFetchTikTokState,
+                    onTikTokAction = onTikTokAction,
                 )
             }
             NavItem.Tareas.route -> {

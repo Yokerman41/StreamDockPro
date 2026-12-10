@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 val processes by viewModel.processes.collectAsState()
                 val audioState by viewModel.audioState.collectAsState()
                 val voicemeeterState by viewModel.voicemeeterState.collectAsState()
+                val tiktokState by viewModel.tiktokState.collectAsState()
                 val pairingPin by viewModel.pairingPin.collectAsState()
 
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -71,6 +72,9 @@ class MainActivity : ComponentActivity() {
                         obsScenes = obsScenes,
                         onFetchObsScenes = viewModel::fetchObsScenes,
                         onSwitchToScene = viewModel::switchToScene,
+                        tiktokState = tiktokState,
+                        onFetchTikTokState = viewModel::fetchTikTokState,
+                        onTikTokAction = viewModel::triggerTikTokAction,
                         onQuickAction = viewModel::triggerQuickAction,
                         processes = processes,
                         onFetchProcesses = viewModel::fetchProcesses,

@@ -754,13 +754,46 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             };
                             state.send_to(conn_id, &reply);
                         }
+                        "tiktok_get_state" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let tt_state =
+                                    crate::plugins::tiktok_live_studio::TikTokLiveStudioPlugin::get_state()
+                                        .await;
+                                let reply = WsEnvelope {
+                                    r#type: "tiktok_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&tt_state).unwrap_or_default()),
+                                };
+                                state_clone.send_to(conn_id, &reply);
+                            });
+                        }
                         "action" => {
                             if let Some(payload) = envelope.payload {
                                 let action_type = payload["action_type"].as_str().unwrap_or_default().to_string();
                                 let action_value = payload["action_value"].as_str().unwrap_or_default().to_string();
+                                let state_clone = state.clone();
+                                let target_uuid = envelope.uuid.clone();
                                 tokio::spawn(async move {
                                     match ActionEngine::execute_action(&action_type, &action_value).await {
-                                        Ok(_) => info!("Action executed successfully: {action_type} -> {action_value}"),
+                                        Ok(_) => {
+                                            info!("Action executed successfully: {action_type} -> {action_value}");
+                                            if action_type == "TIKTOK_LIVE_STUDIO" {
+                                                tokio::time::sleep(tokio::time::Duration::from_millis(120)).await;
+                                                let tt_state =
+                                                    crate::plugins::tiktok_live_studio::TikTokLiveStudioPlugin::get_state()
+                                                        .await;
+                                                let reply = WsEnvelope {
+                                                    r#type: "tiktok_state".to_string(),
+                                                    uuid: target_uuid,
+                                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                                    payload: Some(serde_json::to_value(&tt_state).unwrap_or_default()),
+                                                };
+                                                state_clone.broadcast_all(&reply);
+                                            }
+                                        }
                                         Err(err) => error!("Action execution failed: {err}"),
                                     }
                                 });

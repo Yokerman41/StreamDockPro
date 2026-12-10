@@ -150,6 +150,10 @@ namespace StreamDockWinUI.ViewModels
             {
                 _ = ScanObsWebSocketAsync();
             }
+            else if (categoryTab == "TIKTOK_LIVE_STUDIO" && TikTokScenes.Count == 0 && !IsTikTokScanning)
+            {
+                _ = ScanTikTokLiveStudioAsync();
+            }
 
             // Si el botón aún está vacío (NONE), asignamos el ActionType base sin sobrescribir etiquetas existentes
             if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType)))
@@ -252,6 +256,66 @@ namespace StreamDockWinUI.ViewModels
         }
 
         [RelayCommand]
+        public async Task ScanTikTokLiveStudioAsync()
+        {
+            if (IsTikTokScanning) return;
+            IsTikTokScanning = true;
+            TikTokScanStatus = "Buscando TikTok LIVE Studio local (streamdeck_ttls_v1)...";
+
+            try
+            {
+                bool sent = await _webSocketService.SendMessageAsync(new
+                {
+                    type = "tiktok_get_state",
+                    uuid = SelectedClientUuid,
+                    timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    payload = new { }
+                });
+
+                if (!sent)
+                {
+                    IsTikTokScanning = false;
+                    TikTokScanStatus = "⚠️ El servidor local no está conectado. Espera unos segundos y reintenta.";
+                    return;
+                }
+
+                // Salvaguarda por si no llegara respuesta
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(5000);
+                    Application.Current?.Dispatcher?.Invoke(() =>
+                    {
+                        if (IsTikTokScanning)
+                        {
+                            IsTikTokScanning = false;
+                            TikTokScanStatus = "Tiempo de espera agotado al consultar TikTok LIVE Studio.";
+                        }
+                    });
+                });
+            }
+            catch (Exception ex)
+            {
+                IsTikTokScanning = false;
+                TikTokScanStatus = $"Error al escanear TikTok LIVE Studio: {ex.Message}";
+            }
+        }
+
+        [RelayCommand]
+        public void SelectTikTokItem(ObsPresetItem? item)
+        {
+            if (SelectedButton == null || item == null) return;
+
+            SelectedButton.ActionType = "TIKTOK_LIVE_STUDIO";
+            SelectedButton.ActionValue = item.ActionValue;
+            SelectedButton.Label = item.ButtonLabel;
+            SelectedButton.IconName = item.ButtonIconName;
+            SelectedButton.IconImage = null;
+            SelectedButton.BackgroundColor = item.ButtonBgColor;
+
+            StatusMessage = $"✓ TikTok LIVE seleccionado: {item.Title} ({item.Subtitle})";
+        }
+
+        [RelayCommand]
         public void SelectObsItem(ObsPresetItem? item)
         {
             if (SelectedButton == null || item == null) return;
@@ -285,6 +349,16 @@ namespace StreamDockWinUI.ViewModels
             else if (presetValue is "LOCK_WORKSTATION" or "SLEEP" or "SHUTDOWN" or "REBOOT" or "SHOW_DESKTOP")
             {
                 SelectedButton.ActionType = "SYSTEM_COMMAND";
+                SelectedButton.IconImage = null;
+            }
+            else if (SelectedCategoryTab == "TIKTOK_LIVE_STUDIO" ||
+                     presetValue is "LIVE_START_END" or "LIVE_PAUSE_RESUME" or "TOGGLE_RECORD" or "TOGGLE_MIC" or "TOGGLE_AUDIO"
+                         or "HIGHLIGHT" or "RECORDING_GALLERY" or "CO_HOST" or "MULTI_GUEST" or "TREASURE_BOX"
+                         or "GOODY_BAG" or "LIVE_GOAL" or "VOTE" or "SAY_HI" or "GUESS_GAME" or "PLAY_TOGETHER"
+                         or "TEAM" or "GAME_REWARDS" or "PROMOTE" or "VIEWER_WISHES" or "SOUND_EFFECT"
+                         or "AUDIO_FILTER" or "CAMERA_EFFECTS")
+            {
+                SelectedButton.ActionType = "TIKTOK_LIVE_STUDIO";
                 SelectedButton.IconImage = null;
             }
             else if (presetValue is "Escena Principal" or "START_RECORD" or "START_STREAM" or "TOGGLE_MUTE")
@@ -460,6 +534,60 @@ namespace StreamDockWinUI.ViewModels
                     _ => "keyboard"
                 };
                 SelectedButton.BackgroundColor = "#34495E";
+            }
+            else if (SelectedButton.ActionType == "TIKTOK_LIVE_STUDIO")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "LIVE_START_END" => "TikTok LIVE",
+                    "LIVE_PAUSE_RESUME" => "Pausar LIVE",
+                    "TOGGLE_RECORD" => "Grabar TikTok",
+                    "TOGGLE_MIC" => "Mute Mic",
+                    "TOGGLE_AUDIO" => "Mute Audio",
+                    "HIGHLIGHT" => "Destacado",
+                    "RECORDING_GALLERY" => "Galería",
+                    "CO_HOST" => "Co-Host",
+                    "MULTI_GUEST" => "Multi-Guest",
+                    "TREASURE_BOX" => "Cofre",
+                    "GOODY_BAG" => "Bolsa Regalo",
+                    "LIVE_GOAL" => "Meta LIVE",
+                    "VOTE" => "Encuesta",
+                    "SAY_HI" => "Saludar",
+                    "GUESS_GAME" => "Adivinanza",
+                    "PLAY_TOGETHER" => "Jugar Juntos",
+                    "TEAM" => "Equipo",
+                    "GAME_REWARDS" => "Recompensas",
+                    "PROMOTE" => "Promocionar",
+                    "VIEWER_WISHES" => "Deseos",
+                    "SOUND_EFFECT" => "Efecto Sonido",
+                    "AUDIO_FILTER" => "Filtro Audio",
+                    "CAMERA_EFFECTS" => "Efectos Cám.",
+                    _ => presetValue.StartsWith("SCENE:", StringComparison.OrdinalIgnoreCase)
+                        ? presetValue.Substring("SCENE:".Length)
+                        : presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "LIVE_START_END" => "stream",
+                    "LIVE_PAUSE_RESUME" => "play",
+                    "TOGGLE_RECORD" => "record",
+                    "TOGGLE_MIC" => "mic_off",
+                    "TOGGLE_AUDIO" => "mute",
+                    "HIGHLIGHT" or "CAMERA_EFFECTS" => "tv",
+                    "SOUND_EFFECT" or "AUDIO_FILTER" => "vol_up",
+                    _ => "stream"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    "LIVE_START_END" => "#FE2C55",
+                    "LIVE_PAUSE_RESUME" => "#F59E0B",
+                    "TOGGLE_RECORD" => "#E11D48",
+                    "TOGGLE_MIC" or "TOGGLE_AUDIO" => "#EF4444",
+                    "CO_HOST" or "MULTI_GUEST" => "#06B6D4",
+                    "TREASURE_BOX" or "GOODY_BAG" or "LIVE_GOAL" => "#8B5CF6",
+                    "VOTE" or "SAY_HI" => "#10B981",
+                    _ => "#FE2C55"
+                };
             }
             else if (SelectedButton.ActionType == "OBS_SCENE_SWITCH")
             {
