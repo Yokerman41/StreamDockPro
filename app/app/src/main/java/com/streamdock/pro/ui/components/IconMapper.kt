@@ -269,7 +269,15 @@ object IconMapper {
                 else -> null
             }
             "STREAMER_BOT_ACTION" -> "stream"
-            "NAVIGATE" -> if (value.isNotEmpty()) "folder" else null
+            "TIKTOK_LIVE_STUDIO" -> "stream"
+            "NAVIGATE" -> when {
+                value == "PANEL:QUICK_DECK" -> "apps"
+                value == "PANEL:OBS_STUDIO" || value == "PANEL:OBS_LIVE" -> "tv"
+                value == "PANEL:TIKTOK_LIVE" -> "stream"
+                value == "PANEL:PC_MONITOR" -> "computer"
+                value.isNotEmpty() -> "folder"
+                else -> null
+            }
             else -> null
         }
     }

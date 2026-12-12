@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual de Usuario — Stream Dock Pro v2.1.0</title>
+  <meta name="description" content="Guía oficial interactiva de Stream Dock Pro v2.1.0: instalación, conexión Wi-Fi y USB ADB, estilos macOS Studio y Graphite Zen, OBS Studio, TikTok LIVE Studio, Voicemeeter, Spotify, Monitor PC y Tareas." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #111113;
+      --bg-surface: #18181b;
+      --bg-card: #1f1f24;
+      --bg-elevated: #27272e;
+      --bg-code: #141418;
+      --border: #2f2f37;
+      --border-strong: #3d3d48;
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.16);
+      --green: #30d158;
+      --green-soft: rgba(48, 209, 88, 0.15);
+      --amber: #ff9f0a;
+      --amber-soft: rgba(255, 159, 10, 0.15);
+      --red: #ff453a;
+      --red-soft: rgba(255, 69, 58, 0.15);
+      --purple: #bf5af2;
+      --cyan: #38bdf8;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+      --radius: 14px;
+    }
+
+    html[data-theme="light"] {
+      --bg-base: #f2f2f7;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --bg-elevated: #ececf2;
+      --bg-code: #eef0f6;
+      --border: #dcdce4;
+      --border-strong: #c8c8d4;
+      --text-primary: #1d1d1f;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.12);
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.12);
+      --purple: #9333ea;
+      --cyan: #0284c7;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.65;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.86em;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--cyan);
+    }
+
+    /* TOPBAR */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 64px;
+      background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-primary);
+      font-weight: 800;
+      font-size: 1.05rem;
+      white-space: nowrap;
+    }
+    .brand:hover { text-decoration: none; }
+
+    .mac-dots {
+      display: inline-flex;
+      gap: 6px;
+      margin-right: 4px;
+    }
+    .mac-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .badge-ver {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+
+    .search-wrap {
+      flex: 1;
+      max-width: 420px;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 36px 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      display: none;
+      padding: 4px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      text-decoration: none;
+    }
+
+    .mobile-menu-btn { display: none; }
+
+    /* LAYOUT */
+    .layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 275px minmax(0, 1fr);
+      gap: 28px;
+      padding: 24px 20px 64px;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      position: sticky;
+      top: 84px;
+      align-self: start;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .sidebar-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 6px 10px 10px;
+    }
+
+    .toc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .toc-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      color: var(--text-secondary);
+      font-size: 0.87rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .toc-link:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+    .toc-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* CONTENT */
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .hero-banner {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--bg-card)), var(--bg-card));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-banner h1 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 10px;
+    }
+
+    .hero-banner p {
+      color: var(--text-secondary);
+      max-width: 760px;
+      margin-bottom: 16px;
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      scroll-margin-top: 84px;
+    }
+
+    .section-card h2 {
+      font-size: 1.32rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .section-card h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin: 18px 0 8px;
+      color: var(--text-primary);
+    }
+
+    .section-card p {
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .section-card ul, .section-card ol {
+      padding-left: 20px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .section-card li strong { color: var(--text-primary); }
+
+    /* GRID CARDS */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    .mini-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+    .mini-card h4 {
+      font-size: 0.94rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-card p {
+      font-size: 0.87rem;
+      margin-bottom: 0;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .tag-nvidia { background: rgba(118, 185, 0, 0.16); color: #76b900; border: 1px solid rgba(118, 185, 0, 0.35); }
+    .tag-amd { background: rgba(237, 28, 36, 0.16); color: #f87171; border: 1px solid rgba(237, 28, 36, 0.35); }
+    .tag-intel { background: rgba(0, 113, 197, 0.16); color: #38bdf8; border: 1px solid rgba(0, 113, 197, 0.35); }
+
+    /* CALLOUTS */
+    .callout {
+      border-radius: 12px;
+      padding: 13px 15px;
+      margin: 14px 0 4px;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+    }
+    .callout-info {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+    .callout-tip {
+      background: var(--green-soft);
+      border-color: color-mix(in srgb, var(--green) 40%, transparent);
+    }
+    .callout-warn {
+      background: var(--amber-soft);
+      border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+    }
+    .callout strong { color: var(--text-primary); }
+
+    /* TABLE */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 12px 0;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--bg-elevated);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    td { color: var(--text-secondary); }
+    tr:last-child td { border-bottom: none; }
+
+    .no-results {
+      display: none;
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-secondary);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      padding: 18px 0 8px;
+    }
+
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        top: 64px;
+        left: 0;
+        bottom: 0;
+        width: 280px;
+        max-height: none;
+        border-radius: 0;
+        z-index: 45;
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+        box-shadow: var(--shadow);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-menu-btn { display: inline-flex; }
+      .hide-sm { display: none; }
+    }
+
+    /* SCREENSHOTS & LIGHTBOX */
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .shot-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+
+    .shot-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--bg-code);
+    }
+
+    .shot-card figcaption {
+      padding: 10px 12px;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .shot-zoom-hint {
+      font-size: 0.74rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(8, 10, 14, 0.88);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 94vw;
+      max-height: 82vh;
+    }
+
+    .lightbox-stage img {
+      max-width: 92vw;
+      max-height: 80vh;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .lb-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #f5f5f7;
+      font-size: 0.9rem;
+      font-weight: 600;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+
+    .lb-btn {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(24, 24, 29, 0.85);
+      color: #f5f5f7;
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lb-btn:hover {
+      border-color: var(--accent);
+      background: rgba(10, 132, 255, 0.35);
+    }
+
+    @media print {
+      .topbar, .sidebar, .lightbox { display: none !important; }
+      .layout { display: block; padding: 0; }
+      .section-card, .hero-banner, .shot-card { break-inside: avoid; box-shadow: none; margin-bottom: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button class="icon-btn mobile-menu-btn" id="menuToggle" aria-label="Índice">☰</button>
+    <a class="brand" href="index.html">
+      <span class="mac-dots">
+        <span style="background:#ff5f57"></span>
+        <span style="background:#febc2e"></span>
+        <span style="background:#28c840"></span>
+      </span>
+      <span>Stream Dock Pro</span>
+      <span class="badge-ver">Manual v2.1</span>
+    </a>
+  </div>
+
+  <div class="search-wrap">
+    <input type="search" id="searchInput" class="search-input" aria-label="Buscar en el manual" placeholder="Buscar en el manual (ej. USB, OBS, temperatura, Zen, PIN...)" autocomplete="off" />
+    <button class="search-clear" id="searchClear" title="Limpiar búsqueda">✕</button>
+  </div>
+
+  <div class="top-actions">
+    <button class="icon-btn" id="themeToggle" title="Cambiar tema Claro / Oscuro">☀️ <span class="hide-sm">Tema</span></button>
+    <button class="icon-btn hide-sm" onclick="window.print()" title="Imprimir o guardar como PDF">🖨️ PDF</button>
+    <a class="icon-btn" href="MANUAL_USUARIO.md" title="Ver archivo Markdown">📄 <span class="hide-sm">.md</span></a>
+    <a class="icon-btn" href="index.html">← <span class="hide-sm">Inicio</span></a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-title">Contenido del Manual</div>
+    <ul class="toc-list" id="tocList">
+      <li><a class="toc-link active" href="#requisitos">1. Requisitos del Sistema</a></li>
+      <li><a class="toc-link" href="#instalacion">2. Instalación (PC y Android)</a></li>
+      <li><a class="toc-link" href="#conexion">3. Conexión Wi-Fi y USB</a></li>
+      <li><a class="toc-link" href="#editor-pc">4. Editor de Escritorio PC</a></li>
+      <li><a class="toc-link" href="#app-android">5. App Android: Estilos y Temas</a></li>
+      <li><a class="toc-link" href="#perfiles">6. Perfiles y Auto-Perfil</a></li>
+      <li><a class="toc-link" href="#botones">7. Botones, Macros y Pro</a></li>
+      <li><a class="toc-link" href="#volumen">8. Barras de Volumen</a></li>
+      <li><a class="toc-link" href="#integraciones">9. OBS, TikTok, Voicemeeter</a></li>
+      <li><a class="toc-link" href="#monitor">10. Monitor PC en Vivo</a></li>
+      <li><a class="toc-link" href="#tareas">11. Administrador de Tareas</a></li>
+      <li><a class="toc-link" href="#idioma-pin">12. Idiomas y PIN LAN</a></li>
+      <li><a class="toc-link" href="#faq">13. Solución de Problemas</a></li>
+    </ul>
+  </aside>
+
+  <main class="content" id="manualContent">
+    <section class="hero-banner">
+      <h1>📖 Manual de Usuario — Stream Dock Pro</h1>
+      <p>
+        Aprende a configurar y dominar tu consola táctil profesional para Windows y Android: desde la instalación y conexión por Wi-Fi o cable USB de latencia 0 ms, hasta macros secuenciales, OBS Studio, TikTok LIVE Studio, Voicemeeter, Monitor PC y los dos temas visuales de la app.
+      </p>
+      <div class="quick-pills">
+        <span class="pill">💻 Windows 10/11 (.NET 8 + Rust)</span>
+        <span class="pill">📱 Android 8+ (Jetpack Compose)</span>
+        <span class="pill">🎨 macOS Studio &amp; Graphite Zen</span>
+        <span class="pill">🌐 ES · EN · DE · PT · FR</span>
+      </div>
+    </section>
+
+    <div class="no-results" id="noResults">
+      <p>No se encontraron secciones que coincidan con tu búsqueda.</p>
+    </div>
+
+    <!-- 1 -->
+    <section class="section-card" id="requisitos">
+      <h2><span class="sec-num">1</span> Requisitos del Sistema</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Componente</th><th>Mínimo</th><th>Recomendado</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>PC (Servidor + Editor)</strong></td><td>Windows 10 (64-bit)</td><td>Windows 11 (64-bit)</td></tr>
+            <tr><td><strong>Dispositivo Android</strong></td><td>Android 8.0 (API 26)</td><td>Android 11+ (teléfono o tablet)</td></tr>
+            <tr><td><strong>Conexión</strong></td><td>Wi-Fi local (LAN) o Cable USB</td><td>Cable USB (latencia 0 ms) o Wi-Fi 5 GHz</td></tr>
+            <tr><td><strong>Puertos locales (Wi-Fi)</strong></td><td>TCP <code>8081</code> y UDP <code>8082</code></td><td>Permitidos en Firewall de Windows (red privada)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="section-card" id="instalacion">
+      <h2><span class="sec-num">2</span> Instalación (Windows y Android)</h2>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h4>💻 En Windows (PC)</h4>
+          <p>
+            Ejecuta <code>StreamDockPro_Instalador.exe</code> (todo-en-uno con Editor, Servidor Rust y ADB USB integrados) o utiliza la versión portable <code>StreamDockPro.exe</code>. Puedes activar <strong>Inicio Windows</strong> y usar el botón <strong>Bandeja</strong> para dejar el servidor trabajando en segundo plano.
+          </p>
+        </div>
+        <div class="mini-card">
+          <h4>📱 En Android</h4>
+          <p>
+            Instala <code>StreamDockPro.apk</code> directamente en tu teléfono/tablet (habilitando <em>Instalar apps desconocidas</em>), o instálalo desde Windows conectando el móvil por USB y ejecutando <code>instalar_app.bat</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="section-card" id="conexion">
+      <h2><span class="sec-num">3</span> Conexión entre Android y PC (Wi-Fi o USB)</h2>
+      <p>Al abrir <strong>Stream Dock Pro</strong> en Windows, la barra superior muestra en verde tu dirección local (ej. <code>192.168.100.7:8081</code>) y un botón <strong>Copiar</strong>.</p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h4>📶 Opción A — Wi-Fi (LAN)</h4>
+          <p>Con ambos dispositivos en la misma red, abre <strong>Conexión</strong> en Android, elige <strong>Red Wi-Fi (LAN)</strong> y toca tu PC en la lista de servidores detectados (mDNS + UDP <code>8082</code>). También puedes pegar la IP manualmente.</p>
+        </div>
+        <div class="mini-card">
+          <h4>🔌 Opción B — Cable USB (ADB · 0 ms)</h4>
+          <p>Activa <strong>Depuración USB</strong> en Android, conecta el cable de datos al PC, acepta el permiso de confianza y en Android selecciona <strong>Cable USB (ADB) → Conectar</strong>. El túnel <code>adb reverse tcp:8081</code> se crea automáticamente.</p>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        <strong>Multi-dispositivo (ClientContext):</strong> puedes conectar varios teléfonos y tablets al mismo PC simultáneamente. Cada dispositivo mantiene su propio conjunto de perfiles y teclas, seleccionable desde el desplegable superior del Editor de PC.
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="section-card" id="editor-pc">
+      <h2><span class="sec-num">4</span> Editor de Escritorio (PC Desktop Studio)</h2>
+      <p>Su ventana estilo macOS calcula automáticamente el tamaño ideal según tu resolución y escala DPI (1080p, 1440p, 4K):</p>
+      <ul>
+        <li><strong>Barra superior</strong>: dirección IP + Copiar, interruptores <em>Auto-Perfil</em> e <em>Inicio Windows</em>, selector de dispositivo conectado, selector de idioma, cambio de tema Claro/Oscuro y botón <em>Bandeja</em>.</li>
+        <li><strong>Columna izquierda (Perfiles)</strong>: crea, edita o elimina perfiles y vincula un <code>.exe</code> para cambio automático.</li>
+        <li><strong>Panel Táctil central</strong>: vista en vivo de tu cuadrícula, accesos <code>+ Vol PC</code> / <code>+ Spotify</code> y <strong>Drag &amp; Drop</strong> de accesos directos (<code>.lnk</code>) o ejecutables (<code>.exe</code>) desde tu Escritorio directamente sobre cualquier tecla.</li>
+        <li><strong>Inspector de Tecla derecho</strong>: cambia etiqueta, color, icono HD <code>256×256</code>, categoría, opciones Pro y botón <strong>Probar</strong> para verificar la acción al instante.</li>
+      </ul>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/01_pc_server_dark.png" data-lightbox-caption="Editor de Escritorio PC — Modo Oscuro (MacDark)">
+          <img src="assets/screenshots/01_pc_server_dark.png" alt="Editor PC Modo Oscuro" loading="lazy" />
+          <figcaption><span>Editor PC — Modo Oscuro (MacDark)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/02_pc_server_light.png" data-lightbox-caption="Editor de Escritorio PC — Modo Claro (MacLight)">
+          <img src="assets/screenshots/02_pc_server_light.png" alt="Editor PC Modo Claro" loading="lazy" />
+          <figcaption><span>Editor PC — Modo Claro (MacLight)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="section-card" id="app-android">
+      <h2><span class="sec-num">5</span> La Aplicación Android: Estilos, Temas e Interfaz</h2>
+      <h3>Pantalla Completa Inmersiva</h3>
+      <p>La app utiliza el <strong>100% de la pantalla</strong> ocultando la barra de estado y la barra de navegación. Desliza brevemente desde el borde superior o inferior hacia dentro para mostrar las barras de Android cuando las necesites.</p>
+
+      <h3>Selector de Estilo Visual (2 Diseños en Vivo)</h3>
+      <p>Desde <strong>Conexión → 🎨 Apariencia y Tema</strong> puedes alternar en cualquier momento entre:</p>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h4>🖥️ 1. macOS Studio</h4>
+          <p>Espejo visual del servidor de PC (<code>MacDark</code> / <code>MacLight</code>), con barra superior de 3 puntos macOS, barra lateral izquierda en horizontal y dock compacto en vertical.</p>
+        </div>
+        <div class="mini-card">
+          <h4>✨ 5. Graphite Zen</h4>
+          <p>Minimalismo extremo (grafito AMOLED en oscuro / papel limpio en claro) con <strong>una sola barra superior</strong> que concentra la navegación y libera casi toda la pantalla para el deck.</p>
+        </div>
+      </div>
+
+      <h3>Tema Oscuro, Claro y Automático</h3>
+      <ul>
+        <li>Elige <strong>Oscuro</strong>, <strong>Claro</strong> o <strong>Automático</strong> (sigue el sistema Android) en <strong>Conexión → 🎨 Apariencia y Tema</strong>.</li>
+        <li>Usa el botón rápido <strong>☀️ / 🌙</strong> en la barra superior de cualquier pantalla para alternar Claro y Oscuro en un toque.</li>
+        <li>Usa el botón de <strong>Modo Consola</strong> (pantalla completa pura) para dejar solo los botones y deslizar <code>◀ ▶</code> entre páginas.</li>
+      </ul>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/03_android_panel_mac_dark.png" data-lightbox-caption="App Android — Panel Deck en estilo macOS Studio (Oscuro)">
+          <img src="assets/screenshots/03_android_panel_mac_dark.png" alt="Android Panel Deck macOS Studio Oscuro" loading="lazy" />
+          <figcaption><span>Panel Deck — macOS Studio (Oscuro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/07_android_panel_zen_dark.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Oscuro)">
+          <img src="assets/screenshots/07_android_panel_zen_dark.png" alt="Android Panel Deck Graphite Zen Oscuro" loading="lazy" />
+          <figcaption><span>Panel Deck — Graphite Zen (Oscuro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/08_android_panel_zen_light.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Claro)">
+          <img src="assets/screenshots/08_android_panel_zen_light.png" alt="Android Panel Deck Graphite Zen Claro" loading="lazy" />
+          <figcaption><span>Panel Deck — Graphite Zen (Claro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/06_android_conexion_apariencia.png" data-lightbox-caption="App Android — Selector Visual de Apariencia y Tema en Conexión">
+          <img src="assets/screenshots/06_android_conexion_apariencia.png" alt="Android Selector de Apariencia y Tema" loading="lazy" />
+          <figcaption><span>Conexión — Selector de Apariencia y Tema</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="section-card" id="perfiles">
+      <h2><span class="sec-num">6</span> Perfiles, Cuadrículas y Auto-Perfil</h2>
+      <p>Organiza tus comandos por páginas (ej. <em>Stream</em>, <em>Juegos</em>, <em>Multimedia</em>, <em>OBS</em>) con el tamaño de cuadrícula que prefieras (<code>3×5</code>, <code>4×5</code>, etc.) y rotación inteligente entre vertical y horizontal.</p>
+      <h3>Cómo activar el Auto-Perfil por aplicación</h3>
+      <ol>
+        <li>Selecciona un perfil en el Editor de PC.</li>
+        <li>En el recuadro inferior izquierdo <strong>Perfil Activo</strong>, elige o escribe el ejecutable en <strong>Auto-activar con app (.exe)</strong> (ej. <code>obs64.exe</code>) y pulsa <strong>Guardar</strong>.</li>
+        <li>Enciende el interruptor <strong>Auto-Perfil</strong> en la barra superior del PC.</li>
+      </ol>
+    </section>
+
+    <!-- 7 -->
+    <section class="section-card" id="botones">
+      <h2><span class="sec-num">7</span> Configurar Botones, Macros y Disparadores Pro</h2>
+      <p>Edita teclas desde el PC o directamente en Android activando el <strong>Modo Edición (✏️)</strong> o manteniendo pulsada una casilla para abrir el menú rápido (<em>Editar</em>, <em>Probar</em>, <em>Mover</em>, <em>Duplicar</em>, <em>Vaciar</em>).</p>
+
+      <h3>Categorías de Acciones</h3>
+      <ul>
+        <li><strong>🎵 Audio PC</strong> y <strong>🟢 Spotify Exclusivo</strong> (controles multimedia y volumen independiente).</li>
+        <li><strong>🎥 OBS Studio</strong>, <strong>📱 TikTok LIVE Studio</strong> y <strong>🎛️ Voicemeeter</strong>.</li>
+        <li><strong>🚀 Abrir App</strong> (compatible con arrastrar <code>.exe</code> / <code>.lnk</code> desde Windows con extracción HD <code>256×256</code>).</li>
+        <li><strong>🪟 Ventanas</strong>, <strong>⌨️ Atajo Teclado</strong> (grabador en vivo), <strong>📄 Ir a Página / Panel</strong> y <strong>⚙️ Sistema PC</strong>.</li>
+        <li><strong>⚡ Multi-Acción (Macros)</strong>: ejecuta secuencias de comandos con retrasos personalizados en milisegundos.</li>
+      </ul>
+
+      <h3>Seguridad y Pulsación Pro</h3>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h4>🔒 Confirmar 1.2s</h4>
+          <p>Exige mantener pulsado 1.2 segundos para ejecutar acciones críticas como Apagar PC, Terminar LIVE o <code>ALT+F4</code>.</p>
+        </div>
+        <div class="mini-card">
+          <h4>🎙️ Push-to-Talk &amp; Pulsación Larga</h4>
+          <p>Activa una función mientras mantienes pulsado y revierte al soltar, o asigna una <strong>acción secundaria</strong> con toque largo (0.5 s).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section class="section-card" id="volumen">
+      <h2><span class="sec-num">8</span> Barras Verticales de Volumen (PC y Spotify)</h2>
+      <p>Añade faders táctiles verticales (<code>0% – 100%</code>) junto a tu cuadrícula usando <code>+ Vol PC</code> o <code>+ Spotify</code> en el Editor de PC:</p>
+      <ul>
+        <li><strong>Volumen Maestro PC</strong>: ajusta o silencia el volumen general de Windows con sincronización bidireccional.</li>
+        <li><strong>Volumen Exclusivo Spotify</strong>: controla únicamente la sesión de Spotify mediante CoreAudio (<code>ISimpleAudioVolume</code>) sin modificar tus juegos ni Discord.</li>
+      </ul>
+    </section>
+
+    <!-- 9 -->
+    <section class="section-card" id="integraciones">
+      <h2><span class="sec-num">9</span> Integraciones Nativas</h2>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h4>🎥 OBS Studio (WebSocket v5)</h4>
+          <p>Activa el servidor WebSocket en OBS (<em>Herramientas → Configuración del servidor WebSocket</em>, puerto <code>4455</code>). Escanea escenas, fuentes y entradas de audio en 1 clic con autenticación SHA-256.</p>
+        </div>
+        <div class="mini-card">
+          <h4>📱 TikTok LIVE Studio</h4>
+          <p>Autodescubrimiento nativo del puerto Socket.IO (<code>28189</code> y alternativos). Controla escenas, visibilidad de fuentes, micrófono, audio, alertas y estado LIVE.</p>
+        </div>
+        <div class="mini-card">
+          <h4>🎛️ Voicemeeter Banana / Potato</h4>
+          <p>Conexión directa a <code>VoicemeeterRemote64.dll</code> para gestionar strips, buses, envíos <code>A1–B2</code>, ganancia en dB y reinicio del motor de audio.</p>
+        </div>
+        <div class="mini-card">
+          <h4>🟢 Spotify Escritorio</h4>
+          <p>Funciona sin credenciales ni API keys: control multimedia directo (<code>WM_APPCOMMAND</code>) y volumen por proceso aislado.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 -->
+    <section class="section-card" id="monitor">
+      <h2><span class="sec-num">10</span> Monitor PC en Tiempo Real</h2>
+      <p>Supervisa el rendimiento de tu computadora desde Android con tarjetas compactas que adoptan automáticamente el color de marca de tu hardware:</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px;">
+        <span class="brand-tag tag-nvidia">● NVIDIA — Verde</span>
+        <span class="brand-tag tag-amd">● AMD — Rojo</span>
+        <span class="brand-tag tag-intel">● Intel — Azul</span>
+      </div>
+      <ul>
+        <li><strong>CPU / GPU</strong>: carga %, núcleos/hilos, frecuencias, VRAM, ventiladores (<code>FAN</code>), potencia (Watts) y temperaturas.</li>
+        <li><strong>RAM, Red y Discos</strong>: memoria en uso, velocidad de descarga/subida en vivo y capacidad de cada unidad.</li>
+      </ul>
+      <div class="callout callout-tip">
+        <strong>🌡️ Mostrar Temperatura del CPU (°C):</strong> deja abierto en segundo plano <strong>HWiNFO64</strong> (con <em>Shared Memory Support</em> activado) o <strong>LibreHardwareMonitor</strong> (con <em>Web Server</em> activado) en tu PC y Stream Dock Pro leerá los °C automáticamente.
+      </div>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/04_android_monitor_pc.png" data-lightbox-caption="Monitor PC en tiempo real — AMD (rojo), NVIDIA (verde), RAM, Red y Discos">
+          <img src="assets/screenshots/04_android_monitor_pc.png" alt="Android Monitor PC en vivo" loading="lazy" />
+          <figcaption><span>Monitor PC en vivo (colores por marca)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section class="section-card" id="tareas">
+      <h2><span class="sec-num">11</span> Administrador de Tareas Remoto</h2>
+      <p>Desde la pestaña <strong>Tareas</strong> puedes ver y finalizar procesos de Windows sin salir de tu juego o transmisión:</p>
+      <ul>
+        <li><strong>Iconos reales de Windows</strong> extraídos automáticamente de cada <code>.exe</code> para reconocer programas al instante.</li>
+        <li><strong>Buscador y pestañas</strong>: alterna entre <em>Aplicaciones</em> (ventanas abiertas) y <em>Todos</em> (procesos en segundo plano).</li>
+        <li><strong>Cierre seguro</strong> con visualización de RAM, PID y diálogo de confirmación.</li>
+      </ul>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/05_android_tareas.png" data-lightbox-caption="Administrador de Tareas Remoto — Iconos reales extraídos de ejecutables de Windows">
+          <img src="assets/screenshots/05_android_tareas.png" alt="Android Administrador de Tareas" loading="lazy" />
+          <figcaption><span>Administrador de Tareas (iconos reales de Windows)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section class="section-card" id="idioma-pin">
+      <h2><span class="sec-num">12</span> Multi-Idioma y Seguridad por PIN</h2>
+      <ul>
+        <li><strong>5 Idiomas + Auto</strong>: Español, English, Deutsch, Português y Français disponibles tanto en PC como en Android con cambio instantáneo sin reiniciar.</li>
+        <li><strong>PIN opcional en LAN</strong>: configura un PIN en el servidor de PC e introdúcelo en Android (<strong>Conexión → Seguridad LAN</strong>) para proteger tu computadora en redes Wi-Fi compartidas.</li>
+      </ul>
+    </section>
+
+    <!-- 13 -->
+    <section class="section-card" id="faq">
+      <h2><span class="sec-num">13</span> Solución de Problemas (FAQ)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Problema</th><th>Solución rápida</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>No aparece mi PC en Wi-Fi</strong></td>
+              <td>Verifica que ambos estén en la misma red, permite <code>StreamDockPro.exe</code> en el Firewall (TCP <code>8081</code> / UDP <code>8082</code>) o ingresa la IP manualmente.</td>
+            </tr>
+            <tr>
+              <td><strong>Cable USB no conecta</strong></td>
+              <td>Activa <em>Depuración USB</em> en Android, usa cable de datos y acepta el aviso de confianza en pantalla.</td>
+            </tr>
+            <tr>
+              <td><strong>Estado "PIN REQ." en rojo</strong></td>
+              <td>Introduce el mismo PIN configurado en el PC dentro de <strong>Conexión</strong> en Android y guarda.</td>
+            </tr>
+            <tr>
+              <td><strong>No aparece temperatura de CPU</strong></td>
+              <td>Abre <strong>HWiNFO64</strong> (Shared Memory) o <strong>LibreHardwareMonitor</strong> (Web Server) en tu PC.</td>
+            </tr>
+            <tr>
+              <td><strong>OBS Studio no conecta</strong></td>
+              <td>Habilita WebSocket v5 en OBS (puerto <code>4455</code>) y revisa que la contraseña coincida.</td>
+            </tr>
+            <tr>
+              <td><strong>Spotify no cambia de volumen</strong></td>
+              <td>Reproduce 1 segundo de música en Spotify de escritorio para inicializar su sesión en Windows CoreAudio.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Stream Dock Pro v2.1.0</strong> — Manual de Usuario Interactivo ·
+      <a href="index.html">Página Principal</a> ·
+      <a href="MANUAL_USUARIO.md">Versión Markdown</a>
+    </footer>
+  </main>
+</div>
+
+<!-- Lightbox ampliable para capturas -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Visor de captura ampliada">
+  <div class="lightbox-stage">
+    <img id="lbImg" src="" alt="" />
+  </div>
+  <div class="lb-bar">
+    <button class="lb-btn" id="lbPrev" title="Captura anterior (←)">◀ Anterior</button>
+    <span id="lbCaption"></span>
+    <button class="lb-btn" id="lbNext" title="Captura siguiente (→)">Siguiente ▶</button>
+    <button class="lb-btn" id="lbClose" title="Cerrar (Esc)">✕ Cerrar</button>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const html = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('sdp_manual_theme') || 'dark';
+
+    function applyTheme(theme) {
+      html.setAttribute('data-theme', theme);
+      themeToggle.innerHTML = (theme === 'dark' ? '☀️' : '🌙') + ' <span class="hide-sm">Tema</span>';
+      localStorage.setItem('sdp_manual_theme', theme);
+    }
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener('click', () => {
+      applyTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    // Mobile drawer
+    const sidebar = document.getElementById('sidebar');
+    const menuToggle = document.getElementById('menuToggle');
+    menuToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+    // TOC scroll-spy
+    const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+    const sections = Array.from(document.querySelectorAll('.section-card'));
+
+    tocLinks.forEach(link => {
+      link.addEventListener('click', () => sidebar.classList.remove('open'));
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('id');
+          tocLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + id));
+        }
+      });
+    }, { rootMargin: '-20% 0px -65% 0px' });
+    sections.forEach(sec => observer.observe(sec));
+
+    // Live instant search
+    const searchInput = document.getElementById('searchInput');
+    const searchClear = document.getElementById('searchClear');
+    const noResults = document.getElementById('noResults');
+
+    function filterManual() {
+      const q = searchInput.value.trim().toLowerCase();
+      searchClear.style.display = q ? 'block' : 'none';
+      let visibleCount = 0;
+
+      sections.forEach(sec => {
+        const text = sec.textContent.toLowerCase();
+        const match = !q || text.includes(q);
+        sec.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
+      });
+
+      noResults.style.display = visibleCount === 0 ? 'block' : 'none';
+    }
+
+    searchInput.addEventListener('input', filterManual);
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      filterManual();
+      searchInput.focus();
+    });
+
+    // Interactive Lightbox for screenshots
+    const shots = Array.from(document.querySelectorAll('.shot-card'));
+    const lightbox = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lbImg');
+    const lbCaption = document.getElementById('lbCaption');
+    let currentIndex = 0;
+
+    function openLightbox(idx) {
+      currentIndex = (idx + shots.length) % shots.length;
+      const card = shots[currentIndex];
+      const src = card.getAttribute('data-lightbox-src');
+      const cap = card.getAttribute('data-lightbox-caption') || '';
+      lbImg.src = src;
+      lbImg.alt = cap;
+      lbCaption.textContent = cap + ' (' + (currentIndex + 1) + ' / ' + shots.length + ')';
+      lightbox.classList.add('open');
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove('open');
+    }
+
+    shots.forEach((card, i) => {
+      card.addEventListener('click', () => openLightbox(i));
+    });
+
+    document.getElementById('lbPrev').addEventListener('click', () => openLightbox(currentIndex - 1));
+    document.getElementById('lbNext').addEventListener('click', () => openLightbox(currentIndex + 1));
+    document.getElementById('lbClose').addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!lightbox.classList.contains('open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      else if (e.key === 'ArrowLeft') openLightbox(currentIndex - 1);
+      else if (e.key === 'ArrowRight') openLightbox(currentIndex + 1);
+    });
+  })();
+</script>
+</body>
+</html>

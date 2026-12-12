@@ -2,6 +2,12 @@ package com.streamdock.pro.data.models
 
 import com.streamdock.pro.data.repository.StreamDockRepository
 
+data class MacroStep(
+    val actionType: String = "KEYBOARD_HOTKEY",
+    val actionValue: String = "",
+    val delayMs: Long = 150L,
+)
+
 data class Button(
     val id: String,
     val profileId: String,
@@ -15,7 +21,23 @@ data class Button(
     val actionValue: String,
     val isPressed: Boolean = false,
     val isActiveState: Boolean = false,
-)
+    val requireConfirmation: Boolean = false,
+    val isPushToTalk: Boolean = false,
+    val longPressActionType: String? = null,
+    val longPressActionValue: String? = null,
+    val macroSteps: List<MacroStep> = emptyList(),
+) {
+    companion object {
+        fun isDestructiveAction(actionType: String?, actionValue: String?): Boolean {
+            val type = actionType?.trim()?.uppercase().orEmpty()
+            val value = actionValue?.trim()?.uppercase().orEmpty()
+            return (type == "SYSTEM_COMMAND" && (value in setOf("SHUTDOWN", "REBOOT", "SLEEP") || value.startsWith("KILL_PROCESS:"))) ||
+                (type == "KEYBOARD_HOTKEY" && value == "ALT+F4") ||
+                (type == "TIKTOK_LIVE_STUDIO" && value == "LIVE_START_END") ||
+                (type == "OBS_SCENE_SWITCH" && value in setOf("START_STREAM", "STOP_STREAM", "TOGGLE_STREAM"))
+        }
+    }
+}
 
 data class Profile(
     val id: String,
@@ -26,6 +48,8 @@ data class Profile(
     val backgroundColor: String,
     val gridRows: Int = StreamDockRepository.DEFAULT_ROWS,
     val gridCols: Int = StreamDockRepository.DEFAULT_COLS,
+    val showPcVolumeDock: Boolean = false,
+    val showSpotifyVolumeDock: Boolean = false,
 )
 
 data class Workspace(

@@ -1,6 +1,7 @@
 package com.streamdock.pro.data.repository
 
 import android.util.Log
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.streamdock.pro.core.AppConfig
@@ -10,12 +11,15 @@ import com.streamdock.pro.data.local.db.ButtonEntity
 import com.streamdock.pro.data.local.db.ProfileEntity
 import com.streamdock.pro.data.local.db.WorkspaceEntity
 import com.streamdock.pro.data.models.Button as ButtonModel
+import com.streamdock.pro.data.models.MacroStep
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
+import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.ActionTriggerPayload
 import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
 import com.streamdock.pro.network.dto.ProcessItem
+import com.streamdock.pro.network.dto.SystemMetricsState
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
@@ -31,8 +35,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -58,6 +65,9 @@ class StreamDockRepository(
     private val _processes = MutableStateFlow<List<ProcessItem>>(emptyList())
     val processes: StateFlow<List<ProcessItem>> = _processes.asStateFlow()
 
+    /** Caché de iconos de programas (icon_key -> data:image/png;base64,...) recibidos del servidor. */
+    private val processIconCache = LinkedHashMap<String, String>()
+
     private val _audioState = MutableStateFlow<AudioState?>(null)
     val audioState: StateFlow<AudioState?> = _audioState.asStateFlow()
 
@@ -66,6 +76,15 @@ class StreamDockRepository(
 
     private val _tiktokState = MutableStateFlow<TikTokLiveStudioState?>(null)
     val tiktokState: StateFlow<TikTokLiveStudioState?> = _tiktokState.asStateFlow()
+
+    private val _systemMetrics = MutableStateFlow<SystemMetricsState?>(null)
+    val systemMetrics: StateFlow<SystemMetricsState?> = _systemMetrics.asStateFlow()
+
+    private val _systemMetricsHistory = MutableStateFlow<List<SystemMetricsState>>(emptyList())
+    val systemMetricsHistory: StateFlow<List<SystemMetricsState>> = _systemMetricsHistory.asStateFlow()
+
+    private val _actionResult = MutableSharedFlow<ActionResultEvent>(extraBufferCapacity = 24)
+    val actionResult: SharedFlow<ActionResultEvent> = _actionResult.asSharedFlow()
 
     private val gson = GsonProvider.gson
     private val dao = database.workspaceDao()
@@ -118,6 +137,8 @@ class StreamDockRepository(
                 backgroundColor = p.profile.backgroundColor,
                 gridRows = p.profile.gridRows.takeIf { it > 0 } ?: wsRows,
                 gridCols = p.profile.gridCols.takeIf { it > 0 } ?: wsCols,
+                showPcVolumeDock = p.profile.showPcVolumeDock,
+                showSpotifyVolumeDock = p.profile.showSpotifyVolumeDock,
             )
         }
         val buttons = full.profiles.flatMap { p ->
@@ -134,6 +155,11 @@ class StreamDockRepository(
                     actionType = b.actionType,
                     actionValue = b.actionValue,
                     isActiveState = b.isActiveState,
+                    requireConfirmation = b.requireConfirmation,
+                    isPushToTalk = b.isPushToTalk,
+                    longPressActionType = b.longPressActionType,
+                    longPressActionValue = b.longPressActionValue,
+                    macroSteps = decodeMacroSteps(b.macroStepsJson),
                 )
             }
         }
@@ -172,26 +198,14 @@ class StreamDockRepository(
                     backgroundColor = p.backgroundColor,
                     gridRows = p.gridRows,
                     gridCols = p.gridCols,
+                    showPcVolumeDock = p.showPcVolumeDock,
+                    showSpotifyVolumeDock = p.showSpotifyVolumeDock,
                 )
             }
             // Filtrar botones huérfanos para no violar la FOREIGN KEY de Room.
             val buttonEntities = workspace.buttons
                 .filter { it.profileId in profileIds }
-                .map { b ->
-                    ButtonEntity(
-                        id = b.id,
-                        profileId = b.profileId,
-                        position = b.position,
-                        label = b.label,
-                        iconName = b.iconName,
-                        iconTint = b.iconTint,
-                        backgroundColor = b.backgroundColor,
-                        fontSize = b.fontSize,
-                        actionType = b.actionType,
-                        actionValue = b.actionValue,
-                        isActiveState = b.isActiveState,
-                    )
-                }
+                .map { b -> b.toEntity() }
             dao.saveFullWorkspace(workspaceEntity, profileEntities, buttonEntities)
         }
     }
@@ -202,10 +216,112 @@ class StreamDockRepository(
         }
     }
 
+    /**
+     * Borrado no destructivo: limpia únicamente la ranura indicada sin desplazar
+     * las posiciones de los demás botones del perfil (preserva la memoria muscular).
+     */
     fun deleteButton(profileId: String, position: Int) {
         val current = _workspace.value ?: return
-        val compacted = compactProfileButtons(current, profileId, removedPosition = position)
-        updateWorkspace(compacted)
+        val updatedButtons = current.buttons.filterNot {
+            it.profileId == profileId && it.position == position
+        }
+        val updatedWs = current.copy(
+            version = current.version + 1,
+            buttons = updatedButtons,
+        )
+        _workspace.value = updatedWs
+        repositoryScope.launch(dbDispatcher) {
+            dao.deleteButtonAndVersion(clientUuid, updatedWs.version, profileId, position)
+        }
+        val clearedBtn = ButtonModel(
+            id = "btn-$profileId-$position",
+            profileId = profileId,
+            position = position,
+            label = "",
+            iconName = "none",
+            backgroundColor = "#1E1E2E",
+            actionType = "NONE",
+            actionValue = "",
+        )
+        val envelope = WsEnvelope(
+            type = MessageTypes.DB_SYNC,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("action", "delete_button")
+                add("button", gson.toJsonTree(clearedBtn))
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    /**
+     * Activa o desactiva el fader de volumen PC o Spotify a nivel de Perfil
+     * sin ocupar ni sobrescribir ninguna celda de la cuadrícula de botones.
+     */
+    fun toggleProfileVolumeDock(profileId: String, isPc: Boolean) {
+        val current = _workspace.value ?: return
+        val targetProfile = current.profiles.find { it.id == profileId } ?: return
+        val legacyValue = if (isPc) "VOLUME_SLIDER_PC" else "VOLUME_SLIDER_SPOTIFY"
+        val hasLegacyBtn = current.buttons.any {
+            it.profileId == profileId && it.actionValue.equals(legacyValue, ignoreCase = true)
+        }
+        val currentlyVisible = (if (isPc) targetProfile.showPcVolumeDock else targetProfile.showSpotifyVolumeDock) || hasLegacyBtn
+        val nextVisible = !currentlyVisible
+
+        val updatedProfiles = current.profiles.map { p ->
+            if (p.id == profileId) {
+                if (isPc) p.copy(showPcVolumeDock = nextVisible) else p.copy(showSpotifyVolumeDock = nextVisible)
+            } else {
+                p
+            }
+        }
+        // Si el usuario apaga el dock y existía un botón legado de slider en el perfil, limpiarlo en su sitio.
+        val updatedButtons = if (!nextVisible && hasLegacyBtn) {
+            current.buttons.filterNot {
+                it.profileId == profileId && it.actionValue.equals(legacyValue, ignoreCase = true)
+            }
+        } else {
+            current.buttons
+        }
+        updateWorkspace(
+            current.copy(
+                version = current.version + 1,
+                profiles = updatedProfiles,
+                buttons = updatedButtons,
+            ),
+        )
+    }
+
+    fun duplicateButton(profileId: String, fromPosition: Int): Boolean {
+        val current = _workspace.value ?: return false
+        val profile = current.profiles.find { it.id == profileId } ?: return false
+        val source = current.buttons.find { it.profileId == profileId && it.position == fromPosition }
+            ?: return false
+        val totalCells = (profile.gridRows.coerceAtLeast(1)) * (profile.gridCols.coerceAtLeast(1))
+        val byPos = current.buttons.filter { it.profileId == profileId }.associateBy { it.position }
+        val targetPos = (0 until totalCells).firstOrNull { pos ->
+            val existing = byPos[pos]
+            existing == null || !isButtonConfigured(existing)
+        } ?: return false
+
+        val copy = source.copy(
+            id = "btn-$profileId-$targetPos",
+            position = targetPos,
+        )
+        val updatedButtons = current.buttons.filterNot {
+            it.profileId == profileId && it.position == targetPos
+        } + copy
+        val updatedWs = current.copy(
+            version = current.version + 1,
+            buttons = updatedButtons,
+        )
+        updateSingleButton(updatedWs, copy)
+        return true
+    }
+
+    fun emitLocalActionResult(event: ActionResultEvent) {
+        _actionResult.tryEmit(event)
     }
 
     fun moveButton(profileId: String, fromPosition: Int, toPosition: Int) {
@@ -357,7 +473,21 @@ class StreamDockRepository(
         actionType = actionType,
         actionValue = actionValue,
         isActiveState = isActiveState,
+        requireConfirmation = requireConfirmation,
+        isPushToTalk = isPushToTalk,
+        longPressActionType = longPressActionType,
+        longPressActionValue = longPressActionValue,
+        macroStepsJson = if (macroSteps.isEmpty()) null else gson.toJson(macroSteps),
     )
+
+    private fun decodeMacroSteps(json: String?): List<MacroStep> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            gson.fromJson(json, Array<MacroStep>::class.java)?.toList().orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
     private fun applyRemoteWorkspace(workspace: Workspace) {
         _workspace.value = workspace
@@ -522,8 +652,18 @@ class StreamDockRepository(
                                 (updatedBtn.actionType == "NONE" && updatedBtn.label.isBlank() && updatedBtn.iconName == "none")
 
                             if (isDeleted) {
-                                val updatedWs = compactProfileButtons(current, targetProfileId, removedPosition = updatedBtn.position)
-                                applyRemoteWorkspace(updatedWs)
+                                // Borrado no destructivo: limpia solo la ranura eliminada sin compactar
+                                val updatedButtons = current.buttons.filterNot {
+                                    it.profileId == targetProfileId && it.position == updatedBtn.position
+                                }
+                                val updatedWs = current.copy(
+                                    version = current.version + 1,
+                                    buttons = updatedButtons,
+                                )
+                                _workspace.value = updatedWs
+                                repositoryScope.launch(dbDispatcher) {
+                                    dao.deleteButtonAndVersion(clientUuid, updatedWs.version, targetProfileId, updatedBtn.position)
+                                }
                             } else {
                                 val normalizedBtn = updatedBtn.copy(profileId = targetProfileId)
                                 val exists = current.buttons.any {
@@ -564,13 +704,64 @@ class StreamDockRepository(
                 }
 
                 MessageTypes.PROCESS_LIST -> {
+                    val iconsJson = payload.get("icons")
+                    if (iconsJson != null && iconsJson.isJsonObject) {
+                        val iconsObj = iconsJson.asJsonObject
+                        synchronized(processIconCache) {
+                            if (processIconCache.size > 512) {
+                                processIconCache.clear()
+                            }
+                            for ((key, value) in iconsObj.entrySet()) {
+                                if (value != null && value.isJsonPrimitive) {
+                                    val dataUri = value.asString
+                                    if (dataUri.isNotBlank()) {
+                                        processIconCache[key] = dataUri
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     val procJson = payload.get("processes")
-                    val list = if (procJson != null && procJson.isJsonArray) {
+                    val rawList = if (procJson != null && procJson.isJsonArray) {
                         gson.fromJson(procJson, Array<ProcessItem?>::class.java)?.filterNotNull()
                     } else {
                         null
                     }
-                    _processes.value = list.orEmpty()
+                    val enriched = synchronized(processIconCache) {
+                        rawList.orEmpty().map { item ->
+                            val safeName = item.name.asNullable().orEmpty()
+                            val iconData = item.iconKey?.let { processIconCache[it] }
+                            item.copy(name = safeName, iconData = iconData)
+                        }
+                    }
+                    _processes.value = enriched
+                }
+
+                MessageTypes.ACTION_RESULT -> {
+                    val parsed = gson.fromJson(payload, ActionResultEvent::class.java)
+                    if (parsed != null) {
+                        _actionResult.tryEmit(
+                            parsed.copy(
+                                actionType = parsed.actionType.asNullable().orEmpty(),
+                                actionValue = parsed.actionValue.asNullable().orEmpty(),
+                                timestamp = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                }
+
+                MessageTypes.SYSTEM_METRICS -> {
+                    val parsed = gson.fromJson(payload, SystemMetricsState::class.java)
+                    if (parsed != null) {
+                        val safe = parsed.copy(
+                            cpuName = parsed.cpuName.asNullable().orEmpty(),
+                            disks = parsed.disks.asNullable().orEmpty(),
+                        )
+                        _systemMetrics.value = safe
+                        val nextHistory = (_systemMetricsHistory.value + safe).takeLast(MAX_METRICS_HISTORY)
+                        _systemMetricsHistory.value = nextHistory
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -650,6 +841,8 @@ class StreamDockRepository(
                 backgroundColor = p.backgroundColor.asNullable()?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_BG,
                 gridRows = p.gridRows.takeIf { it > 0 } ?: wsRows,
                 gridCols = p.gridCols.takeIf { it > 0 } ?: wsCols,
+                showPcVolumeDock = p.showPcVolumeDock,
+                showSpotifyVolumeDock = p.showSpotifyVolumeDock,
             )
         }
         val profileIds = profiles.map { it.id }.toSet()
@@ -689,6 +882,13 @@ class StreamDockRepository(
         } else {
             rawIcon
         }
+        val safeSteps = b.macroSteps.asNullable().orEmpty().map { step ->
+            MacroStep(
+                actionType = step.actionType.asNullable()?.takeIf { it.isNotBlank() } ?: "KEYBOARD_HOTKEY",
+                actionValue = step.actionValue.asNullable() ?: "",
+                delayMs = step.delayMs.coerceIn(0L, 60_000L),
+            )
+        }
         return ButtonModel(
             id = id,
             profileId = profileId,
@@ -701,6 +901,11 @@ class StreamDockRepository(
             actionType = actionType,
             actionValue = actionValue,
             isActiveState = b.isActiveState,
+            requireConfirmation = b.requireConfirmation,
+            isPushToTalk = b.isPushToTalk,
+            longPressActionType = b.longPressActionType.asNullable()?.takeIf { it.isNotBlank() },
+            longPressActionValue = b.longPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
+            macroSteps = safeSteps,
         )
     }
 
@@ -729,12 +934,22 @@ class StreamDockRepository(
         webSocketClient?.sendEnvelope(envelope)
     }
 
+    private fun buildKnownIconsJsonArray(): JsonArray {
+        val arr = JsonArray()
+        synchronized(processIconCache) {
+            processIconCache.keys.forEach { arr.add(it) }
+        }
+        return arr
+    }
+
     fun requestProcesses() {
         val envelope = WsEnvelope(
             type = MessageTypes.GET_PROCESSES,
             uuid = clientUuid,
             timestamp = System.currentTimeMillis(),
-            payload = JsonObject(),
+            payload = JsonObject().apply {
+                add("known_icons", buildKnownIconsJsonArray())
+            },
         )
         webSocketClient?.sendEnvelope(envelope)
     }
@@ -746,6 +961,7 @@ class StreamDockRepository(
             timestamp = System.currentTimeMillis(),
             payload = JsonObject().apply {
                 addProperty("pid", pid)
+                add("known_icons", buildKnownIconsJsonArray())
             },
         )
         webSocketClient?.sendEnvelope(envelope)
@@ -781,6 +997,28 @@ class StreamDockRepository(
         webSocketClient?.sendEnvelope(envelope)
     }
 
+    fun requestSystemMetrics() {
+        val envelope = WsEnvelope(
+            type = MessageTypes.GET_SYSTEM_METRICS,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject(),
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun sendLanguage(langCode: String) {
+        val envelope = WsEnvelope(
+            type = MessageTypes.SET_LANGUAGE,
+            uuid = clientUuid,
+            timestamp = System.currentTimeMillis(),
+            payload = JsonObject().apply {
+                addProperty("lang", langCode)
+            },
+        )
+        webSocketClient?.sendEnvelope(envelope)
+    }
+
     fun toggleVoicemeeterParam(param: String) {
         val envelope = WsEnvelope(
             type = MessageTypes.VOICEMEETER_SET_PARAM,
@@ -807,13 +1045,22 @@ class StreamDockRepository(
         webSocketClient?.sendEnvelope(envelope)
     }
 
-    fun sendAction(profileId: String, position: Int, actionType: String, actionValue: String) {
+    fun sendAction(
+        profileId: String,
+        position: Int,
+        actionType: String,
+        actionValue: String,
+        event: String? = null,
+        macroSteps: List<MacroStep>? = null,
+    ) {
         val payload = ActionTriggerPayload(
             clientUuid = clientUuid,
             profileId = profileId,
             position = position.coerceIn(0, 255),
             actionType = actionType,
             actionValue = actionValue,
+            event = event,
+            macroSteps = macroSteps?.takeIf { it.isNotEmpty() },
         )
         webSocketClient?.sendAction(payload)
     }
@@ -913,5 +1160,6 @@ class StreamDockRepository(
         const val DEFAULT_PROFILE_BG = "#1A1B26"
         private const val INITIAL_RECONNECT_DELAY_MS = 1_500L
         private const val MAX_RECONNECT_DELAY_MS = 10_000L
+        private const val MAX_METRICS_HISTORY = 40
     }
 }

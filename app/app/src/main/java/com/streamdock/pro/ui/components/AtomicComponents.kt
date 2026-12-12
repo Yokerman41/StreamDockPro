@@ -15,15 +15,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamdock.pro.ui.theme.LocalStreamDockColors
 
 @Composable
 fun SectionHeader(
     text: String,
     modifier: Modifier = Modifier,
 ) {
+    val c = LocalStreamDockColors.current
     Text(
         text = text.uppercase(),
-        color = Color(0xFF6366F1), // Indigo/Blueish
+        color = c.accent,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.5.sp,
@@ -41,22 +43,24 @@ fun StyledInput(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
+    val c = LocalStreamDockColors.current
     Column(modifier = modifier) {
         Surface(
-            color = Color(0xFF161921),
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, Color(0xFF2D313E))
+            color = c.controlBg,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, c.subtleBorder),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Column {
                     Text(
                         text = label,
-                        color = Color(0xFF9499B0),
-                        fontSize = 10.sp
+                        color = c.textTertiary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicTextField(
@@ -64,21 +68,21 @@ fun StyledInput(
                             onValueChange = onValueChange,
                             modifier = Modifier.weight(1f),
                             textStyle = TextStyle(
-                                color = Color.White,
-                                fontSize = 16.sp
+                                color = c.textPrimary,
+                                fontSize = 15.sp,
                             ),
-                            cursorBrush = SolidColor(Color.White),
+                            cursorBrush = SolidColor(c.accent),
                             keyboardOptions = keyboardOptions,
                             decorationBox = { innerTextField ->
                                 if (value.isEmpty()) {
                                     Text(
                                         text = placeholder,
-                                        color = Color(0xFF4B4F5E),
-                                        fontSize = 16.sp
+                                        color = c.textTertiary.copy(alpha = 0.75f),
+                                        fontSize = 15.sp,
                                     )
                                 }
                                 innerTextField()
-                            }
+                            },
                         )
                         trailingIcon?.invoke()
                     }

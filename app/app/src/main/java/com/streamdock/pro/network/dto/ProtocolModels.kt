@@ -2,6 +2,7 @@ package com.streamdock.pro.network.dto
 
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
+import com.streamdock.pro.data.models.MacroStep
 import kotlin.math.roundToInt
 
 data class WsEnvelope(
@@ -40,14 +41,40 @@ object MessageTypes {
     // TikTok LIVE Studio
     const val TIKTOK_GET_STATE = "tiktok_get_state"
     const val TIKTOK_STATE = "tiktok_state"
+
+    // Action execution feedback
+    const val ACTION_RESULT = "action_result"
+
+    // System Hardware Monitor
+    const val GET_SYSTEM_METRICS = "get_system_metrics"
+    const val SYSTEM_METRICS = "system_metrics"
+
+    // Localization
+    const val SET_LANGUAGE = "set_language"
 }
+
+data class ActionResultEvent(
+    val ok: Boolean = true,
+    val position: Int? = null,
+    @SerializedName("profile_id")
+    val profileId: String? = null,
+    @SerializedName("action_type")
+    val actionType: String = "",
+    @SerializedName("action_value")
+    val actionValue: String = "",
+    val message: String? = null,
+    val timestamp: Long = System.currentTimeMillis(),
+)
 
 data class ActionTriggerPayload(
     val clientUuid: String,
     val profileId: String,
     val position: Int,
     val actionType: String,
-    val actionValue: String
+    val actionValue: String,
+    val event: String? = null,
+    @SerializedName("macro_steps")
+    val macroSteps: List<MacroStep>? = null,
 )
 
 data class ProcessItem(
@@ -58,7 +85,11 @@ data class ProcessItem(
     @SerializedName("memory_mb")
     val memoryMb: Long = 0,
     @SerializedName("is_app")
-    val isApp: Boolean = false
+    val isApp: Boolean = false,
+    @SerializedName("icon_key")
+    val iconKey: String? = null,
+    @Transient
+    val iconData: String? = null,
 )
 
 data class AudioState(
@@ -143,4 +174,64 @@ data class TikTokLiveStudioState(
     val streamStatus: Int = 0,
     val scenes: List<TikTokScene> = emptyList(),
     val error: String? = null,
+)
+
+data class DiskMetric(
+    val mount: String = "",
+    @SerializedName("used_gb")
+    val usedGb: Double = 0.0,
+    @SerializedName("total_gb")
+    val totalGb: Double = 0.0,
+    @SerializedName("usage_percent")
+    val usagePercent: Float = 0f,
+)
+
+data class SystemMetricsState(
+    @SerializedName("cpu_name")
+    val cpuName: String = "",
+    @SerializedName("cpu_usage_percent")
+    val cpuUsagePercent: Float = 0f,
+    @SerializedName("cpu_temp_c")
+    val cpuTempC: Float? = null,
+    @SerializedName("cpu_temp_source")
+    val cpuTempSource: String? = null,
+    @SerializedName("cpu_cores")
+    val cpuCores: Int = 0,
+    @SerializedName("cpu_freq_mhz")
+    val cpuFreqMhz: Int = 0,
+    @SerializedName("ram_used_mb")
+    val ramUsedMb: Long = 0,
+    @SerializedName("ram_total_mb")
+    val ramTotalMb: Long = 0,
+    @SerializedName("ram_usage_percent")
+    val ramUsagePercent: Float = 0f,
+    @SerializedName("gpu_available")
+    val gpuAvailable: Boolean = false,
+    @SerializedName("gpu_name")
+    val gpuName: String? = null,
+    @SerializedName("gpu_usage_percent")
+    val gpuUsagePercent: Float? = null,
+    @SerializedName("gpu_temp_c")
+    val gpuTempC: Float? = null,
+    @SerializedName("gpu_vram_used_mb")
+    val gpuVramUsedMb: Long? = null,
+    @SerializedName("gpu_vram_total_mb")
+    val gpuVramTotalMb: Long? = null,
+    @SerializedName("gpu_fan_percent")
+    val gpuFanPercent: Int? = null,
+    @SerializedName("gpu_power_watts")
+    val gpuPowerWatts: Float? = null,
+    @SerializedName("gpu_clock_mhz")
+    val gpuClockMhz: Int? = null,
+    @SerializedName("net_download_kbps")
+    val netDownloadKbps: Double = 0.0,
+    @SerializedName("net_upload_kbps")
+    val netUploadKbps: Double = 0.0,
+    val disks: List<DiskMetric> = emptyList(),
+    @SerializedName("uptime_seconds")
+    val uptimeSeconds: Long = 0,
+    @SerializedName("process_count")
+    val processCount: Int = 0,
+    @SerializedName("timestamp_ms")
+    val timestampMs: Long = 0,
 )

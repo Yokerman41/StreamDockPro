@@ -22,6 +22,12 @@ namespace StreamDockWinUI.Models
         [ObservableProperty]
         private string _backgroundColor = "#1E1E2E";
 
+        [ObservableProperty]
+        private bool _showPcVolumeDock;
+
+        [ObservableProperty]
+        private bool _showSpotifyVolumeDock;
+
         public ProfileModel() { }
 
         public ProfileModel(string id, string name)

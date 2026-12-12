@@ -1,10 +1,24 @@
 using System;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StreamDockWinUI.Services;
 
 namespace StreamDockWinUI.ViewModels
 {
+    public partial class MacroStepModel : ObservableObject
+    {
+        [ObservableProperty]
+        private string _actionType = "KEYBOARD_HOTKEY";
+
+        [ObservableProperty]
+        private string _actionValue = string.Empty;
+
+        [ObservableProperty]
+        private int _delayMs = 150;
+    }
+
     public partial class ButtonModel : ObservableObject
     {
         [ObservableProperty]
@@ -35,10 +49,80 @@ namespace StreamDockWinUI.ViewModels
         private string _actionValue = "CTRL+SHIFT+M";
 
         [ObservableProperty]
+        private bool _requireConfirmation;
+
+        [ObservableProperty]
+        private bool _isPushToTalk;
+
+        [ObservableProperty]
+        private string? _longPressActionType;
+
+        [ObservableProperty]
+        private string? _longPressActionValue;
+
+        public ObservableCollection<MacroStepModel> MacroSteps { get; } = new();
+
+        [ObservableProperty]
         private bool _isSelected;
 
         [ObservableProperty]
         private bool _isMoving;
+
+        [ObservableProperty]
+        private bool _isDropTarget;
+
+        public string SlotNumberDisplay => $"#{Position + 1}";
+
+        public bool HasProBadge =>
+            RequireConfirmation || IsPushToTalk ||
+            string.Equals(ActionType, "MULTI_ACTION", StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrWhiteSpace(LongPressActionType) && !string.IsNullOrWhiteSpace(LongPressActionValue));
+
+        public string ProBadgeText
+        {
+            get
+            {
+                if (string.Equals(ActionType, "MULTI_ACTION", StringComparison.OrdinalIgnoreCase)) return "⚡";
+                if (IsPushToTalk) return "🎙️";
+                if (RequireConfirmation) return "🔒";
+                if (!string.IsNullOrWhiteSpace(LongPressActionType) && !string.IsNullOrWhiteSpace(LongPressActionValue)) return "2x";
+                return string.Empty;
+            }
+        }
+
+        public static bool IsDestructiveAction(string? actionType, string? actionValue)
+        {
+            var type = actionType?.Trim().ToUpperInvariant() ?? "";
+            var value = actionValue?.Trim().ToUpperInvariant() ?? "";
+            return (type == "SYSTEM_COMMAND" && (value is "SHUTDOWN" or "REBOOT" or "SLEEP" || value.StartsWith("KILL_PROCESS:"))) ||
+                   (type == "KEYBOARD_HOTKEY" && value == "ALT+F4") ||
+                   (type == "TIKTOK_LIVE_STUDIO" && value == "LIVE_START_END") ||
+                   (type == "OBS_SCENE_SWITCH" && value is "START_STREAM" or "STOP_STREAM" or "TOGGLE_STREAM");
+        }
+
+        partial void OnRequireConfirmationChanged(bool value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnIsPushToTalkChanged(bool value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnLongPressActionTypeChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnLongPressActionValueChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
 
         public bool IsConfigured =>
             (!string.IsNullOrWhiteSpace(ActionType) && ActionType != "NONE") ||
@@ -48,6 +132,25 @@ namespace StreamDockWinUI.ViewModels
              !BackgroundColor.Equals("#1E1E2E", StringComparison.OrdinalIgnoreCase) &&
              !BackgroundColor.Equals("#1A1B26", StringComparison.OrdinalIgnoreCase));
 
+        public string ContrastForeground
+        {
+            get
+            {
+                if (!IsConfigured || string.IsNullOrWhiteSpace(BackgroundColor))
+                    return "#FFFFFF";
+                try
+                {
+                    var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(BackgroundColor);
+                    double luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
+                    return luminance > 0.62 ? "#0F172A" : "#FFFFFF";
+                }
+                catch
+                {
+                    return "#FFFFFF";
+                }
+            }
+        }
+
         public ButtonModel(int position, string label)
         {
             _id = $"btn-{position}";
@@ -56,6 +159,28 @@ namespace StreamDockWinUI.ViewModels
         }
 
         private bool _suppressIconNameDecode;
+
+        partial void OnPositionChanged(int value) => OnPropertyChanged(nameof(SlotNumberDisplay));
+
+        partial void OnLabelChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsConfigured));
+            OnPropertyChanged(nameof(ContrastForeground));
+        }
+
+        partial void OnActionTypeChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsConfigured));
+            OnPropertyChanged(nameof(ContrastForeground));
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnBackgroundColorChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsConfigured));
+            OnPropertyChanged(nameof(ContrastForeground));
+        }
 
         partial void OnActionValueChanged(string value)
         {

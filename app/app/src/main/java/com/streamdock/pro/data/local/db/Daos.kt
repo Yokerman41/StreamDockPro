@@ -84,4 +84,15 @@ interface WorkspaceDao {
         upsertButton(button)
         updateWorkspaceVersion(clientUuid, version)
     }
+
+    @Transaction
+    suspend fun deleteButtonAndVersion(
+        clientUuid: String,
+        version: Long,
+        profileId: String,
+        position: Int,
+    ) {
+        deleteButton(profileId, position)
+        updateWorkspaceVersion(clientUuid, version)
+    }
 }

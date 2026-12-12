@@ -8,6 +8,18 @@ fn default_grid_cols() -> u8 {
     4
 }
 
+fn default_macro_delay_ms() -> u64 {
+    150
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MacroStep {
+    pub action_type: String,
+    pub action_value: String,
+    #[serde(default = "default_macro_delay_ms")]
+    pub delay_ms: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Button {
     pub id: String,
@@ -28,6 +40,16 @@ pub struct Button {
     pub is_pressed: bool,
     #[serde(default)]
     pub is_active_state: bool,
+    #[serde(default)]
+    pub require_confirmation: bool,
+    #[serde(default)]
+    pub is_push_to_talk: bool,
+    #[serde(default)]
+    pub long_press_action_type: Option<String>,
+    #[serde(default)]
+    pub long_press_action_value: Option<String>,
+    #[serde(default)]
+    pub macro_steps: Vec<MacroStep>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +68,10 @@ pub struct Profile {
     pub grid_rows: u8,
     #[serde(default = "default_grid_cols")]
     pub grid_cols: u8,
+    #[serde(default)]
+    pub show_pc_volume_dock: bool,
+    #[serde(default)]
+    pub show_spotify_volume_dock: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +99,8 @@ impl Workspace {
             background_color: "#1E1E2E".to_string(),
             grid_rows: default_grid_rows(),
             grid_cols: default_grid_cols(),
+            show_pc_volume_dock: false,
+            show_spotify_volume_dock: false,
         };
 
         Self {
@@ -128,8 +156,55 @@ mod tests {
         assert_eq!(ws.profiles.len(), 1);
         assert_eq!(ws.profiles[0].grid_rows, 5);
         assert_eq!(ws.profiles[0].grid_cols, 4);
+        assert!(!ws.profiles[0].show_pc_volume_dock);
+        assert!(!ws.profiles[0].show_spotify_volume_dock);
         assert_eq!(ws.buttons.len(), 1);
         assert_eq!(ws.buttons[0].action_value, "PLAY_PAUSE");
+        assert!(!ws.buttons[0].require_confirmation);
+        assert!(!ws.buttons[0].is_push_to_talk);
+        assert!(ws.buttons[0].macro_steps.is_empty());
+    }
+
+    #[test]
+    fn pro_fields_and_volume_dock_flags_roundtrip() {
+        let json = r##"{
+            "client_uuid": "uuid-pro",
+            "version": 5,
+            "active_profile_id": "prof-1",
+            "profiles": [
+                {
+                    "id": "prof-1",
+                    "name": "Stream",
+                    "show_pc_volume_dock": true,
+                    "show_spotify_volume_dock": true
+                }
+            ],
+            "buttons": [
+                {
+                    "id": "btn-prof-1-2",
+                    "profile_id": "prof-1",
+                    "position": 2,
+                    "label": "Go Live",
+                    "action_type": "MULTI_ACTION",
+                    "action_value": "",
+                    "require_confirmation": true,
+                    "is_push_to_talk": false,
+                    "long_press_action_type": "MEDIA_CONTROL",
+                    "long_press_action_value": "VOLUME_MUTE",
+                    "macro_steps": [
+                        {"action_type": "OBS_SCENE_SWITCH", "action_value": "Intro", "delay_ms": 250},
+                        {"action_type": "TIKTOK_LIVE_STUDIO", "action_value": "TOGGLE_MIC", "delay_ms": 100}
+                    ]
+                }
+            ]
+        }"##;
+        let ws: Workspace = serde_json::from_str(json).expect("Valid pro workspace JSON");
+        assert!(ws.profiles[0].show_pc_volume_dock);
+        assert!(ws.profiles[0].show_spotify_volume_dock);
+        assert!(ws.buttons[0].require_confirmation);
+        assert_eq!(ws.buttons[0].long_press_action_type.as_deref(), Some("MEDIA_CONTROL"));
+        assert_eq!(ws.buttons[0].macro_steps.len(), 2);
+        assert_eq!(ws.buttons[0].macro_steps[0].delay_ms, 250);
     }
 }
 

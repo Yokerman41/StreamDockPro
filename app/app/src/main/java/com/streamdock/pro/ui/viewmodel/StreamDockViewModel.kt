@@ -9,11 +9,19 @@ import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.data.repository.StreamDockRepository
 import com.streamdock.pro.network.discovery.DiscoveryManager
+import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.websocket.WebSocketClient
+import com.streamdock.pro.ui.i18n.AppLanguage
+import com.streamdock.pro.ui.i18n.stringsFor
+import com.streamdock.pro.ui.theme.AppThemeMode
+import com.streamdock.pro.ui.theme.AppUiStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -30,6 +38,12 @@ class StreamDockViewModel(
     val audioState = repository.audioState
     val voicemeeterState = repository.voicemeeterState
     val tiktokState = repository.tiktokState
+    val systemMetrics = repository.systemMetrics
+    val systemMetricsHistory = repository.systemMetricsHistory
+    val actionResult = repository.actionResult
+
+    private val _panelNavigationEvent = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val panelNavigationEvent: SharedFlow<String> = _panelNavigationEvent.asSharedFlow()
 
     private val settingsManager = ConnectionSettingsManager(application)
     private val discoveryManager = DiscoveryManager(application)
@@ -45,6 +59,15 @@ class StreamDockViewModel(
 
     private val _pairingPin = MutableStateFlow(settingsManager.getPairingPin())
     val pairingPin: StateFlow<String> = _pairingPin.asStateFlow()
+
+    private val _appLanguage = MutableStateFlow(AppLanguage.fromCode(settingsManager.getAppLanguageCode()))
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    private val _uiStyle = MutableStateFlow(AppUiStyle.fromCode(settingsManager.getUiStyleCode()))
+    val uiStyle: StateFlow<AppUiStyle> = _uiStyle.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(AppThemeMode.fromCode(settingsManager.getThemeModeCode()))
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
     private var scanTimeoutJob: Job? = null
 
@@ -110,6 +133,31 @@ class StreamDockViewModel(
         }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        if (language == _appLanguage.value) return
+        settingsManager.setAppLanguageCode(language.code)
+        _appLanguage.value = language
+        val effectiveCode = AppLanguage.resolveEffective(language).code
+        repository.sendLanguage(effectiveCode)
+    }
+
+    fun setUiStyle(style: AppUiStyle) {
+        if (style == _uiStyle.value) return
+        settingsManager.setUiStyleCode(style.code)
+        _uiStyle.value = style
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        if (mode == _themeMode.value) return
+        settingsManager.setThemeModeCode(mode.code)
+        _themeMode.value = mode
+    }
+
+    fun toggleLightDarkQuick() {
+        val next = if (_themeMode.value == AppThemeMode.LIGHT) AppThemeMode.DARK else AppThemeMode.LIGHT
+        setThemeMode(next)
+    }
+
     fun connectToWifiServer(ip: String, port: Int) {
         settingsManager.setLastKnownServer(ip, port)
         repository.connect(ip, port, _pairingPin.value)
@@ -164,6 +212,10 @@ class StreamDockViewModel(
 
     fun fetchTikTokState() {
         repository.requestTikTokState()
+    }
+
+    fun fetchSystemMetrics() {
+        repository.requestSystemMetrics()
     }
 
     fun triggerTikTokAction(actionValue: String) {
@@ -293,12 +345,57 @@ class StreamDockViewModel(
         repository.updateSingleButton(updatedWs, savedButton)
     }
 
+    fun updateButtonModel(button: ButtonModel) {
+        val currentWs = workspace.value ?: return
+        if (currentWs.profiles.none { it.id == button.profileId }) return
+
+        val existing = currentWs.buttons.find {
+            it.profileId == button.profileId && it.position == button.position
+        }
+        val savedButton = if (existing != null) {
+            button.copy(id = existing.id)
+        } else {
+            button
+        }
+        val updatedButtons = if (existing != null) {
+            currentWs.buttons.map { b ->
+                if (b.profileId == savedButton.profileId && b.position == savedButton.position) savedButton else b
+            }
+        } else {
+            currentWs.buttons + savedButton
+        }
+
+        val updatedWs = currentWs.copy(
+            version = currentWs.version + 1,
+            buttons = updatedButtons,
+        )
+        repository.updateSingleButton(updatedWs, savedButton)
+    }
+
+    fun toggleProfileVolumeDock(profileId: String, isPc: Boolean) {
+        repository.toggleProfileVolumeDock(profileId, isPc)
+    }
+
     fun deleteButton(profileId: String, position: Int) {
         repository.deleteButton(profileId, position)
     }
 
     fun moveButton(profileId: String, fromPosition: Int, toPosition: Int) {
         repository.moveButton(profileId, fromPosition, toPosition)
+    }
+
+    fun duplicateButton(profileId: String, fromPosition: Int) {
+        val ok = repository.duplicateButton(profileId, fromPosition)
+        if (!ok) {
+            repository.emitLocalActionResult(
+                ActionResultEvent(
+                    ok = false,
+                    position = fromPosition,
+                    profileId = profileId,
+                    message = "No hay ranuras vacías en esta página para duplicar",
+                ),
+            )
+        }
     }
 
     fun onButtonPress(position: Int) {
@@ -310,21 +407,103 @@ class StreamDockViewModel(
             it.profileId == activeProfileId && it.position == position
         } ?: return
 
-        when (button.actionType) {
+        executeActionForButton(
+            workspace = currentWorkspace,
+            profileId = activeProfileId,
+            position = position,
+            actionType = button.actionType,
+            actionValue = button.actionValue,
+            event = null,
+            macroSteps = button.macroSteps.takeIf { it.isNotEmpty() },
+        )
+    }
+
+    fun onButtonPushToTalk(position: Int, isDown: Boolean) {
+        val currentWorkspace = workspace.value ?: return
+        val activeProfileId = currentWorkspace.activeProfileId
+        val button = currentWorkspace.buttons.find {
+            it.profileId == activeProfileId && it.position == position
+        } ?: return
+
+        executeActionForButton(
+            workspace = currentWorkspace,
+            profileId = activeProfileId,
+            position = position,
+            actionType = button.actionType,
+            actionValue = button.actionValue,
+            event = if (isDown) "down" else "up",
+            macroSteps = null,
+        )
+    }
+
+    fun onButtonLongPressAction(position: Int) {
+        val currentWorkspace = workspace.value ?: return
+        val activeProfileId = currentWorkspace.activeProfileId
+        val button = currentWorkspace.buttons.find {
+            it.profileId == activeProfileId && it.position == position
+        } ?: return
+
+        val secType = button.longPressActionType?.takeIf { it.isNotBlank() && it != ACTION_NONE } ?: return
+        val secVal = button.longPressActionValue.orEmpty()
+
+        executeActionForButton(
+            workspace = currentWorkspace,
+            profileId = activeProfileId,
+            position = position,
+            actionType = secType,
+            actionValue = secVal,
+            event = null,
+            macroSteps = null,
+        )
+    }
+
+    private fun executeActionForButton(
+        workspace: Workspace,
+        profileId: String,
+        position: Int,
+        actionType: String,
+        actionValue: String,
+        event: String?,
+        macroSteps: List<com.streamdock.pro.data.models.MacroStep>?,
+    ) {
+        when (actionType) {
             ACTION_NONE -> Unit
-            // La navegación entre páginas es local: no tiene sentido enviarla al servidor.
+            // La navegación entre páginas o paneles de la app es local: no se envía al servidor.
             ACTION_NAVIGATE -> {
-                val target = button.actionValue.trim()
-                val profile = currentWorkspace.profiles.find { it.id == target }
-                    ?: currentWorkspace.profiles.find { it.name.equals(target, ignoreCase = true) }
-                profile?.let { selectPage(it.id) }
+                val target = actionValue.trim()
+                if (target.startsWith("PANEL:", ignoreCase = true)) {
+                    _panelNavigationEvent.tryEmit(target.uppercase())
+                } else {
+                    val profile = workspace.profiles.find { it.id == target }
+                        ?: workspace.profiles.find { it.name.equals(target, ignoreCase = true) }
+                    profile?.let { selectPage(it.id) }
+                }
             }
-            else -> repository.sendAction(
-                profileId = activeProfileId,
-                position = position,
-                actionType = button.actionType,
-                actionValue = button.actionValue,
-            )
+            else -> {
+                if (connectionState.value != WebSocketClient.ConnectionState.CONNECTED) {
+                    if (event != "up") {
+                        repository.emitLocalActionResult(
+                            ActionResultEvent(
+                                ok = false,
+                                position = position,
+                                profileId = profileId,
+                                actionType = actionType,
+                                actionValue = actionValue,
+                                message = stringsFor(_appLanguage.value).offlineActionError,
+                            ),
+                        )
+                    }
+                    return
+                }
+                repository.sendAction(
+                    profileId = profileId,
+                    position = position,
+                    actionType = actionType,
+                    actionValue = actionValue,
+                    event = event,
+                    macroSteps = macroSteps,
+                )
+            }
         }
     }
 

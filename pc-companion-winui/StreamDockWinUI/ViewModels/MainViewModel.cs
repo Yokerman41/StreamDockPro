@@ -76,6 +76,30 @@ namespace StreamDockWinUI.ViewModels
         private bool _isAutoProfileSwitchEnabled = true;
 
         [ObservableProperty]
+        private bool _isStartWithWindowsEnabled;
+
+        private bool _isUpdatingStartWithWindows;
+
+        partial void OnIsStartWithWindowsEnabledChanged(bool value)
+        {
+            if (_isUpdatingStartWithWindows) return;
+
+            var (success, message) = WindowsStartupService.SetAutoStart(value);
+            if (!success)
+            {
+                _isUpdatingStartWithWindows = true;
+                IsStartWithWindowsEnabled = !value;
+                _isUpdatingStartWithWindows = false;
+                StatusMessage = $"⚠️ {message}";
+                return;
+            }
+
+            StatusMessage = value
+                ? $"🚀 {message}"
+                : $"⏸️ {message}";
+        }
+
+        [ObservableProperty]
         private bool _isRecordingHotkey = false;
 
         [ObservableProperty]
@@ -92,8 +116,105 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private ButtonModel? _movingButton;
 
+        public IReadOnlyList<LanguageOption> AvailableLanguages => LocalizationService.SupportedOptions;
+
+        [ObservableProperty]
+        private LanguageOption _selectedLanguageOption = LocalizationService.SupportedOptions
+            .FirstOrDefault(o => string.Equals(o.Code, LocalizationService.SelectedCode, StringComparison.OrdinalIgnoreCase))
+            ?? LocalizationService.SupportedOptions[0];
+
+        private bool _isInitializingLanguage;
+
+        partial void OnSelectedLanguageOptionChanged(LanguageOption value)
+        {
+            if (_isInitializingLanguage || value == null) return;
+            LocalizationService.ApplyLanguage(value.Code, persist: true);
+            OnPropertyChanged(nameof(SaveButtonText));
+            StatusMessage = $"{LocalizationService.Get("Str_LanguageUpdated", "🌐 Language updated.")} ({value.DisplayLabel})";
+            _ = _webSocketService.SendMessageAsync(new
+            {
+                type = "set_language",
+                payload = new { lang = LocalizationService.EffectiveCode }
+            });
+        }
+
+        [ObservableProperty]
+        private bool _hasUnsavedChanges;
+
+        public string SaveButtonText
+        {
+            get
+            {
+                var saveLabel = LocalizationService.Get("Str_Save", "Save");
+                return HasUnsavedChanges ? $"● {saveLabel}" : saveLabel;
+            }
+        }
+
+        partial void OnHasUnsavedChangesChanged(bool value) => OnPropertyChanged(nameof(SaveButtonText));
+
+        private ButtonModel? _clipboardButton;
+
+        public bool HasClipboardButton => _clipboardButton != null;
+
         [ObservableProperty]
         private string _selectedCategoryTab = "AUDIO_PC";
+
+        public bool IsBrowseFileVisible => SelectedCategoryTab == "LAUNCH_APP";
+
+        partial void OnSelectedCategoryTabChanged(string value) => OnPropertyChanged(nameof(IsBrowseFileVisible));
+
+        public string[] AvailableStepActionTypes { get; } = new[]
+        {
+            "MEDIA_CONTROL",
+            "KEYBOARD_HOTKEY",
+            "OBS_SCENE_SWITCH",
+            "TIKTOK_LIVE_STUDIO",
+            "VOICEMEETER",
+            "LAUNCH_APP",
+            "SYSTEM_COMMAND",
+            "NAVIGATE"
+        };
+
+        [ObservableProperty]
+        private string _newMacroStepType = "MEDIA_CONTROL";
+
+        [ObservableProperty]
+        private string _newMacroStepValue = "PLAY_PAUSE";
+
+        [ObservableProperty]
+        private int _newMacroStepDelayMs = 200;
+
+        private ButtonModel? _trackedSelectedButton;
+
+        partial void OnSelectedButtonChanged(ButtonModel? value)
+        {
+            if (_trackedSelectedButton != null)
+            {
+                _trackedSelectedButton.PropertyChanged -= OnSelectedButtonPropertyChanged;
+            }
+            _trackedSelectedButton = value;
+            if (_trackedSelectedButton != null)
+            {
+                _trackedSelectedButton.PropertyChanged += OnSelectedButtonPropertyChanged;
+            }
+            HasUnsavedChanges = false;
+        }
+
+        private void OnSelectedButtonPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(ButtonModel.Label)
+                or nameof(ButtonModel.BackgroundColor)
+                or nameof(ButtonModel.ActionType)
+                or nameof(ButtonModel.ActionValue)
+                or nameof(ButtonModel.IconName)
+                or nameof(ButtonModel.RequireConfirmation)
+                or nameof(ButtonModel.IsPushToTalk)
+                or nameof(ButtonModel.LongPressActionType)
+                or nameof(ButtonModel.LongPressActionValue))
+            {
+                HasUnsavedChanges = true;
+            }
+        }
 
         [ObservableProperty]
         private bool _hasPcVolumeBarInProfile;
@@ -172,6 +293,14 @@ namespace StreamDockWinUI.ViewModels
         public MainViewModel(WebSocketService webSocketService)
         {
             _webSocketService = webSocketService;
+            _isUpdatingStartWithWindows = true;
+            IsStartWithWindowsEnabled = WindowsStartupService.IsAutoStartEnabled();
+            _isUpdatingStartWithWindows = false;
+            _isInitializingLanguage = true;
+            SelectedLanguageOption = LocalizationService.SupportedOptions
+                .FirstOrDefault(o => string.Equals(o.Code, LocalizationService.SelectedCode, StringComparison.OrdinalIgnoreCase))
+                ?? LocalizationService.SupportedOptions[0];
+            _isInitializingLanguage = false;
             DetectLocalIpAddress();
             LoadObsSettings();
             InitializeClients();
@@ -196,6 +325,7 @@ namespace StreamDockWinUI.ViewModels
 
             return type switch
             {
+                "MULTI_ACTION" => "MULTI_ACTION",
                 "VOICEMEETER" => "VOICEMEETER",
                 _ when val.StartsWith("VOICEMEETER_", StringComparison.OrdinalIgnoreCase) ||
                        val.StartsWith("VOLUME_SLIDER_VM_", StringComparison.OrdinalIgnoreCase) ||

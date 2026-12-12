@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:StreamDockWinUI.ViewModels"
         Title="Stream Dock Pro"
-        Height="780" Width="1220"
+        Height="860" Width="1540"
         MinHeight="660" MinWidth="1020"
         Icon="pack://application:,,,/app_icon.ico"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="Manual"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource MacFontFamily}">
@@ -97,18 +97,18 @@
                                            VerticalAlignment="Center"/>
                                 <Button Command="{Binding CopyLocalIpCommand}"
                                         Style="{StaticResource MacGhostButton}"
-                                        Content="Copiar"
+                                        Content="{DynamicResource Str_Copy}"
                                         FontSize="10.5"
                                         FontWeight="SemiBold"
                                         Foreground="{DynamicResource AppleBlueBrush}"
                                         Padding="8,2"
                                         Margin="6,0,0,0"
-                                        ToolTip="Copiar dirección IP para conectar desde la App Android"/>
+                                        ToolTip="{DynamicResource Str_TooltipCopyIp}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
 
-                    <!-- Right: iOS Auto-Profile Switch + Device Picker + Theme + Tray -->
+                    <!-- Right: iOS Auto-Profile + Auto-Start + Device Picker + Language + Theme + Tray -->
                     <StackPanel DockPanel.Dock="Right"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
@@ -116,14 +116,20 @@
 
                         <CheckBox IsChecked="{Binding IsAutoProfileSwitchEnabled}"
                                   Style="{StaticResource IosToggleSwitch}"
-                                  Content="Auto-Perfil"
-                                  Margin="0,0,16,0"
-                                  ToolTip="Cambia automáticamente la página en tu teléfono según el programa o juego abierto en primer plano"/>
+                                  Content="{DynamicResource Str_AutoProfile}"
+                                  Margin="0,0,10,0"
+                                  ToolTip="{DynamicResource Str_TooltipAutoProfile}"/>
+
+                        <CheckBox IsChecked="{Binding IsStartWithWindowsEnabled}"
+                                  Style="{StaticResource IosToggleSwitch}"
+                                  Content="{DynamicResource Str_StartWithWindows}"
+                                  Margin="0,0,10,0"
+                                  ToolTip="{DynamicResource Str_TooltipStartWithWindows}"/>
 
                         <ComboBox ItemsSource="{Binding ConnectedClients}"
                                   SelectedItem="{Binding SelectedClient}"
                                   Style="{StaticResource MacComboBox}"
-                                  Width="215"
+                                  Width="168"
                                   Height="30">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
@@ -150,7 +156,17 @@
                                 Width="30" Height="30"
                                 Padding="0"
                                 Margin="6,0,0,0"
-                                ToolTip="Actualizar lista de dispositivos conectados"/>
+                                ToolTip="{DynamicResource Str_TooltipRefreshClients}"/>
+
+                        <ComboBox ItemsSource="{Binding AvailableLanguages}"
+                                  SelectedItem="{Binding SelectedLanguageOption}"
+                                  DisplayMemberPath="DisplayLabel"
+                                  Style="{StaticResource MacComboBox}"
+                                  Width="82"
+                                  Height="30"
+                                  Margin="6,0,0,0"
+                                  FontSize="11"
+                                  ToolTip="{DynamicResource Str_TooltipLanguage}"/>
 
                         <Button x:Name="ThemeToggleButton"
                                 Click="ToggleTheme_Click"
@@ -160,16 +176,16 @@
                                 Width="30" Height="30"
                                 Padding="0"
                                 Margin="6,0,0,0"
-                                ToolTip="Cambiar entre modo oscuro y claro"/>
+                                ToolTip="{DynamicResource Str_TooltipThemeLight}"/>
 
                         <Button Click="MinimizeToTray_Click"
                                 Style="{StaticResource MacSecondaryButton}"
-                                Content="Bandeja"
+                                Content="{DynamicResource Str_Tray}"
                                 Height="30"
-                                Padding="11,0"
+                                Padding="10,0"
                                 Margin="6,0,0,0"
                                 Foreground="{DynamicResource AppleBlueBrush}"
-                                ToolTip="Ocultar en la bandeja del sistema (el servidor seguirá activo)"/>
+                                ToolTip="{DynamicResource Str_TooltipMinimizeTray}"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -191,7 +207,7 @@
                     <DockPanel>
                         <!-- Sidebar Header -->
                         <DockPanel DockPanel.Dock="Top" Margin="4,0,4,10">
-                            <TextBlock Text="PERFILES"
+                            <TextBlock Text="{DynamicResource Str_ProfilesHeader}"
                                        FontSize="11"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
@@ -199,11 +215,10 @@
                             <Button DockPanel.Dock="Right"
                                     Command="{Binding CreateProfileCommand}"
                                     Style="{StaticResource MacTintedPillButton}"
-                                    Content="+ Nuevo"
+                                    Content="{DynamicResource Str_NewProfile}"
                                     FontSize="11"
                                     Padding="9,3"
-                                    HorizontalAlignment="Right"
-                                    ToolTip="Crear un nuevo perfil / página"/>
+                                    HorizontalAlignment="Right"/>
                         </DockPanel>
 
                         <!-- Bottom Grouped Inset Card: Edit Active Profile -->
@@ -215,13 +230,13 @@
                                 Padding="12"
                                 Margin="0,12,0,0">
                             <StackPanel>
-                                <TextBlock Text="PERFIL ACTIVO"
+                                <TextBlock Text="{DynamicResource Str_ActiveProfileHeader}"
                                            FontSize="10"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextTertiaryBrush}"
                                            Margin="0,0,0,8"/>
 
-                                <TextBlock Text="Nombre"
+                                <TextBlock Text="{DynamicResource Str_ProfileName}"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            FontSize="11"
                                            FontWeight="Medium"
@@ -234,7 +249,7 @@
                                     </TextBox.InputBindings>
                                 </TextBox>
 
-                                <TextBlock Text="Auto-activar con app (.exe)"
+                                <TextBlock Text="{DynamicResource Str_AutoSwitchApp}"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            FontSize="11"
                                            FontWeight="Medium"
@@ -249,33 +264,30 @@
                                              Style="{StaticResource MacTextBox}"
                                              Foreground="{DynamicResource AppleGreenBrush}"
                                              FontSize="11.5"
-                                             ToolTip="Ejemplo: obs64.exe, Spotify.exe, chrome.exe"/>
+                                             ToolTip="obs64.exe, Spotify.exe, chrome.exe"/>
                                     <Button Grid.Column="1"
                                             Content="📁"
                                             Command="{Binding BrowseProfileProcessCommand}"
                                             Style="{StaticResource MacSecondaryButton}"
                                             Padding="8,5"
-                                            Margin="6,0,0,0"
-                                            ToolTip="Seleccionar programa (.exe) para activar este perfil automáticamente"/>
+                                            Margin="6,0,0,0"/>
                                 </Grid>
 
                                 <UniformGrid Columns="2">
-                                    <Button Content="Guardar"
+                                    <Button Content="{DynamicResource Str_Save}"
                                             Command="{Binding SaveProfileNameCommand}"
                                             Style="{StaticResource MacPrimaryButton}"
                                             FontSize="11.5"
                                             Padding="8,7"
-                                            Margin="0,0,4,0"
-                                            ToolTip="Guardar nombre y programa asociado al perfil"/>
-                                    <Button Content="Eliminar"
+                                            Margin="0,0,4,0"/>
+                                    <Button Content="{DynamicResource Str_Delete}"
                                             Command="{Binding DeleteProfileCommand}"
                                             Style="{StaticResource MacTintedPillButton}"
                                             Background="{DynamicResource AppleRedTintBrush}"
                                             Foreground="{DynamicResource AppleRedBrush}"
                                             FontSize="11.5"
                                             Padding="8,7"
-                                            Margin="4,0,0,0"
-                                            ToolTip="Eliminar este perfil y todos sus botones"/>
+                                            Margin="4,0,0,0"/>
                                 </UniformGrid>
                             </StackPanel>
                         </Border>
@@ -331,7 +343,7 @@
                         <!-- Stage Header -->
                         <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="2,0,2,14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="Panel Táctil"
+                                <TextBlock Text="{DynamicResource Str_TouchDeckTitle}"
                                            FontSize="17"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextPrimaryBrush}"
@@ -349,11 +361,53 @@
                                                Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="Arrastra teclas para reordenar o suelta accesos directos aquí"
-                                       Foreground="{DynamicResource TextTertiaryBrush}"
-                                       FontSize="11.5"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"/>
+
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <Button Command="{Binding TogglePcVolumeBarInProfileCommand}"
+                                        FontSize="10.5"
+                                        Padding="9,4"
+                                        Margin="0,0,6,0"
+                                        ToolTip="Mostrar / ocultar barra lateral de Volumen Maestro PC en este perfil">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource MacTintedPillButton}">
+                                            <Setter Property="Content" Value="🎚️ + Vol PC"/>
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPcVolumeBarInProfile}" Value="True">
+                                                    <Setter Property="Content" Value="🎚️ Vol PC ✓"/>
+                                                    <Setter Property="Background" Value="{DynamicResource ApplePurpleTintBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource ApplePurpleBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ApplePurpleBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
+                                <Button Command="{Binding ToggleSpotifyVolumeBarInProfileCommand}"
+                                        FontSize="10.5"
+                                        Padding="9,4"
+                                        ToolTip="Mostrar / ocultar barra lateral de Volumen Exclusivo Spotify en este perfil">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource MacTintedPillButton}">
+                                            <Setter Property="Content" Value="🟢 + Spotify"/>
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSpotifyVolumeBarInProfile}" Value="True">
+                                                    <Setter Property="Content" Value="🟢 Spotify ✓"/>
+                                                    <Setter Property="Background" Value="{DynamicResource SpotifyTintBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource SpotifyGreenBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource SpotifyGreenBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
                         </DockPanel>
 
                         <!-- Recessed Deck Well (4x5 Squircle Keycaps) -->
@@ -374,8 +428,35 @@
                                         <Border Margin="5"
                                                 CornerRadius="16"
                                                 AllowDrop="True"
+                                                Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 Drop="Button_Drop"
+                                                PreviewDragEnter="Button_PreviewDragEnter"
+                                                PreviewDragLeave="Button_PreviewDragLeave"
                                                 PreviewDragOver="Button_PreviewDragOver">
+                                            <Border.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="{DynamicResource Str_CtxTest}"
+                                                              Command="{Binding PlacementTarget.Tag.TestSpecificButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="{DynamicResource Str_CtxCopy}"
+                                                              Command="{Binding PlacementTarget.Tag.CopyButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="{DynamicResource Str_CtxPaste}"
+                                                              Command="{Binding PlacementTarget.Tag.PasteButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="{DynamicResource Str_CtxDuplicate}"
+                                                              Command="{Binding PlacementTarget.Tag.DuplicateButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="{DynamicResource Str_CtxMove}"
+                                                              Command="{Binding PlacementTarget.Tag.StartMoveSpecificButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="{DynamicResource Str_CtxClear}"
+                                                              Command="{Binding PlacementTarget.Tag.DeleteSpecificButtonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                              CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Border.ContextMenu>
                                             <Border.Effect>
                                                 <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.22" Color="#000000"/>
                                             </Border.Effect>
@@ -385,13 +466,25 @@
                                                     <Setter Property="BorderThickness" Value="1.5"/>
                                                     <Setter Property="BorderBrush" Value="{DynamicResource TileRimBrush}"/>
                                                     <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsConfigured}" Value="False">
+                                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                                            <Setter Property="Opacity" Value="0.72"/>
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource AppleBlueBrush}"/>
                                                             <Setter Property="BorderThickness" Value="2.5"/>
+                                                            <Setter Property="Opacity" Value="1"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsMoving}" Value="True">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource AppleGreenBrush}"/>
                                                             <Setter Property="BorderThickness" Value="2.5"/>
+                                                            <Setter Property="Opacity" Value="1"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AppleCyanBrush}"/>
+                                                            <Setter Property="BorderThickness" Value="3"/>
+                                                            <Setter Property="Opacity" Value="1"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -402,8 +495,44 @@
                                                     PreviewMouseLeftButtonDown="Button_PreviewMouseLeftButtonDown"
                                                     PreviewMouseMove="Button_PreviewMouseMove"
                                                     PreviewMouseLeftButtonUp="Button_PreviewMouseLeftButtonUp">
-                                                <Border Padding="6">
+                                                <Grid Margin="6">
+                                                    <!-- Empty Slot Hint -->
                                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <StackPanel.Style>
+                                                            <Style TargetType="StackPanel">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsConfigured}" Value="False">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </StackPanel.Style>
+                                                        <TextBlock Text="+"
+                                                                   FontSize="20"
+                                                                   FontWeight="Light"
+                                                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                                                   HorizontalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding SlotNumberDisplay}"
+                                                                   FontSize="9.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                                                   HorizontalAlignment="Center"
+                                                                   Margin="0,2,0,0"/>
+                                                    </StackPanel>
+
+                                                    <!-- Configured Slot Content -->
+                                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                        <StackPanel.Style>
+                                                            <Style TargetType="StackPanel">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsConfigured}" Value="False">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </StackPanel.Style>
                                                         <Image Source="{Binding IconImage}"
                                                                Width="50" Height="50"
                                                                Margin="0,0,0,5"
@@ -411,14 +540,36 @@
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"/>
                                                         <TextBlock Text="{Binding Label}"
-                                                                   Foreground="#FFFFFF"
+                                                                   Foreground="{Binding ContrastForeground}"
                                                                    FontWeight="SemiBold"
                                                                    FontSize="11"
                                                                    TextWrapping="Wrap"
                                                                    TextAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
-                                                </Border>
+
+                                                    <!-- Corner Safety / Pro Mode Badge -->
+                                                    <Border HorizontalAlignment="Left"
+                                                            VerticalAlignment="Top"
+                                                            Background="#B3000000"
+                                                            CornerRadius="6"
+                                                            Padding="4,1">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasProBadge}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <TextBlock Text="{Binding ProBadgeText}"
+                                                                   Foreground="White"
+                                                                   FontSize="9.5"
+                                                                   FontWeight="Bold"/>
+                                                    </Border>
+                                                </Grid>
                                             </Button>
                                         </Border>
                                     </DataTemplate>
@@ -426,7 +577,7 @@
                             </ItemsControl>
                         </Border>
 
-                        <!-- IOS CONTROL CENTER VOLUME DOCK -->
+                        <!-- IOS CONTROL CENTER VOLUME DOCK (Solo visible cuando hay faders activos) -->
                         <Border Grid.Row="1" Grid.Column="1"
                                 Background="{DynamicResource CardBgBrush}"
                                 BorderBrush="{DynamicResource SubtleBorderBrush}"
@@ -434,59 +585,24 @@
                                 CornerRadius="20"
                                 Padding="12"
                                 Margin="14,0,0,0">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasAnyProfileVolumeBar}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top"
-                                           Text="VOLUMEN"
+                                           Text="{DynamicResource Str_VolumeDockHeader}"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextTertiaryBrush}"
                                            FontSize="10"
                                            HorizontalAlignment="Center"
                                            Margin="0,0,0,10"/>
-
-                                <!-- Empty State: Quick Add Faders -->
-                                <StackPanel Width="104" VerticalAlignment="Center">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding HasAnyProfileVolumeBar}" Value="False">
-                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <TextBlock Text="Agrega faders estilo Control Center a este perfil"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
-                                               FontSize="10.5"
-                                               TextWrapping="Wrap"
-                                               TextAlignment="Center"
-                                               Margin="0,0,0,12"/>
-
-                                    <Button Command="{Binding TogglePcVolumeBarInProfileCommand}"
-                                            Style="{StaticResource MacTintedPillButton}"
-                                            Background="{DynamicResource ApplePurpleTintBrush}"
-                                            Foreground="{DynamicResource ApplePurpleBrush}"
-                                            BorderBrush="{DynamicResource ApplePurpleBrush}"
-                                            Padding="8,10"
-                                            Margin="0,0,0,8">
-                                        <StackPanel HorizontalAlignment="Center">
-                                            <TextBlock Text="🔊 + Audio PC" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="Volumen Maestro" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" HorizontalAlignment="Center" Margin="0,2,0,0"/>
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button Command="{Binding ToggleSpotifyVolumeBarInProfileCommand}"
-                                            Style="{StaticResource MacTintedPillButton}"
-                                            Background="{DynamicResource SpotifyTintBrush}"
-                                            Foreground="{DynamicResource SpotifyGreenBrush}"
-                                            BorderBrush="{DynamicResource SpotifyGreenBrush}"
-                                            Padding="8,10">
-                                        <StackPanel HorizontalAlignment="Center">
-                                            <TextBlock Text="🟢 + Spotify" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center"/>
-                                            <TextBlock Text="Volumen Exclusivo" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9" HorizontalAlignment="Center" Margin="0,2,0,0"/>
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
 
                                 <!-- Compact Add Second Fader Button -->
                                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
@@ -687,9 +803,9 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- ZONA 1: CABECERA COMPACTA (Preview Squircle + Etiqueta + Swatches + Categorías 3x3) -->
+                        <!-- ZONA 1: CABECERA COMPACTA (Preview Squircle + Etiqueta + Swatches + Categorías 2x5) -->
                         <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                            <TextBlock Text="INSPECTOR DE TECLA"
+                            <TextBlock Text="{DynamicResource Str_KeyInspectorHeader}"
                                        FontSize="11"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
@@ -723,7 +839,7 @@
                                             <Image Source="{Binding SelectedButton.IconImage}" Width="32" Height="32"
                                                    RenderOptions.BitmapScalingMode="HighQuality"/>
                                             <TextBlock Text="{Binding SelectedButton.Label}"
-                                                       Foreground="#FFFFFF"
+                                                       Foreground="{Binding SelectedButton.ContrastForeground}"
                                                        FontSize="8.5"
                                                        FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis"
@@ -738,30 +854,29 @@
                                         <TextBox Text="{Binding SelectedButton.Label, UpdateSourceTrigger=PropertyChanged}"
                                                  Style="{StaticResource MacTextBox}"
                                                  Padding="9,5"
-                                                 Margin="0,0,0,8"
-                                                 ToolTip="Nombre visible en la tecla"/>
+                                                 Margin="0,0,0,8"/>
 
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#1E1E2E" Background="#1E1E2E" ToolTip="Grafito Oscuro"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#0A84FF" Background="#0A84FF" ToolTip="Azul Apple"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#1DB954" Background="#1DB954" ToolTip="Verde Spotify"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#9B59B6" Background="#9B59B6" ToolTip="Púrpura"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#FF453A" Background="#FF453A" ToolTip="Rojo Apple"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#FF9F0A" Background="#FF9F0A" ToolTip="Naranja Apple"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#5E5CE6" Background="#5E5CE6" ToolTip="Índigo Apple"/>
-                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#34495E" Background="#34495E" ToolTip="Gris Acero"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#1E1E2E" Background="#1E1E2E"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#0A84FF" Background="#0A84FF"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#1DB954" Background="#1DB954"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#9B59B6" Background="#9B59B6"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#FF453A" Background="#FF453A"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#FF9F0A" Background="#FF9F0A"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#5E5CE6" Background="#5E5CE6"/>
+                                            <Button Style="{StaticResource MacColorSwatchButton}" Command="{Binding SelectColorPresetCommand}" CommandParameter="#34495E" Background="#34495E"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
-                            <!-- SELECTOR DE 9 CATEGORÍAS EN CUADRÍCULA SIMÉTRICA 3x3 -->
-                            <TextBlock Text="CATEGORÍA DE ACCIÓN"
+                            <!-- SELECTOR DE 10 CATEGORÍAS EN CUADRÍCULA SIMÉTRICA 2×5 -->
+                            <TextBlock Text="{DynamicResource Str_ActionCategoryHeader}"
                                        Foreground="{DynamicResource TextTertiaryBrush}"
                                        FontSize="10"
                                        FontWeight="Bold"
                                        Margin="2,0,0,6"/>
-                            <UniformGrid Columns="3">
+                            <UniformGrid Columns="2">
                                 <!-- 1. Audio PC -->
                                 <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
                                     <Border.Style>
@@ -776,9 +891,9 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Button Content="🎵 Audio" Command="{Binding SelectActionTypeCommand}" CommandParameter="AUDIO_PC"
+                                    <Button Content="{DynamicResource Str_CatAudioPc}" Command="{Binding SelectActionTypeCommand}" CommandParameter="AUDIO_PC"
                                             Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
                                 <!-- 2. Spotify -->
@@ -795,50 +910,12 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Button Content="🟢 Spotify" Command="{Binding SelectActionTypeCommand}" CommandParameter="SPOTIFY"
+                                    <Button Content="{DynamicResource Str_CatSpotify}" Command="{Binding SelectActionTypeCommand}" CommandParameter="SPOTIFY"
                                             Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
-                                <!-- 3. Abrir App -->
-                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="LAUNCH_APP">
-                                                    <Setter Property="Background" Value="{DynamicResource AppleBlueTintBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleBlueBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Button Content="🚀 Apps" Command="{Binding SelectActionTypeCommand}" CommandParameter="LAUNCH_APP"
-                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
-                                </Border>
-
-                                <!-- 4. Ventanas -->
-                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="WINDOWS">
-                                                    <Setter Property="Background" Value="{DynamicResource AppleCyanTintBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleCyanBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Button Content="🪟 Ventanas" Command="{Binding SelectActionTypeCommand}" CommandParameter="WINDOWS"
-                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
-                                </Border>
-
-                                <!-- 5. OBS Studio -->
+                                <!-- 3. OBS Studio -->
                                 <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -852,69 +929,31 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Button Content="🎥 OBS" Command="{Binding SelectActionTypeCommand}" CommandParameter="OBS_SCENE_SWITCH"
+                                    <Button Content="{DynamicResource Str_CatObs}" Command="{Binding SelectActionTypeCommand}" CommandParameter="OBS_SCENE_SWITCH"
                                             Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
-                                <!-- 6. Atajo Teclado -->
+                                <!-- 4. TikTok LIVE Studio -->
                                 <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
                                             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="KEYBOARD_HOTKEY">
-                                                    <Setter Property="Background" Value="{DynamicResource AppleYellowTintBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleYellowBrush}"/>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="TIKTOK_LIVE_STUDIO">
+                                                    <Setter Property="Background" Value="{DynamicResource TikTokTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource TikTokAccentBrush}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Button Content="⌨️ Atajo" Command="{Binding SelectActionTypeCommand}" CommandParameter="KEYBOARD_HOTKEY"
+                                    <Button Content="{DynamicResource Str_CatTikTok}" Command="{Binding SelectActionTypeCommand}" CommandParameter="TIKTOK_LIVE_STUDIO"
                                             Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
 
-                                <!-- 7. Cambiar Página -->
-                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="NAVIGATE">
-                                                    <Setter Property="Background" Value="{DynamicResource AppleIndigoTintBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleIndigoBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Button Content="📄 Página" Command="{Binding SelectActionTypeCommand}" CommandParameter="NAVIGATE"
-                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
-                                </Border>
-
-                                <!-- 8. Sistema -->
-                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="SYSTEM_COMMAND">
-                                                    <Setter Property="Background" Value="{DynamicResource AppleRedTintBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleRedBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <Button Content="⚙️ Sistema" Command="{Binding SelectActionTypeCommand}" CommandParameter="SYSTEM_COMMAND"
-                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
-                                </Border>
-
-                                <!-- 9. Voicemeeter Banana -->
+                                <!-- 5. Voicemeeter Banana -->
                                 <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -928,38 +967,237 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <Button Content="🎛️ VMeeter" Command="{Binding SelectActionTypeCommand}" CommandParameter="VOICEMEETER"
+                                    <Button Content="{DynamicResource Str_CatVoicemeeter}" Command="{Binding SelectActionTypeCommand}" CommandParameter="VOICEMEETER"
                                             Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                            Padding="4,6" FontSize="11" FontWeight="SemiBold"/>
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+
+                                <!-- 6. Abrir App -->
+                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="LAUNCH_APP">
+                                                    <Setter Property="Background" Value="{DynamicResource AppleBlueTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleBlueBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Button Content="{DynamicResource Str_CatLaunchApp}" Command="{Binding SelectActionTypeCommand}" CommandParameter="LAUNCH_APP"
+                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+
+                                <!-- 7. Ventanas -->
+                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="WINDOWS">
+                                                    <Setter Property="Background" Value="{DynamicResource AppleCyanTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleCyanBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Button Content="{DynamicResource Str_CatWindows}" Command="{Binding SelectActionTypeCommand}" CommandParameter="WINDOWS"
+                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+
+                                <!-- 8. Atajo Teclado -->
+                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="KEYBOARD_HOTKEY">
+                                                    <Setter Property="Background" Value="{DynamicResource AppleYellowTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleYellowBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Button Content="{DynamicResource Str_CatHotkey}" Command="{Binding SelectActionTypeCommand}" CommandParameter="KEYBOARD_HOTKEY"
+                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+
+                                <!-- 9. Cambiar Página -->
+                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="NAVIGATE">
+                                                    <Setter Property="Background" Value="{DynamicResource AppleIndigoTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleIndigoBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Button Content="{DynamicResource Str_CatNavigate}" Command="{Binding SelectActionTypeCommand}" CommandParameter="NAVIGATE"
+                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
+                                </Border>
+
+                                <!-- 10. Sistema -->
+                                <Border CornerRadius="9" Margin="2" BorderThickness="1.2">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="SYSTEM_COMMAND">
+                                                    <Setter Property="Background" Value="{DynamicResource AppleRedTintBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppleRedBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Button Content="{DynamicResource Str_CatSystem}" Command="{Binding SelectActionTypeCommand}" CommandParameter="SYSTEM_COMMAND"
+                                            Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                            Padding="6,5" FontSize="11" FontWeight="SemiBold"/>
                                 </Border>
                             </UniformGrid>
 
-                            <!-- 10. TikTok LIVE Studio (Fila destacada completa) -->
+                            <!-- Multi-Acción Pro (ancho completo bajo la cuadrícula simétrica 2×5) -->
                             <Border CornerRadius="9" Margin="2,4,2,2" BorderThickness="1.2">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
                                         <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="TIKTOK_LIVE_STUDIO">
-                                                <Setter Property="Background" Value="{DynamicResource TikTokTintBrush}"/>
-                                                <Setter Property="BorderBrush" Value="{DynamicResource TikTokAccentBrush}"/>
+                                            <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="MULTI_ACTION">
+                                                <Setter Property="Background" Value="{DynamicResource AppleIndigoTintBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AppleIndigoBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <Button Content="📱 TikTok LIVE Studio  •  Escenas, Fuentes y Directo"
-                                        Command="{Binding SelectActionTypeCommand}"
-                                        CommandParameter="TIKTOK_LIVE_STUDIO"
-                                        Style="{StaticResource MacGhostButton}"
-                                        Foreground="{DynamicResource TextPrimaryBrush}"
-                                        Padding="6,6" FontSize="11" FontWeight="SemiBold"/>
+                                <Button Content="{DynamicResource Str_CatMultiAction}" Command="{Binding SelectActionTypeCommand}" CommandParameter="MULTI_ACTION"
+                                        Style="{StaticResource MacGhostButton}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                        Padding="8,5" FontSize="11" FontWeight="SemiBold"/>
                             </Border>
                         </StackPanel>
 
                         <!-- ZONA 2: CATÁLOGO DE ACCIONES (IOS GROUPED CARDS) -->
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,2,0,10" Padding="0,0,4,0">
                             <StackPanel>
+
+                                <!-- ==================== 0. MULTI-ACCIÓN (MACRO) ==================== -->
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="MULTI_ACTION">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock Text="PLANTILLAS RÁPIDAS" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="Bold" Margin="2,2,0,6"/>
+                                    <UniformGrid Columns="3" Margin="0,0,0,8">
+                                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding ApplyMacroTemplateCommand}" CommandParameter="GO_LIVE_MODE" Padding="6,6">
+                                            <StackPanel>
+                                                <TextBlock Text="🎬 Stream" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="10.5"/>
+                                                <TextBlock Text="OBS+Mic" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="8.5"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding ApplyMacroTemplateCommand}" CommandParameter="QUICK_BRB" Padding="6,6">
+                                            <StackPanel>
+                                                <TextBlock Text="🔇 BRB" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="10.5"/>
+                                                <TextBlock Text="Mute Total" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="8.5"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding ApplyMacroTemplateCommand}" CommandParameter="LAUNCH_MUSIC" Padding="6,6">
+                                            <StackPanel>
+                                                <TextBlock Text="🎵 Música" FontWeight="SemiBold" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="10.5"/>
+                                                <TextBlock Text="Spotify ON" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="8.5"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <TextBlock Text="AÑADIR PASO A LA SECUENCIA" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="Bold" Margin="2,2,0,5"/>
+                                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="2,0,2,8">
+                                        <StackPanel>
+                                            <ComboBox ItemsSource="{Binding AvailableStepActionTypes}"
+                                                      SelectedItem="{Binding NewMacroStepType, Mode=TwoWay}"
+                                                      Margin="0,0,0,6"
+                                                      FontSize="11"/>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="68"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Text="{Binding NewMacroStepValue, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource MacTextBox}"
+                                                         FontSize="11"
+                                                         ToolTip="Valor del comando (ej. PLAY_PAUSE, TOGGLE_MIC, CTRL+SHIFT+M)"/>
+                                                <TextBox Grid.Column="1"
+                                                         Text="{Binding NewMacroStepDelayMs, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource MacTextBox}"
+                                                         FontSize="11"
+                                                         Margin="5,0,0,0"
+                                                         ToolTip="Espera tras este paso (ms)"/>
+                                            </Grid>
+                                            <Button Content="+ Añadir paso (ms)"
+                                                    Command="{Binding AddMacroStepCommand}"
+                                                    Style="{StaticResource MacTintedPillButton}"
+                                                    Background="{DynamicResource AppleIndigoTintBrush}"
+                                                    Foreground="{DynamicResource AppleIndigoBrush}"
+                                                    FontSize="11"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="PASOS CONFIGURADOS" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="10" FontWeight="Bold" Margin="2,0,0,5"/>
+                                    <ItemsControl ItemsSource="{Binding SelectedButton.MacroSteps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource CardBgBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="8"
+                                                        Padding="8,5"
+                                                        Margin="2,0,2,4">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Grid.Column="0">
+                                                            <TextBlock Text="{Binding ActionValue}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock FontSize="9.5" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                                <Run Text="{Binding ActionType}"/>
+                                                                <Run Text="  •  espera "/>
+                                                                <Run Text="{Binding DelayMs}"/>
+                                                                <Run Text="ms"/>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1"
+                                                                Content="✕"
+                                                                Command="{Binding DataContext.RemoveMacroStepCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                Style="{StaticResource MacGhostButton}"
+                                                                Foreground="{DynamicResource AppleRedBrush}"
+                                                                Padding="6,2"
+                                                                FontSize="11"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
 
                                 <!-- ==================== 1. AUDIO PC ==================== -->
                                 <StackPanel>
@@ -1454,7 +1692,51 @@
                                         </Style>
                                     </StackPanel.Style>
 
-                                    <TextBlock Text="PÁGINA / PERFIL DE DESTINO" FontWeight="Bold" Foreground="{DynamicResource AppleIndigoBrush}" FontSize="10" Margin="2,0,0,6"/>
+                                    <TextBlock Text="ABRIR PANELES EN LA APP ANDROID" FontWeight="Bold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="10" Margin="2,0,0,6"/>
+                                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                                        <Button Style="{StaticResource MacPresetCardButton}"
+                                                BorderBrush="{DynamicResource AppleBlueBrush}"
+                                                Command="{Binding SelectAppPanelCommand}"
+                                                CommandParameter="PANEL:QUICK_DECK">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="⚡" FontSize="18" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Quick Deck" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                                <TextBlock Text="Panel rápido" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}"
+                                                BorderBrush="{DynamicResource AppleGreenBrush}"
+                                                Command="{Binding SelectAppPanelCommand}"
+                                                CommandParameter="PANEL:PC_MONITOR">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="📊" FontSize="18" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Monitor PC" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                                <TextBlock Text="CPU, GPU, Temp, RAM" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}"
+                                                BorderBrush="{DynamicResource AppleIndigoBrush}"
+                                                Command="{Binding SelectAppPanelCommand}"
+                                                CommandParameter="PANEL:OBS_STUDIO">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="🎥" FontSize="18" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Panel OBS" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                                <TextBlock Text="Consola OBS" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}"
+                                                BorderBrush="{DynamicResource AppleRedBrush}"
+                                                Command="{Binding SelectAppPanelCommand}"
+                                                CommandParameter="PANEL:TIKTOK_LIVE">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="📱" FontSize="18" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="TikTok LIVE" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                                <TextBlock Text="Consola LIVE" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+
+                                    <TextBlock Text="{DynamicResource Str_DestinationPageHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleIndigoBrush}" FontSize="10" Margin="2,0,0,6"/>
                                     <ItemsControl ItemsSource="{Binding Profiles}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -1470,7 +1752,7 @@
                                                     <StackPanel HorizontalAlignment="Center">
                                                         <TextBlock Text="📄" FontSize="18" HorizontalAlignment="Center"/>
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
-                                                        <TextBlock Text="Abrir página" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
+                                                        <TextBlock Text="{DynamicResource Str_OpenPage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="9.5" HorizontalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
                                             </DataTemplate>
@@ -1669,7 +1951,7 @@
                                         <StackPanel>
                                             <Button Command="{Binding ScanTikTokLiveStudioCommand}"
                                                     Style="{StaticResource MacPrimaryButton}"
-                                                    Content="🔍 Escanear Escenas y Fuentes TikTok"
+                                                    Content="{DynamicResource Str_ScanTikTokBtn}"
                                                     FontSize="11"
                                                     Padding="8,7"/>
                                             <TextBlock Text="{Binding TikTokScanStatus}"
@@ -1853,7 +2135,7 @@
                                 </StackPanel>
 
                                 <!-- Comando / Ruta Asignada -->
-                                <TextBlock Text="COMANDO / RUTA ASIGNADA"
+                                <TextBlock Text="{DynamicResource Str_CommandAssignedHeader}"
                                            Foreground="{DynamicResource TextTertiaryBrush}"
                                            FontSize="10"
                                            FontWeight="Bold"
@@ -1870,11 +2152,72 @@
                                     <Button Grid.Column="1"
                                             Content="📁"
                                             Command="{Binding BrowseFileCommand}"
-                                            Style="{StaticResource MacSecondaryButton}"
                                             Padding="9,5"
-                                            Margin="6,0,0,0"
-                                            ToolTip="Examinar archivo .exe o .lnk"/>
+                                            Margin="6,0,0,0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource MacSecondaryButton}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsBrowseFileVisible}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                 </Grid>
+
+                                <!-- Seguridad y comportamiento de pulsación -->
+                                <TextBlock Text="{DynamicResource Str_SecurityProHeader}"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Margin="2,12,0,5"/>
+                                <Border Background="{DynamicResource CardBgBrush}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="10,8"
+                                        Margin="2,0">
+                                    <StackPanel>
+                                        <CheckBox IsChecked="{Binding SelectedButton.RequireConfirmation, Mode=TwoWay}"
+                                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                                  FontSize="11"
+                                                  Content="{DynamicResource Str_ConfirmHold}"
+                                                  Margin="0,0,0,6"/>
+                                        <CheckBox IsChecked="{Binding SelectedButton.IsPushToTalk, Mode=TwoWay}"
+                                                  Foreground="{DynamicResource TextPrimaryBrush}"
+                                                  FontSize="11"
+                                                  Content="{DynamicResource Str_PushToTalk}"
+                                                  Margin="0,0,0,8"/>
+
+                                        <TextBlock Text="{DynamicResource Str_LongPressHeader}"
+                                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                                   FontSize="9.5"
+                                                   FontWeight="Bold"
+                                                   Margin="0,2,0,4"/>
+                                        <ComboBox ItemsSource="{Binding AvailableStepActionTypes}"
+                                                  SelectedItem="{Binding SelectedButton.LongPressActionType, Mode=TwoWay}"
+                                                  FontSize="10.5"
+                                                  Margin="0,0,0,4"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0"
+                                                     Text="{Binding SelectedButton.LongPressActionValue, UpdateSourceTrigger=PropertyChanged}"
+                                                     Style="{StaticResource MacTextBox}"
+                                                     FontSize="11"/>
+                                            <Button Grid.Column="1"
+                                                    Content="✕"
+                                                    Command="{Binding ClearLongPressActionCommand}"
+                                                    Style="{StaticResource MacSecondaryButton}"
+                                                    Padding="8,4"
+                                                    Margin="5,0,0,0"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1891,29 +2234,26 @@
                                 </Grid.ColumnDefinitions>
 
                                 <Button Grid.Column="0"
-                                        Content="▶ Probar"
+                                        Content="{DynamicResource Str_TestBtn}"
                                         Command="{Binding ExecuteSelectedActionCommand}"
                                         Style="{StaticResource MacTintedPillButton}"
                                         Background="{DynamicResource AppleGreenTintBrush}"
                                         Foreground="{DynamicResource AppleGreenBrush}"
-                                        Margin="0,0,4,0"
-                                        ToolTip="Probar esta acción inmediatamente en la PC"/>
+                                        Margin="0,0,4,0"/>
 
                                 <Button Grid.Column="1"
-                                        Content="Guardar"
+                                        Content="{Binding SaveButtonText}"
                                         Command="{Binding SaveButtonConfigurationCommand}"
                                         Style="{StaticResource MacPrimaryButton}"
-                                        Margin="3,0"
-                                        ToolTip="Guardar y sincronizar con el teléfono Android"/>
+                                        Margin="3,0"/>
 
                                 <Button Grid.Column="2"
-                                        Content="Borrar"
+                                        Content="{DynamicResource Str_ClearBtn}"
                                         Command="{Binding DeleteButtonConfigurationCommand}"
                                         Style="{StaticResource MacTintedPillButton}"
                                         Background="{DynamicResource AppleRedTintBrush}"
                                         Foreground="{DynamicResource AppleRedBrush}"
-                                        Margin="4,0,0,0"
-                                        ToolTip="Eliminar botón y compactar cuadrícula"/>
+                                        Margin="4,0,0,0"/>
                             </Grid>
                         </Border>
                     </Grid>

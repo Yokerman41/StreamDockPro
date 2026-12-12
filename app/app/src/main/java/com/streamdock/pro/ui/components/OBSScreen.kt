@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.websocket.WebSocketClient
+import com.streamdock.pro.ui.theme.LocalStreamDockColors
 
 private const val STUDIO_OBS = "OBS"
 private const val STUDIO_TIKTOK = "TIKTOK"
@@ -75,8 +76,9 @@ fun OBSScreen(
     tiktokState: TikTokLiveStudioState? = null,
     onFetchTikTokState: () -> Unit = {},
     onTikTokAction: (String) -> Unit = {},
+    initialStudio: String = STUDIO_OBS,
 ) {
-    var activeStudio by rememberSaveable { mutableStateOf(STUDIO_OBS) }
+    var activeStudio by rememberSaveable(initialStudio) { mutableStateOf(initialStudio) }
     var customSceneInput by remember { mutableStateOf("") }
     val customScenes = remember {
         mutableStateListOf("Escena Principal", "Gameplay", "Charlando / Just Chatting", "BRB / Pausa")
@@ -98,7 +100,7 @@ fun OBSScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0F14)),
+            .background(LocalStreamDockColors.current.deckWellBg),
     ) {
         val isWide = this.maxWidth >= 560.dp
 

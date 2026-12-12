@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.streamdock.pro.data.repository.StreamDockRepository
+import com.streamdock.pro.ui.i18n.LocalAppStrings
 import com.streamdock.pro.ui.viewmodel.StreamDockViewModel
 
 @Composable
@@ -35,6 +36,7 @@ fun PageNamingDialog(
     onDismiss: () -> Unit,
     onConfirm: (String, Int, Int) -> Unit,
 ) {
+    val s = LocalAppStrings.current
     var name by remember { mutableStateOf("") }
     var rows by remember { mutableStateOf(StreamDockRepository.DEFAULT_ROWS.toString()) }
     var cols by remember { mutableStateOf(StreamDockRepository.DEFAULT_COLS.toString()) }
@@ -51,7 +53,7 @@ fun PageNamingDialog(
                     .fillMaxWidth(),
             ) {
                 Text(
-                    text = "NUEVA PÁGINA",
+                    text = s.newPageTitle.uppercase(),
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -62,8 +64,8 @@ fun PageNamingDialog(
                 StyledInput(
                     value = name,
                     onValueChange = { name = it },
-                    label = "Nombre de la página",
-                    placeholder = "Ej: Juegos, OBS, etc.",
+                    label = s.pageNameLabel,
+                    placeholder = s.pageNamePlaceholder,
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -72,7 +74,7 @@ fun PageNamingDialog(
                     StyledInput(
                         value = rows,
                         onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) rows = it },
-                        label = "Filas (1-${StreamDockViewModel.MAX_GRID_SIZE})",
+                        label = "${s.rowsLabel} (1-${StreamDockViewModel.MAX_GRID_SIZE})",
                         placeholder = StreamDockRepository.DEFAULT_ROWS.toString(),
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -81,7 +83,7 @@ fun PageNamingDialog(
                     StyledInput(
                         value = cols,
                         onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) cols = it },
-                        label = "Columnas (1-${StreamDockViewModel.MAX_GRID_SIZE})",
+                        label = "${s.colsLabel} (1-${StreamDockViewModel.MAX_GRID_SIZE})",
                         placeholder = StreamDockRepository.DEFAULT_COLS.toString(),
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -95,7 +97,7 @@ fun PageNamingDialog(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("CANCELAR", color = Color(0xFF9499B0))
+                        Text(s.cancel.uppercase(), color = Color(0xFF9499B0))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -113,7 +115,7 @@ fun PageNamingDialog(
                         shape = RoundedCornerShape(8.dp),
                         enabled = name.isNotBlank(),
                     ) {
-                        Text("CREAR", fontWeight = FontWeight.Bold)
+                        Text(s.create.uppercase(), fontWeight = FontWeight.Bold)
                     }
                 }
             }

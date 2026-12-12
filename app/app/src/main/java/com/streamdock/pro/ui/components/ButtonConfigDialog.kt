@@ -27,14 +27,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +54,28 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.toColorInt
+import com.streamdock.pro.core.GsonProvider
 import com.streamdock.pro.data.models.Button as ButtonModel
+import com.streamdock.pro.data.models.MacroStep
 import com.streamdock.pro.data.models.Profile
+import com.streamdock.pro.network.dto.TikTokLiveStudioState
+import com.streamdock.pro.ui.i18n.AppStrings
+import com.streamdock.pro.ui.i18n.LocalAppStrings
+
+private fun localizedCategoryTitle(id: String, s: AppStrings): String = when (id) {
+    "QUICK_DECK" -> s.catQuickDeck
+    "OBS_LIVE" -> s.catObsLive
+    "AUDIO_PC" -> s.catAudioPc
+    "SPOTIFY" -> s.catSpotify
+    "VOICEMEETER" -> s.catVoicemeeter
+    "LAUNCH_APP" -> s.catLaunchApp
+    "WINDOWS" -> s.catWindows
+    "KEYBOARD_HOTKEY" -> s.catHotkey
+    "NAVIGATE" -> s.catNavigate
+    "SYSTEM_COMMAND" -> s.catSystem
+    "MULTI_ACTION" -> s.catMultiAction
+    else -> id
+}
 
 private data class ActionCategoryTab(
     val id: String,
@@ -70,19 +94,41 @@ private data class ActionPreset(
 )
 
 private val categoryTabs = listOf(
+    ActionCategoryTab("QUICK_DECK", "⚡ Quick Deck", "NAVIGATE", Color(0xFF38BDF8)),
+    ActionCategoryTab("OBS_LIVE", "🎥 OBS / LIVE", "OBS_SCENE_SWITCH", Color(0xFFFE2C55)),
     ActionCategoryTab("AUDIO_PC", "🎵 Audio PC", "MEDIA_CONTROL", Color(0xFFCBA6F7)),
     ActionCategoryTab("SPOTIFY", "🟢 Spotify", "MEDIA_CONTROL", Color(0xFF1DB954)),
     ActionCategoryTab("VOICEMEETER", "🎛️ Voicemeeter", "VOICEMEETER", Color(0xFFFFB86C)),
     ActionCategoryTab("LAUNCH_APP", "🚀 Abrir App", "LAUNCH_APP", Color(0xFF89B4FA)),
     ActionCategoryTab("WINDOWS", "🪟 Ventanas", "LAUNCH_APP", Color(0xFF38BDF8)),
-    ActionCategoryTab("OBS_SCENE_SWITCH", "🎥 OBS Studio", "OBS_SCENE_SWITCH", Color(0xFF89DCEB)),
-    ActionCategoryTab("TIKTOK_LIVE_STUDIO", "📱 TikTok LIVE", "TIKTOK_LIVE_STUDIO", Color(0xFFFE2C55)),
     ActionCategoryTab("KEYBOARD_HOTKEY", "⌨️ Atajo Teclado", "KEYBOARD_HOTKEY", Color(0xFFF9E2AF)),
     ActionCategoryTab("NAVIGATE", "📄 Ir a Página", "NAVIGATE", Color(0xFF818CF8)),
     ActionCategoryTab("SYSTEM_COMMAND", "⚙️ Sistema PC", "SYSTEM_COMMAND", Color(0xFFF38BA8)),
+    ActionCategoryTab("MULTI_ACTION", "⚡ Multi-Acción", "MULTI_ACTION", Color(0xFFA855F7)),
+)
+
+private val appPanelPresets = listOf(
+    ActionPreset("NAVIGATE", "PANEL:QUICK_DECK", "Quick Deck", "Abrir panel completo Quick Deck", "apps", "#2196F3"),
+    ActionPreset("NAVIGATE", "PANEL:PC_MONITOR", "Monitor PC", "CPU, GPU, Temp, RAM y Red", "computer", "#10B981"),
+    ActionPreset("NAVIGATE", "PANEL:OBS_STUDIO", "Panel OBS", "Abrir consola OBS Studio", "tv", "#4F46E5"),
+    ActionPreset("NAVIGATE", "PANEL:TIKTOK_LIVE", "TikTok LIVE", "Abrir consola TikTok LIVE", "stream", "#FE2C55"),
 )
 
 private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
+    "QUICK_DECK" to listOf(
+        ActionPreset("NAVIGATE", "PANEL:QUICK_DECK", "⚡ Quick Deck", "Abrir panel Quick Deck", "apps", "#2196F3"),
+        ActionPreset("NAVIGATE", "PANEL:PC_MONITOR", "📊 Monitor PC", "Temp GPU, CPU, RAM y Red", "computer", "#10B981"),
+        ActionPreset("MEDIA_CONTROL", "SPOTIFY_PLAY_PAUSE", "Spotify Play", "Play / Pausa Spotify", "play", "#1DB954"),
+        ActionPreset("MEDIA_CONTROL", "SPOTIFY_MUTE", "Spotify Mute", "Silenciar solo Spotify", "mute", "#E74C3C"),
+        ActionPreset("VOICEMEETER", "VOICEMEETER_TOGGLE:Strip[0].Mute", "Mute Mic VM", "Voicemeeter Micrófono", "mic_off", "#E74C3C"),
+        ActionPreset("VOICEMEETER", "VOICEMEETER_OUTPUT_A1", "Salida A1", "Voicemeeter Altavoces A1", "vol_up", "#2ECC71"),
+        ActionPreset("VOICEMEETER", "VOICEMEETER_OUTPUT_B1", "Salida OBS B1", "Voicemeeter Bus B1", "stream", "#E67E22"),
+        ActionPreset("LAUNCH_APP", "WIN_MINIMIZE", "Minimizar", "Oculta ventana activa", "computer", "#3498DB"),
+        ActionPreset("LAUNCH_APP", "WIN_MAXIMIZE", "Maximizar", "Pantalla completa", "apps", "#2ECC71"),
+        ActionPreset("SYSTEM_COMMAND", "SHOW_DESKTOP", "Escritorio", "Minimiza todo (Win+D)", "computer", "#3498DB"),
+        ActionPreset("MEDIA_CONTROL", "VOLUME_MUTE", "Silenciar PC", "Mutea todo Windows", "mute", "#E74C3C"),
+        ActionPreset("SYSTEM_COMMAND", "LOCK_WORKSTATION", "Bloquear PC", "Pantalla de bloqueo", "lock", "#E74C3C"),
+    ),
     "AUDIO_PC" to listOf(
         ActionPreset("MEDIA_CONTROL", "VOLUME_SLIDER_PC", "🎚️ Barra Vol. PC", "Deslizar arriba/abajo en perfil", "vol_up", "#7C3AED"),
         ActionPreset("MEDIA_CONTROL", "PLAY_PAUSE", "Play / Pausa", "Audio global PC", "play", "#9B59B6"),
@@ -190,6 +236,13 @@ private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
 )
 
 private fun inferInitialCategory(actionType: String, actionValue: String): String = when {
+    actionType == "NAVIGATE" && actionValue.equals("PANEL:QUICK_DECK", ignoreCase = true) -> "QUICK_DECK"
+    actionType == "NAVIGATE" && (
+        actionValue.equals("PANEL:OBS_STUDIO", ignoreCase = true) ||
+            actionValue.equals("PANEL:TIKTOK_LIVE", ignoreCase = true) ||
+            actionValue.equals("PANEL:OBS_LIVE", ignoreCase = true)
+        ) -> "OBS_LIVE"
+    actionType == "MULTI_ACTION" -> "MULTI_ACTION"
     actionType == "VOICEMEETER" ||
         actionValue.startsWith("VOICEMEETER_", ignoreCase = true) ||
         actionValue.startsWith("VM_", ignoreCase = true) ||
@@ -206,20 +259,23 @@ private fun inferInitialCategory(actionType: String, actionValue: String): Strin
         ) -> "WINDOWS"
     actionType == "SYSTEM_COMMAND" && actionValue.equals("SHOW_DESKTOP", ignoreCase = true) -> "WINDOWS"
     actionType == "LAUNCH_APP" || actionType == "LAUNCH_SHORTCUT" -> "LAUNCH_APP"
-    actionType == "OBS_SCENE_SWITCH" -> "OBS_SCENE_SWITCH"
-    actionType == "TIKTOK_LIVE_STUDIO" -> "TIKTOK_LIVE_STUDIO"
+    actionType == "OBS_SCENE_SWITCH" || actionType == "TIKTOK_LIVE_STUDIO" -> "OBS_LIVE"
     actionType == "KEYBOARD_HOTKEY" -> "KEYBOARD_HOTKEY"
     actionType == "NAVIGATE" -> "NAVIGATE"
     actionType == "SYSTEM_COMMAND" -> "SYSTEM_COMMAND"
-    else -> "AUDIO_PC"
+    else -> "QUICK_DECK"
 }
 
 @Composable
 fun ButtonConfigDialog(
     button: ButtonModel,
     availableProfiles: List<Profile> = emptyList(),
+    obsScenes: List<String> = emptyList(),
+    tiktokState: TikTokLiveStudioState? = null,
+    onFetchObsScenes: () -> Unit = {},
+    onFetchTikTokState: () -> Unit = {},
     onDismiss: () -> Unit,
-    onSave: (label: String, icon: String, color: String, type: String, value: String) -> Unit,
+    onSave: (ButtonModel) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
     var label by remember(button) { mutableStateOf(button.label) }
@@ -227,11 +283,41 @@ fun ButtonConfigDialog(
     var selectedColor by remember(button) { mutableStateOf(button.backgroundColor ?: "#1A1B26") }
     var selectedType by remember(button) { mutableStateOf(button.actionType) }
     var actionValue by remember(button) { mutableStateOf(button.actionValue) }
+    var requireConfirmation by remember(button) { mutableStateOf(button.requireConfirmation) }
+    var isPushToTalk by remember(button) { mutableStateOf(button.isPushToTalk) }
+    var longPressType by remember(button) { mutableStateOf(button.longPressActionType.orEmpty()) }
+    var longPressValue by remember(button) { mutableStateOf(button.longPressActionValue.orEmpty()) }
+    var macroSteps by remember(button) { mutableStateOf(button.macroSteps) }
+    var newStepType by remember { mutableStateOf("MEDIA_CONTROL") }
+    var newStepValue by remember { mutableStateOf("") }
+    var newStepDelayText by remember { mutableStateOf("200") }
     var selectedCategory by remember(button) {
         mutableStateOf(inferInitialCategory(button.actionType, button.actionValue))
     }
+    var obsLiveSubTab by remember(button) {
+        mutableStateOf(
+            if (button.actionType == "TIKTOK_LIVE_STUDIO" ||
+                button.actionValue.equals("PANEL:TIKTOK_LIVE", ignoreCase = true)
+            ) {
+                "TIKTOK"
+            } else {
+                "OBS"
+            },
+        )
+    }
+
+    LaunchedEffect(selectedCategory, obsLiveSubTab) {
+        if (selectedCategory == "OBS_LIVE") {
+            if (obsLiveSubTab == "OBS" && obsScenes.isEmpty()) {
+                onFetchObsScenes()
+            } else if (obsLiveSubTab == "TIKTOK" && tiktokState == null) {
+                onFetchTikTokState()
+            }
+        }
+    }
 
     val colors = listOf("#1A1B26", "#2196F3", "#1DB954", "#9B59B6", "#E74C3C", "#E67E22", "#4F46E5", "#34495E")
+    val s = LocalAppStrings.current
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -262,7 +348,7 @@ fun ButtonConfigDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "CONFIGURAR TECLA #${button.position + 1}",
+                            text = "${s.dlgConfigureKey}${button.position + 1}",
                             color = Color.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
@@ -273,7 +359,7 @@ fun ButtonConfigDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Cerrar",
+                                contentDescription = s.cancel,
                                 tint = Color(0xFF9499B0),
                             )
                         }
@@ -287,7 +373,7 @@ fun ButtonConfigDialog(
                             .weight(1f)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        SectionHeader(text = "1. CATEGORÍA DE ACCIÓN")
+                        SectionHeader(text = s.dlgStep1Category)
 
                         // Cuadrícula adaptable: 4 columnas en Horizontal/Tablet, 2 en Vertical
                         val chunkedCategories = remember(gridColumnsCount) {
@@ -318,7 +404,7 @@ fun ButtonConfigDialog(
                                                 },
                                         ) {
                                             Text(
-                                                text = cat.title,
+                                                text = localizedCategoryTitle(cat.id, s),
                                                 color = if (isSelected) Color.White else Color(0xFFCDD6F4),
                                                 fontSize = 11.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
@@ -339,7 +425,7 @@ fun ButtonConfigDialog(
                         val categoryPresets = presetsByCategory[selectedCategory]
                         if (!categoryPresets.isNullOrEmpty()) {
                             Text(
-                                text = "Selecciona una Función:",
+                                text = s.dlgSelectFunction,
                                 color = Color(0xFF9499B0),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -372,6 +458,10 @@ fun ButtonConfigDialog(
                                                         label = preset.title
                                                         selectedIcon = preset.defaultIcon
                                                         selectedColor = preset.defaultColor
+                                                        requireConfirmation = ButtonModel.isDestructiveAction(
+                                                            preset.protocolActionType,
+                                                            preset.value,
+                                                        )
                                                     },
                                             ) {
                                                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
@@ -401,62 +491,836 @@ fun ButtonConfigDialog(
                             }
                         }
 
-                        // Selector de páginas cuando la categoría es NAVIGATE
-                        if (selectedCategory == "NAVIGATE" && availableProfiles.isNotEmpty()) {
+                        // Selector dedicado para la categoría OBS / LIVE (Paneles + Escenas/Fuentes en vivo + Presets)
+                        if (selectedCategory == "OBS_LIVE") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf(
+                                    Triple("OBS", "🎥 OBS Studio", Color(0xFF38BDF8)),
+                                    Triple("TIKTOK", "📱 TikTok LIVE", Color(0xFFFE2C55)),
+                                ).forEach { (tabId, tabTitle, tabAccent) ->
+                                    val active = obsLiveSubTab == tabId
+                                    Surface(
+                                        color = if (active) tabAccent.copy(alpha = 0.22f) else Color(0xFF151822),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            width = if (active) 1.5.dp else 1.dp,
+                                            color = if (active) tabAccent else Color(0xFF282D3E),
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { obsLiveSubTab = tabId },
+                                    ) {
+                                        Text(
+                                            text = tabTitle,
+                                            color = if (active) Color.White else Color(0xFF9499B0),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val featuredPanel = if (obsLiveSubTab == "OBS") {
+                                ActionPreset(
+                                    "NAVIGATE",
+                                    "PANEL:OBS_STUDIO",
+                                    s.dlgOpenPanelObs,
+                                    s.dlgOpenPanelObsSub,
+                                    "tv",
+                                    "#4F46E5",
+                                )
+                            } else {
+                                ActionPreset(
+                                    "NAVIGATE",
+                                    "PANEL:TIKTOK_LIVE",
+                                    s.dlgOpenPanelTikTok,
+                                    s.dlgOpenPanelTikTokSub,
+                                    "stream",
+                                    "#FE2C55",
+                                )
+                            }
+                            val isFeaturedSelected = selectedType == "NAVIGATE" &&
+                                actionValue.equals(featuredPanel.value, ignoreCase = true)
+                            Surface(
+                                color = if (isFeaturedSelected) Color(0xFF202A44) else Color(0xFF171E30),
+                                shape = RoundedCornerShape(11.dp),
+                                border = BorderStroke(
+                                    width = if (isFeaturedSelected) 1.6.dp else 1.dp,
+                                    color = if (isFeaturedSelected) Color(0xFF00E676) else Color(0xFF38BDF8).copy(alpha = 0.55f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedType = featuredPanel.protocolActionType
+                                        actionValue = featuredPanel.value
+                                        label = if (obsLiveSubTab == "OBS") "Panel OBS" else "TikTok LIVE"
+                                        selectedIcon = featuredPanel.defaultIcon
+                                        selectedColor = featuredPanel.defaultColor
+                                        requireConfirmation = false
+                                    },
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = featuredPanel.title,
+                                        color = if (isFeaturedSelected) Color(0xFF00E676) else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = featuredPanel.subtitle,
+                                        color = Color(0xFF9499B0),
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            if (obsLiveSubTab == "OBS") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = s.dlgObsLiveScenes,
+                                        color = Color(0xFF9499B0),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Surface(
+                                        color = Color(0xFF151822),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF282D3E)),
+                                        modifier = Modifier.clickable { onFetchObsScenes() },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Refresh,
+                                                contentDescription = s.refresh,
+                                                tint = Color(0xFF38BDF8),
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = s.refresh,
+                                                color = Color(0xFF38BDF8),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+                                if (obsScenes.isNotEmpty()) {
+                                    val chunkedScenes = remember(obsScenes, presetCols) {
+                                        obsScenes.chunked(presetCols)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        chunkedScenes.forEach { rowScenes ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                rowScenes.forEach { sceneName ->
+                                                    val isSceneSelected = selectedType == "OBS_SCENE_SWITCH" &&
+                                                        actionValue.equals(sceneName, ignoreCase = true)
+                                                    Surface(
+                                                        color = if (isSceneSelected) Color(0xFF202A44) else Color(0xFF151822),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        border = BorderStroke(
+                                                            width = if (isSceneSelected) 1.5.dp else 1.dp,
+                                                            color = if (isSceneSelected) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                        ),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clickable {
+                                                                selectedType = "OBS_SCENE_SWITCH"
+                                                                actionValue = sceneName
+                                                                label = sceneName
+                                                                selectedIcon = "tv"
+                                                                selectedColor = "#2196F3"
+                                                                requireConfirmation = false
+                                                            },
+                                                    ) {
+                                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                            Text(
+                                                                text = "🎬 $sceneName",
+                                                                color = if (isSceneSelected) Color(0xFF00E676) else Color.White,
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            Text(
+                                                                text = "Cambiar escena OBS",
+                                                                color = Color(0xFF9499B0),
+                                                                fontSize = 9.5.sp,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                repeat(presetCols - rowScenes.size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                } else {
+                                    Text(
+                                        text = "Sin escenas cargadas aún (pulsa Refrescar si OBS está abierto).",
+                                        color = Color(0xFF6E7690),
+                                        fontSize = 10.sp,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+
+                                val obsPresets = presetsByCategory["OBS_SCENE_SWITCH"].orEmpty()
+                                Text(
+                                    text = s.dlgObsControls,
+                                    color = Color(0xFF9499B0),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val chunkedObs = remember(presetCols) { obsPresets.chunked(presetCols) }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chunkedObs.forEach { rowPresets ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            rowPresets.forEach { preset ->
+                                                val isActionSelected = selectedType == preset.protocolActionType &&
+                                                    actionValue.equals(preset.value, ignoreCase = true)
+                                                Surface(
+                                                    color = if (isActionSelected) Color(0xFF202A44) else Color(0xFF151822),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(
+                                                        width = if (isActionSelected) 1.5.dp else 1.dp,
+                                                        color = if (isActionSelected) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable {
+                                                            selectedType = preset.protocolActionType
+                                                            actionValue = preset.value
+                                                            label = preset.title
+                                                            selectedIcon = preset.defaultIcon
+                                                            selectedColor = preset.defaultColor
+                                                            requireConfirmation = ButtonModel.isDestructiveAction(
+                                                                preset.protocolActionType,
+                                                                preset.value,
+                                                            )
+                                                        },
+                                                ) {
+                                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                        Text(
+                                                            text = preset.title,
+                                                            color = if (isActionSelected) Color(0xFF00E676) else Color.White,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Text(
+                                                            text = preset.subtitle,
+                                                            color = Color(0xFF9499B0),
+                                                            fontSize = 10.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            repeat(presetCols - rowPresets.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = s.dlgTikTokLiveScenes,
+                                        color = Color(0xFF9499B0),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Surface(
+                                        color = Color(0xFF151822),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF282D3E)),
+                                        modifier = Modifier.clickable { onFetchTikTokState() },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Refresh,
+                                                contentDescription = s.refresh,
+                                                tint = Color(0xFFFE2C55),
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = s.refresh,
+                                                color = Color(0xFFFE2C55),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val ttScenes = tiktokState?.scenes.orEmpty()
+                                if (ttScenes.isNotEmpty()) {
+                                    val chunkedTtScenes = remember(ttScenes, presetCols) {
+                                        ttScenes.chunked(presetCols)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        chunkedTtScenes.forEach { rowScenes ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                rowScenes.forEach { scene ->
+                                                    val cmd = "SCENE:${scene.name}"
+                                                    val isSel = selectedType == "TIKTOK_LIVE_STUDIO" &&
+                                                        actionValue.equals(cmd, ignoreCase = true)
+                                                    Surface(
+                                                        color = if (isSel) Color(0xFF2E1624) else Color(0xFF151822),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        border = BorderStroke(
+                                                            width = if (isSel) 1.5.dp else 1.dp,
+                                                            color = if (isSel) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                        ),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clickable {
+                                                                selectedType = "TIKTOK_LIVE_STUDIO"
+                                                                actionValue = cmd
+                                                                label = scene.name
+                                                                selectedIcon = "tv"
+                                                                selectedColor = "#FE2C55"
+                                                                requireConfirmation = false
+                                                            },
+                                                    ) {
+                                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                            Text(
+                                                                text = "🎬 ${scene.name}",
+                                                                color = if (isSel) Color(0xFF00E676) else Color.White,
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            Text(
+                                                                text = "Escena TikTok LIVE",
+                                                                color = Color(0xFF9499B0),
+                                                                fontSize = 9.5.sp,
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                repeat(presetCols - rowScenes.size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    val activeSceneObj = ttScenes.firstOrNull {
+                                        it.name.equals(tiktokState?.activeScene, ignoreCase = true)
+                                    } ?: ttScenes.firstOrNull()
+                                    val ttSources = activeSceneObj?.sources.orEmpty()
+                                    if (activeSceneObj != null && ttSources.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Fuentes de '${activeSceneObj.name}':",
+                                            color = Color(0xFF9499B0),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val chunkedSources = remember(ttSources, presetCols) {
+                                            ttSources.chunked(presetCols)
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            chunkedSources.forEach { rowSources ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    rowSources.forEach { src ->
+                                                        val cmd = "SOURCE_TOGGLE:${activeSceneObj.name}|${src.value}|${src.label}"
+                                                        val isSel = selectedType == "TIKTOK_LIVE_STUDIO" &&
+                                                            actionValue.equals(cmd, ignoreCase = true)
+                                                        Surface(
+                                                            color = if (isSel) Color(0xFF2E1624) else Color(0xFF151822),
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            border = BorderStroke(
+                                                                width = if (isSel) 1.5.dp else 1.dp,
+                                                                color = if (isSel) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                            ),
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .clickable {
+                                                                    selectedType = "TIKTOK_LIVE_STUDIO"
+                                                                    actionValue = cmd
+                                                                    label = src.label.ifBlank { src.value }
+                                                                    selectedIcon = "apps"
+                                                                    selectedColor = "#E74C3C"
+                                                                    requireConfirmation = false
+                                                                },
+                                                        ) {
+                                                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                                Text(
+                                                                    text = "👁️ ${src.label.ifBlank { src.value }}",
+                                                                    color = if (isSel) Color(0xFF00E676) else Color.White,
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                )
+                                                                Text(
+                                                                    text = "Mostrar / ocultar fuente",
+                                                                    color = Color(0xFF9499B0),
+                                                                    fontSize = 9.5.sp,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    repeat(presetCols - rowSources.size) {
+                                                        Spacer(modifier = Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                } else {
+                                    Text(
+                                        text = "Sin escenas de TikTok LIVE cargadas (pulsa Refrescar si está abierto).",
+                                        color = Color(0xFF6E7690),
+                                        fontSize = 10.sp,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+
+                                val ttPresets = presetsByCategory["TIKTOK_LIVE_STUDIO"].orEmpty()
+                                Text(
+                                    text = s.dlgTikTokControls,
+                                    color = Color(0xFF9499B0),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val chunkedTt = remember(presetCols) { ttPresets.chunked(presetCols) }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chunkedTt.forEach { rowPresets ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            rowPresets.forEach { preset ->
+                                                val isActionSelected = selectedType == preset.protocolActionType &&
+                                                    actionValue.equals(preset.value, ignoreCase = true)
+                                                Surface(
+                                                    color = if (isActionSelected) Color(0xFF202A44) else Color(0xFF151822),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(
+                                                        width = if (isActionSelected) 1.5.dp else 1.dp,
+                                                        color = if (isActionSelected) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable {
+                                                            selectedType = preset.protocolActionType
+                                                            actionValue = preset.value
+                                                            label = preset.title
+                                                            selectedIcon = preset.defaultIcon
+                                                            selectedColor = preset.defaultColor
+                                                            requireConfirmation = ButtonModel.isDestructiveAction(
+                                                                preset.protocolActionType,
+                                                                preset.value,
+                                                            )
+                                                        },
+                                                ) {
+                                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                        Text(
+                                                            text = preset.title,
+                                                            color = if (isActionSelected) Color(0xFF00E676) else Color.White,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Text(
+                                                            text = preset.subtitle,
+                                                            color = Color(0xFF9499B0),
+                                                            fontSize = 10.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            repeat(presetCols - rowPresets.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Selector de paneles de la app y páginas cuando la categoría es NAVIGATE
+                        if (selectedCategory == "NAVIGATE") {
                             Text(
-                                text = "Selecciona la Página de destino:",
+                                text = s.dlgAppPanels,
                                 color = Color(0xFF9499B0),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            val chunkedProfiles = remember(availableProfiles, presetCols) {
-                                availableProfiles.chunked(presetCols)
-                            }
+                            val chunkedPanels = remember(presetCols) { appPanelPresets.chunked(2) }
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                chunkedProfiles.forEach { rowProfiles ->
+                                chunkedPanels.forEach { rowPanels ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        rowProfiles.forEach { profile ->
-                                            val isSelected = actionValue == profile.id || actionValue.equals(profile.name, ignoreCase = true)
+                                        rowPanels.forEach { preset ->
+                                            val isSelected = selectedType == "NAVIGATE" &&
+                                                actionValue.equals(preset.value, ignoreCase = true)
                                             Surface(
                                                 color = if (isSelected) Color(0xFF28255A) else Color(0xFF151822),
                                                 shape = RoundedCornerShape(10.dp),
                                                 border = BorderStroke(
                                                     width = if (isSelected) 1.5.dp else 1.dp,
-                                                    color = if (isSelected) Color(0xFF818CF8) else Color(0xFF282D3E),
+                                                    color = if (isSelected) Color(0xFF00E676) else Color(0xFF282D3E),
                                                 ),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .clickable {
                                                         selectedType = "NAVIGATE"
-                                                        actionValue = profile.id
-                                                        label = profile.name
-                                                        selectedIcon = "folder"
-                                                        selectedColor = "#4F46E5"
+                                                        actionValue = preset.value
+                                                        label = preset.title
+                                                        selectedIcon = preset.defaultIcon
+                                                        selectedColor = preset.defaultColor
+                                                        requireConfirmation = false
                                                     },
                                             ) {
-                                                Column(modifier = Modifier.padding(10.dp)) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                                     Text(
-                                                        text = "📄 ${profile.name}",
-                                                        color = Color.White,
-                                                        fontSize = 12.sp,
+                                                        text = preset.title,
+                                                        color = if (isSelected) Color(0xFF00E676) else Color.White,
+                                                        fontSize = 11.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
                                                     Text(
-                                                        text = "Ir a esta página",
+                                                        text = preset.subtitle,
                                                         color = Color(0xFF9499B0),
-                                                        fontSize = 10.sp,
+                                                        fontSize = 9.5.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                     )
                                                 }
                                             }
                                         }
-                                        repeat(presetCols - rowProfiles.size) {
+                                        repeat(2 - rowPanels.size) {
                                             Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                            if (availableProfiles.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = s.dlgTargetPage,
+                                    color = Color(0xFF9499B0),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val chunkedProfiles = remember(availableProfiles, presetCols) {
+                                    availableProfiles.chunked(presetCols)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    chunkedProfiles.forEach { rowProfiles ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            rowProfiles.forEach { profile ->
+                                                val isSelected = actionValue == profile.id || actionValue.equals(profile.name, ignoreCase = true)
+                                                Surface(
+                                                    color = if (isSelected) Color(0xFF28255A) else Color(0xFF151822),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(
+                                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                                        color = if (isSelected) Color(0xFF818CF8) else Color(0xFF282D3E),
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable {
+                                                            selectedType = "NAVIGATE"
+                                                            actionValue = profile.id
+                                                            label = profile.name
+                                                            selectedIcon = "folder"
+                                                            selectedColor = "#4F46E5"
+                                                        },
+                                                ) {
+                                                    Column(modifier = Modifier.padding(10.dp)) {
+                                                        Text(
+                                                            text = "📄 ${profile.name}",
+                                                            color = Color.White,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                        Text(
+                                                            text = s.dlgGoToPage,
+                                                            color = Color(0xFF9499B0),
+                                                            fontSize = 10.sp,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            repeat(presetCols - rowProfiles.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Constructor visual de Multi-Acción (Macro secuencial)
+                        if (selectedCategory == "MULTI_ACTION") {
+                            Text(
+                                text = s.dlgMacroTemplates,
+                                color = Color(0xFF9499B0),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf(
+                                    Triple(
+                                        "🎬 Stream",
+                                        "#FE2C55",
+                                        listOf(
+                                            MacroStep("OBS_SCENE_SWITCH", "Escena Principal", 200L),
+                                            MacroStep("MEDIA_CONTROL", "SPOTIFY_MUTE", 150L),
+                                            MacroStep("TIKTOK_LIVE_STUDIO", "TOGGLE_MIC", 150L),
+                                        ),
+                                    ),
+                                    Triple(
+                                        "🔇 BRB",
+                                        "#E67E22",
+                                        listOf(
+                                            MacroStep("MEDIA_CONTROL", "VOLUME_MUTE", 120L),
+                                            MacroStep("TIKTOK_LIVE_STUDIO", "TOGGLE_MIC", 120L),
+                                        ),
+                                    ),
+                                    Triple(
+                                        "🎵 Spotify ON",
+                                        "#1DB954",
+                                        listOf(
+                                            MacroStep("MEDIA_CONTROL", "SPOTIFY_OPEN", 600L),
+                                            MacroStep("MEDIA_CONTROL", "SPOTIFY_PLAY_PAUSE", 150L),
+                                        ),
+                                    ),
+                                ).forEach { (tplTitle, tplColor, tplSteps) ->
+                                    Surface(
+                                        color = Color(0xFF151822),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF282D3E)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                selectedType = "MULTI_ACTION"
+                                                macroSteps = tplSteps
+                                                actionValue = GsonProvider.gson.toJson(tplSteps)
+                                                label = tplTitle
+                                                selectedIcon = "stream"
+                                                selectedColor = tplColor
+                                            },
+                                    ) {
+                                        Text(
+                                            text = tplTitle,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Selector rápido de tipo de paso + valor + delay
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                listOf(
+                                    "MEDIA_CONTROL" to "Audio",
+                                    "KEYBOARD_HOTKEY" to "Atajo",
+                                    "OBS_SCENE_SWITCH" to "OBS",
+                                    "TIKTOK_LIVE_STUDIO" to "TikTok",
+                                    "VOICEMEETER" to "Voicemeeter",
+                                    "LAUNCH_APP" to "App",
+                                ).forEach { (stepCode, stepLabel) ->
+                                    val active = newStepType == stepCode
+                                    Surface(
+                                        color = if (active) Color(0xFF2E2252) else Color(0xFF151822),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, if (active) Color(0xFFA855F7) else Color(0xFF282D3E)),
+                                        modifier = Modifier.clickable { newStepType = stepCode },
+                                    ) {
+                                        Text(
+                                            text = stepLabel,
+                                            color = if (active) Color.White else Color(0xFF9499B0),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1.4f)) {
+                                    StyledInput(
+                                        value = newStepValue,
+                                        onValueChange = { newStepValue = it },
+                                        placeholder = "Comando (ej. PLAY_PAUSE, TOGGLE_MIC)",
+                                        label = "COMANDO DEL PASO",
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(0.6f)) {
+                                    StyledInput(
+                                        value = newStepDelayText,
+                                        onValueChange = { newStepDelayText = it.filter(Char::isDigit) },
+                                        placeholder = "200",
+                                        label = "ESPERA MS",
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Button(
+                                onClick = {
+                                    val cleanVal = newStepValue.trim()
+                                    if (cleanVal.isNotEmpty()) {
+                                        val next = macroSteps + MacroStep(
+                                            actionType = newStepType,
+                                            actionValue = cleanVal,
+                                            delayMs = newStepDelayText.toLongOrNull()?.coerceIn(0L, 60_000L) ?: 150L,
+                                        )
+                                        macroSteps = next
+                                        selectedType = "MULTI_ACTION"
+                                        actionValue = GsonProvider.gson.toJson(next)
+                                        if (label.isBlank()) {
+                                            label = "Multi-Acción"
+                                            selectedIcon = "stream"
+                                            selectedColor = "#4F46E5"
+                                        }
+                                        newStepValue = ""
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(36.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B21B6)),
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Text(s.dlgAddMacroStep, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+
+                            if (macroSteps.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    macroSteps.forEachIndexed { idx, step ->
+                                        Surface(
+                                            color = Color(0xFF151822),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, Color(0xFF282D3E)),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${idx + 1}. ${step.actionValue}",
+                                                        color = Color.White,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = "${step.actionType} • espera ${step.delayMs}ms",
+                                                        color = Color(0xFF9499B0),
+                                                        fontSize = 9.5.sp,
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        val updated = macroSteps.filterIndexed { i, _ -> i != idx }
+                                                        macroSteps = updated
+                                                        actionValue = GsonProvider.gson.toJson(updated)
+                                                    },
+                                                    modifier = Modifier.size(26.dp),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Quitar paso",
+                                                        tint = Color(0xFFFF453A),
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -473,29 +1337,23 @@ fun ButtonConfigDialog(
                                     selectedType = categoryTabs.find { c -> c.id == selectedCategory }?.protocolActionType ?: "LAUNCH_APP"
                                 }
                             },
-                            label = when (selectedCategory) {
-                                "KEYBOARD_HOTKEY" -> "Combinación (Ej: CTRL+SHIFT+M)"
-                                "LAUNCH_APP" -> "Ruta o ejecutable (Ej: notepad.exe)"
-                                "OBS_SCENE_SWITCH" -> "Escena o comando OBS"
-                                "NAVIGATE" -> "Nombre o ID de Página"
-                                else -> "Comando asignado"
-                            },
-                            placeholder = "Escribe o elige una tarjeta arriba...",
+                            label = s.dlgCommandAssigned,
+                            placeholder = s.dlgCommandPlaceholder,
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        SectionHeader(text = "2. APARIENCIA DE LA TECLA")
+                        SectionHeader(text = s.dlgStep2Appearance)
 
                         StyledInput(
                             value = label,
                             onValueChange = { label = it },
-                            label = "Etiqueta Visible",
-                            placeholder = "Nombre del botón",
+                            label = s.dlgLabelVisible,
+                            placeholder = s.dlgLabelPlaceholder,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(text = "Color del Botón", color = Color(0xFF9499B0), fontSize = 11.sp)
+                        Text(text = s.dlgButtonColor, color = Color(0xFF9499B0), fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -520,7 +1378,7 @@ fun ButtonConfigDialog(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Text(text = "Icono", color = Color(0xFF9499B0), fontSize = 11.sp)
+                        Text(text = s.dlgIcon, color = Color(0xFF9499B0), fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(6.dp))
                         Box(modifier = Modifier.height(100.dp)) {
                             LazyVerticalGrid(
@@ -540,6 +1398,176 @@ fun ButtonConfigDialog(
                                         name = name,
                                         isSelected = selectedIcon == name,
                                         onClick = { selectedIcon = name },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        SectionHeader(text = s.dlgStep4Security)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                color = Color(0xFF151822),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (requireConfirmation) Color(0xFFF59E0B).copy(alpha = 0.7f) else Color(0xFF282D3E),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            requireConfirmation = !requireConfirmation
+                                            if (requireConfirmation) isPushToTalk = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = s.dlgConfirmHold,
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = s.dlgConfirmHoldDesc,
+                                            color = Color(0xFF9499B0),
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = requireConfirmation,
+                                        onCheckedChange = {
+                                            requireConfirmation = it
+                                            if (it) isPushToTalk = false
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = Color(0xFFF59E0B),
+                                        ),
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = Color(0xFF151822),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isPushToTalk) Color(0xFF00E676).copy(alpha = 0.7f) else Color(0xFF282D3E),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isPushToTalk = !isPushToTalk
+                                            if (isPushToTalk) requireConfirmation = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = s.dlgPtt,
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = s.dlgPttDesc,
+                                            color = Color(0xFF9499B0),
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = isPushToTalk,
+                                        onCheckedChange = {
+                                            isPushToTalk = it
+                                            if (it) requireConfirmation = false
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = Color(0xFF00C853),
+                                        ),
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = Color(0xFF151822),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (longPressValue.isNotBlank()) Color(0xFF38BDF8).copy(alpha = 0.7f) else Color(0xFF282D3E),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = s.dlgLongPress,
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        listOf(
+                                            Triple("Mute PC", "MEDIA_CONTROL", "VOLUME_MUTE"),
+                                            Triple("Mic TikTok", "TIKTOK_LIVE_STUDIO", "TOGGLE_MIC"),
+                                            Triple("Play/Pause", "MEDIA_CONTROL", "PLAY_PAUSE"),
+                                            Triple("Spotify Mute", "MEDIA_CONTROL", "SPOTIFY_MUTE"),
+                                            Triple(s.delete, "", ""),
+                                        ).forEach { (chipLabel, chipType, chipVal) ->
+                                            val isChipSelected = chipVal.isNotEmpty() && longPressValue == chipVal
+                                            Surface(
+                                                color = if (isChipSelected) Color(0xFF1B334D) else Color(0xFF1C202E),
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (isChipSelected) Color(0xFF38BDF8) else Color(0xFF2E364F),
+                                                ),
+                                                modifier = Modifier.clickable {
+                                                    longPressType = chipType
+                                                    longPressValue = chipVal
+                                                },
+                                            ) {
+                                                Text(
+                                                    text = chipLabel,
+                                                    color = if (chipVal.isEmpty()) Color(0xFFFF8A80) else Color.White,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    StyledInput(
+                                        value = longPressValue,
+                                        onValueChange = {
+                                            longPressValue = it
+                                            if (it.isNotBlank() && longPressType.isBlank()) {
+                                                longPressType = "MEDIA_CONTROL"
+                                            }
+                                        },
+                                        placeholder = s.dlgCommandPlaceholder,
+                                        label = if (longPressType.isBlank()) "—" else longPressType,
                                     )
                                 }
                             }
@@ -568,7 +1596,7 @@ fun ButtonConfigDialog(
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Text(
-                                text = "CANCELAR",
+                                text = s.cancel.uppercase(),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                             )
@@ -588,12 +1616,12 @@ fun ButtonConfigDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Eliminar",
+                                    contentDescription = s.delete,
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "BORRAR",
+                                    text = s.delete.uppercase(),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                 )
@@ -601,7 +1629,27 @@ fun ButtonConfigDialog(
                         }
 
                         Button(
-                            onClick = { onSave(label, selectedIcon, selectedColor, selectedType, actionValue) },
+                            onClick = {
+                                val resolvedActionValue = if (selectedType == "MULTI_ACTION" && macroSteps.isNotEmpty()) {
+                                    GsonProvider.gson.toJson(macroSteps)
+                                } else {
+                                    actionValue
+                                }
+                                onSave(
+                                    button.copy(
+                                        label = label,
+                                        iconName = selectedIcon,
+                                        backgroundColor = selectedColor,
+                                        actionType = selectedType,
+                                        actionValue = resolvedActionValue,
+                                        requireConfirmation = requireConfirmation,
+                                        isPushToTalk = isPushToTalk,
+                                        longPressActionType = longPressType.trim().takeIf { it.isNotEmpty() && longPressValue.isNotBlank() },
+                                        longPressActionValue = longPressValue.trim().takeIf { it.isNotEmpty() },
+                                        macroSteps = if (selectedType == "MULTI_ACTION") macroSteps else emptyList(),
+                                    ),
+                                )
+                            },
                             modifier = Modifier
                                 .weight(1.2f)
                                 .height(42.dp),
@@ -612,7 +1660,7 @@ fun ButtonConfigDialog(
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Text(
-                                text = "GUARDAR",
+                                text = s.save.uppercase(),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                             )

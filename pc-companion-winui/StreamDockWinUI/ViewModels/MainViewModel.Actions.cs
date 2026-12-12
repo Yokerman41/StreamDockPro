@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
+using Newtonsoft.Json;
 using StreamDockWinUI.Models;
 using StreamDockWinUI.Services;
 using Application = System.Windows.Application;
@@ -156,7 +157,7 @@ namespace StreamDockWinUI.ViewModels
             }
 
             // Si el botón aún está vacío (NONE), asignamos el ActionType base sin sobrescribir etiquetas existentes
-            if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType)))
+            if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType) || categoryTab == "MULTI_ACTION"))
             {
                 SelectedButton.ActionType = categoryTab switch
                 {
@@ -167,6 +168,100 @@ namespace StreamDockWinUI.ViewModels
             }
 
             StatusMessage = $"Categoría abierta: {categoryTab}";
+        }
+
+        private void SyncMacroStepsToActionValue()
+        {
+            if (SelectedButton == null) return;
+            var payload = SelectedButton.MacroSteps.Select(s => new
+            {
+                action_type = s.ActionType,
+                action_value = s.ActionValue,
+                delay_ms = s.DelayMs
+            }).ToList();
+            SelectedButton.ActionType = "MULTI_ACTION";
+            SelectedButton.ActionValue = JsonConvert.SerializeObject(payload);
+            HasUnsavedChanges = true;
+        }
+
+        [RelayCommand]
+        public void AddMacroStep()
+        {
+            if (SelectedButton == null) return;
+            var val = NewMacroStepValue?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(val))
+            {
+                StatusMessage = "⚠️ Escribe un comando o valor para el paso de la macro";
+                return;
+            }
+            SelectedButton.MacroSteps.Add(new MacroStepModel
+            {
+                ActionType = string.IsNullOrWhiteSpace(NewMacroStepType) ? "MEDIA_CONTROL" : NewMacroStepType,
+                ActionValue = val,
+                DelayMs = Math.Clamp(NewMacroStepDelayMs, 0, 60000)
+            });
+            if (string.IsNullOrWhiteSpace(SelectedButton.Label))
+            {
+                SelectedButton.Label = "Multi-Acción";
+                SelectedButton.IconName = "stream";
+                SelectedButton.BackgroundColor = "#5E5CE6";
+            }
+            SyncMacroStepsToActionValue();
+            NewMacroStepValue = string.Empty;
+            StatusMessage = $"⚡ Paso #{SelectedButton.MacroSteps.Count} añadido a la Multi-Acción";
+        }
+
+        [RelayCommand]
+        public void RemoveMacroStep(MacroStepModel? step)
+        {
+            if (SelectedButton == null || step == null) return;
+            SelectedButton.MacroSteps.Remove(step);
+            SyncMacroStepsToActionValue();
+            StatusMessage = $"🗑️ Paso eliminado ({SelectedButton.MacroSteps.Count} pasos restantes)";
+        }
+
+        [RelayCommand]
+        public void ApplyMacroTemplate(string? templateId)
+        {
+            if (SelectedButton == null || string.IsNullOrWhiteSpace(templateId)) return;
+            SelectedButton.MacroSteps.Clear();
+            SelectedButton.IconImage = null;
+            switch (templateId)
+            {
+                case "GO_LIVE_MODE":
+                    SelectedButton.Label = "Modo Stream";
+                    SelectedButton.IconName = "stream";
+                    SelectedButton.BackgroundColor = "#FE2C55";
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "OBS_SCENE_SWITCH", ActionValue = "Escena Principal", DelayMs = 200 });
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "MEDIA_CONTROL", ActionValue = "SPOTIFY_MUTE", DelayMs = 150 });
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "TIKTOK_LIVE_STUDIO", ActionValue = "TOGGLE_MIC", DelayMs = 150 });
+                    break;
+                case "QUICK_BRB":
+                    SelectedButton.Label = "Pausa BRB";
+                    SelectedButton.IconName = "mute";
+                    SelectedButton.BackgroundColor = "#FF9F0A";
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "MEDIA_CONTROL", ActionValue = "VOLUME_MUTE", DelayMs = 120 });
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "TIKTOK_LIVE_STUDIO", ActionValue = "TOGGLE_MIC", DelayMs = 120 });
+                    break;
+                case "LAUNCH_MUSIC":
+                    SelectedButton.Label = "Música ON";
+                    SelectedButton.IconName = "play";
+                    SelectedButton.BackgroundColor = "#1DB954";
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "MEDIA_CONTROL", ActionValue = "SPOTIFY_OPEN", DelayMs = 600 });
+                    SelectedButton.MacroSteps.Add(new MacroStepModel { ActionType = "MEDIA_CONTROL", ActionValue = "SPOTIFY_PLAY_PAUSE", DelayMs = 150 });
+                    break;
+            }
+            SyncMacroStepsToActionValue();
+            StatusMessage = $"⚡ Plantilla Multi-Acción '{SelectedButton.Label}' cargada ({SelectedButton.MacroSteps.Count} pasos)";
+        }
+
+        [RelayCommand]
+        public void ClearLongPressAction()
+        {
+            if (SelectedButton == null) return;
+            SelectedButton.LongPressActionType = null;
+            SelectedButton.LongPressActionValue = null;
+            StatusMessage = "✓ Acción secundaria eliminada";
         }
 
         [RelayCommand]
@@ -188,6 +283,51 @@ namespace StreamDockWinUI.ViewModels
             SelectedButton.IconImage = null;
             SelectedButton.BackgroundColor = "#4F46E5";
             StatusMessage = $"📄 Botón configurado para ir a la página '{targetProfile.Name}'";
+        }
+
+        [RelayCommand]
+        public void SelectAppPanel(string? panelId)
+        {
+            if (SelectedButton == null || string.IsNullOrWhiteSpace(panelId)) return;
+            var normalized = panelId.Trim().ToUpperInvariant();
+            SelectedButton.ActionType = "NAVIGATE";
+            SelectedButton.ActionValue = normalized;
+            SelectedButton.IconImage = null;
+            SelectedButton.RequireConfirmation = false;
+
+            switch (normalized)
+            {
+                case "PANEL:QUICK_DECK":
+                    SelectedButton.Label = "Quick Deck";
+                    SelectedButton.IconName = "apps";
+                    SelectedButton.BackgroundColor = "#2196F3";
+                    StatusMessage = "⚡ Botón configurado para abrir el panel Quick Deck en la app";
+                    break;
+                case "PANEL:PC_MONITOR":
+                    SelectedButton.Label = "Monitor PC";
+                    SelectedButton.IconName = "computer";
+                    SelectedButton.BackgroundColor = "#10B981";
+                    StatusMessage = "📊 Botón configurado para abrir el Monitor de PC en la app";
+                    break;
+                case "PANEL:OBS_STUDIO":
+                    SelectedButton.Label = "Panel OBS";
+                    SelectedButton.IconName = "tv";
+                    SelectedButton.BackgroundColor = "#4F46E5";
+                    StatusMessage = "🎥 Botón configurado para abrir el panel OBS Studio en la app";
+                    break;
+                case "PANEL:TIKTOK_LIVE":
+                    SelectedButton.Label = "TikTok LIVE";
+                    SelectedButton.IconName = "stream";
+                    SelectedButton.BackgroundColor = "#FE2C55";
+                    StatusMessage = "📱 Botón configurado para abrir el panel TikTok LIVE en la app";
+                    break;
+                default:
+                    SelectedButton.Label = "Panel App";
+                    SelectedButton.IconName = "apps";
+                    SelectedButton.BackgroundColor = "#4F46E5";
+                    StatusMessage = $"📱 Botón configurado para abrir {normalized} en la app";
+                    break;
+            }
         }
 
         [RelayCommand]
@@ -311,6 +451,7 @@ namespace StreamDockWinUI.ViewModels
             SelectedButton.IconName = item.ButtonIconName;
             SelectedButton.IconImage = null;
             SelectedButton.BackgroundColor = item.ButtonBgColor;
+            SelectedButton.RequireConfirmation = ButtonModel.IsDestructiveAction("TIKTOK_LIVE_STUDIO", item.ActionValue);
 
             StatusMessage = $"✓ TikTok LIVE seleccionado: {item.Title} ({item.Subtitle})";
         }
@@ -325,6 +466,7 @@ namespace StreamDockWinUI.ViewModels
             SelectedButton.Label = item.ButtonLabel;
             SelectedButton.IconName = item.ButtonIconName;
             SelectedButton.BackgroundColor = item.ButtonBgColor;
+            SelectedButton.RequireConfirmation = ButtonModel.IsDestructiveAction("OBS_SCENE_SWITCH", item.ActionValue);
 
             StatusMessage = $"✓ OBS seleccionado: {item.Title} ({item.Subtitle})";
         }
@@ -640,11 +782,17 @@ namespace StreamDockWinUI.ViewModels
                 };
             }
 
+            SelectedButton.RequireConfirmation = ButtonModel.IsDestructiveAction(SelectedButton.ActionType, SelectedButton.ActionValue);
+
             RefreshProfileVolumeBarsState();
             if (presetValue is "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY")
             {
                 _ = SaveButtonConfiguration();
                 StatusMessage = $"🎚️ Barra deslizante '{SelectedButton.Label}' agregada al espacio de volumen del perfil";
+            }
+            else if (SelectedButton.RequireConfirmation)
+            {
+                StatusMessage = $"🔒 Acción sensible seleccionada: {SelectedButton.Label} (protección 1.2s activada)";
             }
             else
             {
@@ -687,9 +835,16 @@ namespace StreamDockWinUI.ViewModels
             {
                 if (SelectedButton.ActionType == "NAVIGATE")
                 {
+                    var navTarget = SelectedButton.ActionValue.Trim();
+                    if (navTarget.StartsWith("PANEL:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        StatusMessage = $"📱 '{navTarget}' se abre directamente en la app Android al pulsar la tecla";
+                        return;
+                    }
+
                     var targetProfile = Profiles.FirstOrDefault(p =>
-                        string.Equals(p.Id, SelectedButton.ActionValue.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(p.Name, SelectedButton.ActionValue.Trim(), StringComparison.OrdinalIgnoreCase));
+                        string.Equals(p.Id, navTarget, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Name, navTarget, StringComparison.OrdinalIgnoreCase));
                     if (targetProfile != null)
                     {
                         SelectedProfile = targetProfile;
@@ -734,8 +889,16 @@ namespace StreamDockWinUI.ViewModels
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     payload = new
                     {
+                        profile_id = SelectedButton.ProfileId,
+                        position = SelectedButton.Position,
                         action_type = SelectedButton.ActionType,
-                        action_value = SelectedButton.ActionValue
+                        action_value = SelectedButton.ActionValue,
+                        macro_steps = SelectedButton.MacroSteps.Select(s => new
+                        {
+                            action_type = s.ActionType,
+                            action_value = s.ActionValue,
+                            delay_ms = s.DelayMs
+                        }).ToList()
                     }
                 };
 
@@ -832,7 +995,17 @@ namespace StreamDockWinUI.ViewModels
                         action_type = SelectedButton.ActionType,
                         action_value = SelectedButton.ActionValue,
                         background_color = SelectedButton.BackgroundColor,
-                        icon_name = SelectedButton.IconName
+                        icon_name = SelectedButton.IconName,
+                        require_confirmation = SelectedButton.RequireConfirmation,
+                        is_push_to_talk = SelectedButton.IsPushToTalk,
+                        long_press_action_type = SelectedButton.LongPressActionType,
+                        long_press_action_value = SelectedButton.LongPressActionValue,
+                        macro_steps = SelectedButton.MacroSteps.Select(s => new
+                        {
+                            action_type = s.ActionType,
+                            action_value = s.ActionValue,
+                            delay_ms = s.DelayMs
+                        }).ToList()
                     }
                 }
             };
@@ -841,6 +1014,7 @@ namespace StreamDockWinUI.ViewModels
             {
                 RefreshProfileVolumeBarsState();
                 await _webSocketService.SendMessageAsync(syncPayload);
+                HasUnsavedChanges = false;
                 StatusMessage = $"✓ Botón #{SelectedButton.Position + 1} guardado y sincronizado";
             }
             catch (Exception ex)
@@ -850,55 +1024,182 @@ namespace StreamDockWinUI.ViewModels
         }
 
         [RelayCommand]
+        public void CopyButton(ButtonModel? target)
+        {
+            var src = target ?? SelectedButton;
+            if (src == null || !src.IsConfigured)
+            {
+                StatusMessage = "⚠️ Selecciona una tecla configurada para copiar";
+                return;
+            }
+
+            _clipboardButton = new ButtonModel(src.Position, src.Label)
+            {
+                IconName = src.IconName,
+                IconImage = src.IconImage,
+                BackgroundColor = src.BackgroundColor,
+                ActionType = src.ActionType,
+                ActionValue = src.ActionValue,
+                RequireConfirmation = src.RequireConfirmation,
+                IsPushToTalk = src.IsPushToTalk,
+                LongPressActionType = src.LongPressActionType,
+                LongPressActionValue = src.LongPressActionValue,
+            };
+            foreach (var st in src.MacroSteps)
+            {
+                _clipboardButton.MacroSteps.Add(new MacroStepModel
+                {
+                    ActionType = st.ActionType,
+                    ActionValue = st.ActionValue,
+                    DelayMs = st.DelayMs
+                });
+            }
+            OnPropertyChanged(nameof(HasClipboardButton));
+            StatusMessage = $"📋 Tecla '{(string.IsNullOrWhiteSpace(src.Label) ? $"#{src.Position + 1}" : src.Label)}' copiada (Ctrl+V para pegar)";
+        }
+
+        [RelayCommand]
+        public async Task PasteButton(ButtonModel? target)
+        {
+            var dest = target ?? SelectedButton;
+            if (dest == null || _clipboardButton == null)
+            {
+                StatusMessage = "⚠️ No hay ninguna tecla copiada en el portapapeles";
+                return;
+            }
+
+            SelectButton(dest);
+            dest.Label = _clipboardButton.Label;
+            dest.IconName = _clipboardButton.IconName;
+            dest.IconImage = _clipboardButton.IconImage;
+            dest.BackgroundColor = _clipboardButton.BackgroundColor;
+            dest.ActionType = _clipboardButton.ActionType;
+            dest.ActionValue = _clipboardButton.ActionValue;
+            dest.RequireConfirmation = _clipboardButton.RequireConfirmation;
+            dest.IsPushToTalk = _clipboardButton.IsPushToTalk;
+            dest.LongPressActionType = _clipboardButton.LongPressActionType;
+            dest.LongPressActionValue = _clipboardButton.LongPressActionValue;
+            dest.MacroSteps.Clear();
+            foreach (var st in _clipboardButton.MacroSteps)
+            {
+                dest.MacroSteps.Add(new MacroStepModel
+                {
+                    ActionType = st.ActionType,
+                    ActionValue = st.ActionValue,
+                    DelayMs = st.DelayMs
+                });
+            }
+            SelectedCategoryTab = InferCategoryTab(dest);
+            await SaveButtonConfiguration();
+            StatusMessage = $"📥 Tecla pegada en posición #{dest.Position + 1}";
+        }
+
+        [RelayCommand]
+        public async Task DuplicateButton(ButtonModel? target)
+        {
+            var src = target ?? SelectedButton;
+            if (src == null || !src.IsConfigured) return;
+
+            var emptySlot = _allButtons
+                .Where(b => b.ProfileId == src.ProfileId)
+                .OrderBy(b => b.Position)
+                .FirstOrDefault(b => !b.IsConfigured);
+
+            if (emptySlot == null)
+            {
+                StatusMessage = "⚠️ No hay ranuras vacías en este perfil para duplicar";
+                return;
+            }
+
+            emptySlot.Label = src.Label;
+            emptySlot.IconName = src.IconName;
+            emptySlot.IconImage = src.IconImage;
+            emptySlot.BackgroundColor = src.BackgroundColor;
+            emptySlot.ActionType = src.ActionType;
+            emptySlot.ActionValue = src.ActionValue;
+            emptySlot.RequireConfirmation = src.RequireConfirmation;
+            emptySlot.IsPushToTalk = src.IsPushToTalk;
+            emptySlot.LongPressActionType = src.LongPressActionType;
+            emptySlot.LongPressActionValue = src.LongPressActionValue;
+            emptySlot.MacroSteps.Clear();
+            foreach (var st in src.MacroSteps)
+            {
+                emptySlot.MacroSteps.Add(new MacroStepModel
+                {
+                    ActionType = st.ActionType,
+                    ActionValue = st.ActionValue,
+                    DelayMs = st.DelayMs
+                });
+            }
+
+            SelectButton(emptySlot);
+            await SaveButtonConfiguration();
+            StatusMessage = $"📑 Tecla duplicada en posición #{emptySlot.Position + 1}";
+        }
+
+        [RelayCommand]
+        public async Task TestSpecificButton(ButtonModel? target)
+        {
+            if (target != null) SelectButton(target);
+            await ExecuteSelectedAction();
+        }
+
+        [RelayCommand]
+        public void StartMoveSpecificButton(ButtonModel? target)
+        {
+            StartMoveButton(target ?? SelectedButton);
+        }
+
+        [RelayCommand]
+        public async Task DeleteSpecificButton(ButtonModel? target)
+        {
+            if (target != null) SelectButton(target);
+            await DeleteButtonConfiguration();
+        }
+
+        [RelayCommand]
         public async Task DeleteButtonConfiguration()
         {
             if (SelectedButton == null) return;
 
-            var profileId = SelectedButton.ProfileId;
-            var removedPosition = SelectedButton.Position;
+            var target = SelectedButton;
+            var removedPosition = target.Position;
 
-            // Compactar todos los botones configurados del perfil para que no queden huecos
-            var configuredInProfile = _allButtons
-                .Where(b => b.ProfileId == profileId && b.Position != removedPosition && b.IsConfigured)
-                .OrderBy(b => b.Position)
-                .ToList();
+            // Borrado no destructivo: vacía solo esta ranura manteniendo intactas las posiciones de los demás botones
+            ClearButtonInPlace(target);
+            HasUnsavedChanges = false;
+            RefreshProfileVolumeBarsState();
 
-            _allButtons.RemoveAll(b => b.ProfileId == profileId);
-
-            for (int pos = 0; pos < 20; pos++)
+            var syncPayload = new
             {
-                if (pos < configuredInProfile.Count)
+                type = "db_sync",
+                uuid = SelectedClientUuid,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                payload = new
                 {
-                    var item = configuredInProfile[pos];
-                    item.Position = pos;
-                    item.Id = $"btn-{profileId}-{pos}";
-                    _allButtons.Add(item);
-                }
-                else
-                {
-                    _allButtons.Add(new ButtonModel(pos, "")
+                    action = "delete_button",
+                    button = new
                     {
-                        Id = $"btn-{profileId}-{pos}",
-                        ProfileId = profileId,
-                        ActionType = "NONE",
-                        ActionValue = "",
-                        BackgroundColor = "#1E1E2E",
-                        IconName = "none",
-                        IconImage = null
-                    });
+                        id = target.Id,
+                        profile_id = target.ProfileId,
+                        position = target.Position,
+                        label = "",
+                        action_type = "NONE",
+                        action_value = "",
+                        background_color = "#1E1E2E",
+                        icon_name = "none"
+                    }
                 }
-            }
-
-            UpdateVisibleButtons();
+            };
 
             try
             {
-                await SyncFullWorkspace();
-                StatusMessage = $"🗑️ Botón #{removedPosition + 1} eliminado y cuadrícula reacomodada";
+                await _webSocketService.SendMessageAsync(syncPayload);
+                StatusMessage = $"🗑️ Ranura #{removedPosition + 1} vaciada (los demás botones mantienen su posición)";
             }
             catch (Exception ex)
             {
-                StatusMessage = $"Error al eliminar botón: {ex.Message}";
+                StatusMessage = $"Error al vaciar ranura: {ex.Message}";
             }
         }
     }

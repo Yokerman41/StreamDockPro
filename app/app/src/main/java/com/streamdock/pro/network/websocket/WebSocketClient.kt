@@ -84,6 +84,7 @@ class WebSocketClient(
         }
         val payload = JsonObject().apply {
             addProperty("display_name", "$manufacturer ${Build.MODEL}")
+            addProperty("lang", Locale.getDefault().language.lowercase(Locale.ROOT))
             val trimmedPin = pairingPin.trim()
             if (trimmedPin.isNotEmpty()) {
                 addProperty("pin", trimmedPin)
