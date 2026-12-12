@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.websocket.WebSocketClient
+import com.streamdock.pro.ui.theme.LocalStreamDockColors
 
 @Composable
 fun ApplicationsScreen(
@@ -71,7 +72,7 @@ fun ApplicationsScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0F14)),
+            .background(LocalStreamDockColors.current.deckWellBg),
     ) {
         val isWide = this.maxWidth >= 560.dp
 

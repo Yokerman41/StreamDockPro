@@ -33,15 +33,21 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.LaunchedEffect
@@ -71,34 +77,179 @@ import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Button as ButtonModel
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
+import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
+import com.streamdock.pro.network.websocket.WebSocketClient
+import com.streamdock.pro.ui.i18n.LocalAppStrings
+import com.streamdock.pro.ui.theme.LocalStreamDockColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val SLIDER_REMOTE_SYNC_GRACE_MS = 400L
 
+private data class TileLiveTally(
+    val isActive: Boolean = false,
+    val isMuted: Boolean = false,
+    val isLive: Boolean = false,
+)
+
+private fun resolveLiveTally(
+    button: ButtonModel?,
+    audioState: AudioState?,
+    voicemeeterState: VoicemeeterState?,
+    tiktokState: TikTokLiveStudioState?,
+): TileLiveTally {
+    if (button == null || button.actionType.isBlank() || button.actionType == "NONE") {
+        return TileLiveTally()
+    }
+    val type = button.actionType.uppercase()
+    val value = button.actionValue.trim()
+    val upperVal = value.uppercase()
+
+    // 1. Audio PC & Spotify
+    if (type == "MEDIA_CONTROL") {
+        if (upperVal == "VOLUME_MUTE") {
+            return TileLiveTally(isMuted = audioState?.pcMuted == true)
+        }
+        if (upperVal == "SPOTIFY_MUTE") {
+            return TileLiveTally(isMuted = audioState?.spotifyMuted == true)
+        }
+    }
+
+    // 2. TikTok LIVE Studio
+    if (type == "TIKTOK_LIVE_STUDIO" && tiktokState != null && tiktokState.connected) {
+        return when {
+            upperVal == "LIVE_START_END" -> TileLiveTally(isLive = tiktokState.streamStatus == 1)
+            upperVal == "TOGGLE_RECORD" -> TileLiveTally(isLive = tiktokState.recording)
+            upperVal == "TOGGLE_MIC" -> TileLiveTally(isMuted = tiktokState.micMuted)
+            upperVal == "TOGGLE_AUDIO" -> TileLiveTally(isMuted = tiktokState.audioMuted)
+            upperVal.startsWith("SWITCH_SCENE:") -> {
+                val sceneName = value.substringAfter(":").trim()
+                val active = !tiktokState.activeScene.isNullOrBlank() &&
+                    tiktokState.activeScene.equals(sceneName, ignoreCase = true)
+                TileLiveTally(isActive = active)
+            }
+            upperVal.startsWith("TOGGLE_SOURCE:") -> {
+                val sourceId = value.substringAfter(":").trim()
+                val source = tiktokState.scenes
+                    .asSequence()
+                    .flatMap { it.sources.asSequence() }
+                    .firstOrNull { it.value.equals(sourceId, ignoreCase = true) || it.label.equals(sourceId, ignoreCase = true) }
+                TileLiveTally(isActive = source?.visible == true)
+            }
+            else -> TileLiveTally()
+        }
+    }
+
+    // 3. Voicemeeter Banana
+    val isVm = type == "VOICEMEETER" || type == "VOICEMEETER_CONTROL" ||
+        upperVal.startsWith("VOICEMEETER_") || upperVal.startsWith("VM_")
+    if (isVm && voicemeeterState != null && voicemeeterState.connected) {
+        when {
+            upperVal.startsWith("VOICEMEETER_OUTPUT_") -> {
+                val busIdx = when (upperVal.removePrefix("VOICEMEETER_OUTPUT_")) {
+                    "A1" -> 0
+                    "A2" -> 1
+                    "A3" -> 2
+                    "B1" -> 3
+                    "B2" -> 4
+                    else -> -1
+                }
+                val bus = voicemeeterState.buses.firstOrNull { it.index == busIdx }
+                if (bus != null) return TileLiveTally(isMuted = bus.mute, isActive = !bus.mute)
+            }
+            upperVal.startsWith("VOICEMEETER_TOGGLE:") -> {
+                val param = value.substringAfter(":").trim()
+                val stripMatch = Regex("""Strip\[(\d+)]\.(\w+)""", RegexOption.IGNORE_CASE).find(param)
+                if (stripMatch != null) {
+                    val idx = stripMatch.groupValues[1].toIntOrNull() ?: -1
+                    val field = stripMatch.groupValues[2].uppercase()
+                    val strip = voicemeeterState.strips.firstOrNull { it.index == idx }
+                    if (strip != null) {
+                        return when (field) {
+                            "MUTE" -> TileLiveTally(isMuted = strip.mute)
+                            "SOLO" -> TileLiveTally(isActive = strip.solo)
+                            "MONO" -> TileLiveTally(isActive = strip.mono)
+                            "A1" -> TileLiveTally(isActive = strip.a1)
+                            "A2" -> TileLiveTally(isActive = strip.a2)
+                            "A3" -> TileLiveTally(isActive = strip.a3)
+                            "B1" -> TileLiveTally(isActive = strip.b1)
+                            "B2" -> TileLiveTally(isActive = strip.b2)
+                            else -> TileLiveTally()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return TileLiveTally(isActive = button.isActiveState)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GridScreen(
     workspace: Workspace?,
+    connectionState: WebSocketClient.ConnectionState = WebSocketClient.ConnectionState.CONNECTED,
     isLandscape: Boolean = false,
     isEditMode: Boolean = false,
     isConsoleMode: Boolean = false,
     audioState: AudioState? = null,
     voicemeeterState: VoicemeeterState? = null,
+    obsScenes: List<String> = emptyList(),
+    onFetchObsScenes: () -> Unit = {},
+    tiktokState: TikTokLiveStudioState? = null,
+    onFetchTikTokState: () -> Unit = {},
+    actionResultFlow: SharedFlow<ActionResultEvent>? = null,
     onButtonPress: (position: Int) -> Unit,
+    onButtonPushToTalk: (position: Int, isDown: Boolean) -> Unit = { _, _ -> },
+    onButtonLongPressAction: (position: Int) -> Unit = {},
     onCreatePage: (String, Int, Int) -> Unit,
     onSelectPage: (String) -> Unit,
     onUpdateButton: (profileId: String, position: Int, label: String, icon: String, color: String, type: String, value: String) -> Unit,
+    onUpdateButtonModel: (ButtonModel) -> Unit = {},
+    onToggleProfileVolumeDock: (profileId: String, isPc: Boolean) -> Unit = { _, _ -> },
     onDeleteButton: (profileId: String, position: Int) -> Unit,
     onMoveButton: (profileId: String, fromPosition: Int, toPosition: Int) -> Unit,
+    onDuplicateButton: (profileId: String, fromPosition: Int) -> Unit = { _, _ -> },
     onQuickAction: (actionType: String, actionValue: String) -> Unit = { _, _ -> },
 ) {
     var showNamingDialog by remember { mutableStateOf(value = false) }
     var selectedButtonForConfig by remember { mutableStateOf<ButtonModel?>(null) }
+    var quickMenuButton by remember { mutableStateOf<ButtonModel?>(null) }
     var movingFromPosition by remember(workspace?.activeProfileId) { mutableStateOf<Int?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    val tileFeedbackByPos = remember { mutableStateMapOf<Int, TileFeedback>() }
+    var feedbackBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val isOffline = connectionState != WebSocketClient.ConnectionState.CONNECTED
+    val s = LocalAppStrings.current
+
+    LaunchedEffect(actionResultFlow) {
+        actionResultFlow?.collect { event ->
+            val pos = event.position
+            if (pos != null) {
+                tileFeedbackByPos[pos] = if (event.ok) TileFeedback.SUCCESS else TileFeedback.ERROR
+                coroutineScope.launch {
+                    delay(550L)
+                    tileFeedbackByPos.remove(pos)
+                }
+            }
+            if (!event.ok && !event.message.isNullOrBlank()) {
+                feedbackBanner = false to event.message
+                coroutineScope.launch {
+                    delay(2600L)
+                    if (feedbackBanner?.second == event.message) {
+                        feedbackBanner = null
+                    }
+                }
+            }
+        }
+    }
 
     var pcVolumePercent by rememberSaveable { mutableIntStateOf(80) }
     var spotifyVolumePercent by rememberSaveable { mutableIntStateOf(85) }
@@ -178,9 +329,13 @@ fun GridScreen(
         ButtonConfigDialog(
             button = button,
             availableProfiles = workspace?.profiles.orEmpty(),
+            obsScenes = obsScenes,
+            tiktokState = tiktokState,
+            onFetchObsScenes = onFetchObsScenes,
+            onFetchTikTokState = onFetchTikTokState,
             onDismiss = { selectedButtonForConfig = null },
-            onSave = { label, icon, color, type, value ->
-                onUpdateButton(button.profileId, button.position, label, icon, color, type, value)
+            onSave = { updatedButton ->
+                onUpdateButtonModel(updatedButton)
                 selectedButtonForConfig = null
             },
             onDelete = {
@@ -190,13 +345,89 @@ fun GridScreen(
         )
     }
 
+    quickMenuButton?.let { btn ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val hasAction = btn.actionType.isNotBlank() && btn.actionType != "NONE"
+        val titleText = btn.label.ifBlank { "#${btn.position + 1}" }
+        val cSheet = LocalStreamDockColors.current
+        ModalBottomSheet(
+            onDismissRequest = { quickMenuButton = null },
+            sheetState = sheetState,
+            containerColor = cSheet.cardBg,
+            contentColor = cSheet.textPrimary,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "$titleText  •  ${s.quickMenuPosition}${btn.position + 1}",
+                    color = Color(0xFF38BDF8),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                QuickMenuActionRow(
+                    icon = Icons.Default.Edit,
+                    label = if (hasAction) s.quickMenuEdit else s.quickMenuConfigure,
+                    tint = Color(0xFF38BDF8),
+                    onClick = {
+                        quickMenuButton = null
+                        selectedButtonForConfig = btn
+                    },
+                )
+                if (hasAction) {
+                    QuickMenuActionRow(
+                        icon = Icons.Default.PlayArrow,
+                        label = s.quickMenuTest,
+                        tint = Color(0xFF00E676),
+                        onClick = {
+                            quickMenuButton = null
+                            onButtonPress(btn.position)
+                        },
+                    )
+                    QuickMenuActionRow(
+                        icon = Icons.Default.OpenWith,
+                        label = s.quickMenuMove,
+                        tint = Color(0xFFF59E0B),
+                        onClick = {
+                            quickMenuButton = null
+                            movingFromPosition = btn.position
+                        },
+                    )
+                    QuickMenuActionRow(
+                        icon = Icons.Default.ContentCopy,
+                        label = s.quickMenuDuplicate,
+                        tint = Color(0xFFA855F7),
+                        onClick = {
+                            quickMenuButton = null
+                            onDuplicateButton(btn.profileId, btn.position)
+                        },
+                    )
+                    QuickMenuActionRow(
+                        icon = Icons.Default.Delete,
+                        label = s.quickMenuClear,
+                        tint = Color(0xFFFF453A),
+                        onClick = {
+                            quickMenuButton = null
+                            onDeleteButton(btn.profileId, btn.position)
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    val cDeck = LocalStreamDockColors.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0F14))
+            .background(cDeck.deckWellBg)
             .padding(
                 horizontal = if (isLandscape) 12.dp else 10.dp,
-                vertical = if (isConsoleMode) 6.dp else if (isLandscape) 4.dp else 8.dp,
+                vertical = if (isConsoleMode) 6.dp else if (isLandscape) 5.dp else 8.dp,
             ),
     ) {
         if (workspace != null && workspace.profiles.isNotEmpty()) {
@@ -250,20 +481,15 @@ fun GridScreen(
                     }
                 }
 
-                val findEmptyOrLastSlot: () -> Int = {
-                    val total = (currentProfile.gridRows * currentProfile.gridCols).coerceAtLeast(1)
-                    (0 until total).firstOrNull { pos ->
-                        val b = currentProfileButtons[pos]
-                        b == null || b.actionType.isBlank() || b.actionType == "NONE"
-                    } ?: (total - 1)
-                }
+                val hasPcDock = currentProfile.showPcVolumeDock || activePcSliderBtn != null
+                val hasSpotifyDock = currentProfile.showSpotifyVolumeDock || activeSpotifySliderBtn != null
 
                 PageSelector(
                     profiles = profiles,
                     activeProfileId = currentProfile.id,
                     compact = isLandscape,
-                    hasPcVolumeBar = activePcSliderBtn != null,
-                    hasSpotifyVolumeBar = activeSpotifySliderBtn != null,
+                    hasPcVolumeBar = hasPcDock,
+                    hasSpotifyVolumeBar = hasSpotifyDock,
                     onSelectPage = { profileId ->
                         movingFromPosition = null
                         val idx = profiles.indexOfFirst { it.id == profileId }
@@ -274,38 +500,34 @@ fun GridScreen(
                     },
                     onAddClick = { showNamingDialog = true },
                     onTogglePcVolumeBar = {
-                        if (activePcSliderBtn != null) {
-                            onDeleteButton(currentProfile.id, activePcSliderBtn.position)
-                        } else {
-                            val slot = findEmptyOrLastSlot()
-                            onUpdateButton(
-                                currentProfile.id,
-                                slot,
-                                "Barra Vol. PC",
-                                "vol_up",
-                                "#7C3AED",
-                                "MEDIA_CONTROL",
-                                "VOLUME_SLIDER_PC",
-                            )
-                        }
+                        onToggleProfileVolumeDock(currentProfile.id, true)
                     },
                     onToggleSpotifyVolumeBar = {
-                        if (activeSpotifySliderBtn != null) {
-                            onDeleteButton(currentProfile.id, activeSpotifySliderBtn.position)
-                        } else {
-                            val slot = findEmptyOrLastSlot()
-                            onUpdateButton(
-                                currentProfile.id,
-                                slot,
-                                "Barra Spotify",
-                                "vol_up",
-                                "#1DB954",
-                                "MEDIA_CONTROL",
-                                "VOLUME_SLIDER_SPOTIFY",
-                            )
-                        }
+                        onToggleProfileVolumeDock(currentProfile.id, false)
                     },
                 )
+            }
+
+            // Banner de Error / Offline discreto
+            feedbackBanner?.let { (ok, msg) ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    color = if (ok) Color(0xFF10281E) else Color(0xFF2B1218),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (ok) Color(0xFF00E676).copy(alpha = 0.6f) else Color(0xFFFF453A).copy(alpha = 0.65f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (ok) "✓ $msg" else "⚠️ $msg",
+                        color = if (ok) Color(0xFF69F0AE) else Color(0xFFFF8A80),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
 
             // Banner de Modo Edición rápida
@@ -318,7 +540,7 @@ fun GridScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "✏️ Modo Edición: toca cualquier tecla o barra de volumen para configurarla",
+                        text = s.editBanner,
                         color = Color(0xFFFBBF24),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -353,7 +575,7 @@ fun GridScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Moviendo tecla #${fromPos + 1}: toca la casilla destino",
+                                text = "${s.movingBannerPrefix}${fromPos + 1}${s.movingBannerSuffix}",
                                 color = Color(0xFF00E676),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -365,7 +587,7 @@ fun GridScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Cancelar mover",
+                                contentDescription = s.cancel,
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -402,7 +624,9 @@ fun GridScreen(
                             it.actionValue.equals("VOLUME_SLIDER_SPOTIFY", ignoreCase = true)
                     }
                 }
-                val hasVolumeBarSpace = pcVolumeSliderButton != null || spotifyVolumeSliderButton != null
+                val showPcDock = pageProfile.showPcVolumeDock || pcVolumeSliderButton != null
+                val showSpotifyDock = pageProfile.showSpotifyVolumeDock || spotifyVolumeSliderButton != null
+                val hasVolumeBarSpace = showPcDock || showSpotifyDock
 
                 val rawRows = pageProfile.gridRows.coerceAtLeast(1)
                 val rawCols = pageProfile.gridCols.coerceAtLeast(1)
@@ -448,6 +672,12 @@ fun GridScreen(
                                 val isSpotifySliderTile = button?.actionValue.equals("VOLUME_SLIDER_SPOTIFY", ignoreCase = true)
                                 val isVmSliderTile = button?.actionValue?.startsWith("VOLUME_SLIDER_VM_", ignoreCase = true) == true
                                 val vmActionKey = button?.actionValue.orEmpty()
+                                val liveTally = resolveLiveTally(button, audioState, voicemeeterState, tiktokState)
+
+                                val hasSecondaryAction = !button?.longPressActionType.isNullOrBlank() &&
+                                    button?.longPressActionType != "NONE" &&
+                                    !button?.longPressActionValue.isNullOrBlank()
+                                val isMultiActionBtn = button?.actionType.equals("MULTI_ACTION", ignoreCase = true)
 
                                 ButtonTile(
                                     position = index,
@@ -458,7 +688,15 @@ fun GridScreen(
                                     fontSize = button?.fontSize,
                                     actionType = button?.actionType,
                                     actionValue = button?.actionValue,
-                                    isActive = button?.isActiveState ?: false,
+                                    isActive = liveTally.isActive,
+                                    isMutedState = liveTally.isMuted,
+                                    isLiveState = liveTally.isLive,
+                                    requireConfirmation = button?.requireConfirmation == true,
+                                    isPushToTalk = button?.isPushToTalk == true,
+                                    hasLongPressAction = hasSecondaryAction,
+                                    isMultiAction = isMultiActionBtn,
+                                    feedbackStatus = tileFeedbackByPos[index],
+                                    isOffline = isOffline,
                                     isEditMode = isEditMode,
                                     isMovingSource = isBeingMoved,
                                     isMoveDestinationCandidate = isMoveTarget,
@@ -474,6 +712,22 @@ fun GridScreen(
                                         isSpotifySliderTile -> { pct, final -> updateSpotifyVolume(pct, final) }
                                         isVmSliderTile -> { pct, final -> updateVmVolume(vmActionKey, pct, final) }
                                         else -> null
+                                    },
+                                    onPushToTalkChange = if (button?.isPushToTalk == true) {
+                                        { isDown -> onButtonPushToTalk(index, isDown) }
+                                    } else {
+                                        null
+                                    },
+                                    onRequireConfirmHint = {
+                                        val labelName = button?.label.orEmpty().ifBlank { "#${index + 1}" }
+                                        val hintMsg = "${s.holdConfirmHintPrefix}: '$labelName'"
+                                        feedbackBanner = false to hintMsg
+                                        coroutineScope.launch {
+                                            delay(2200L)
+                                            if (feedbackBanner?.second == hintMsg) {
+                                                feedbackBanner = null
+                                            }
+                                        }
                                     },
                                     onClick = {
                                         val fromPos = movingFromPosition
@@ -501,8 +755,10 @@ fun GridScreen(
                                             movingFromPosition = null
                                         } else if (isEditMode) {
                                             movingFromPosition = index
+                                        } else if (hasSecondaryAction) {
+                                            onButtonLongPressAction(index)
                                         } else {
-                                            selectedButtonForConfig = button ?: ButtonModel(
+                                            quickMenuButton = button ?: ButtonModel(
                                                 id = "btn-${pageProfile.id}-$index",
                                                 profileId = pageProfile.id,
                                                 position = index,
@@ -513,20 +769,16 @@ fun GridScreen(
                                             )
                                         }
                                     },
-                                    onStartMove = {
-                                        selectedButtonForConfig = null
-                                        movingFromPosition = index
-                                    },
                                 )
                             }
                         }
                     }
 
-                    // ESPACIO DEDICADO DE BARRAS DE VOLUMEN DENTRO DEL PERFIL
+                    // ESPACIO DEDICADO DE BARRAS DE VOLUMEN DENTRO DEL PERFIL (DESACOPLADO DE LA CUADRÍCULA)
                     if (hasVolumeBarSpace) {
                         ProfileVolumeFaderDock(
-                            pcSliderButton = pcVolumeSliderButton,
-                            spotifySliderButton = spotifyVolumeSliderButton,
+                            showPcDock = showPcDock,
+                            showSpotifyDock = showSpotifyDock,
                             pcVolumePercent = pcVolumePercent,
                             spotifyVolumePercent = spotifyVolumePercent,
                             isCompact = !isLandscape,
@@ -535,7 +787,8 @@ fun GridScreen(
                             onSpotifyVolumeChange = updateSpotifyVolume,
                             onMutePc = { onQuickAction("MEDIA_CONTROL", "VOLUME_MUTE") },
                             onMuteSpotify = { onQuickAction("MEDIA_CONTROL", "SPOTIFY_MUTE") },
-                            onConfigureButton = { btn -> selectedButtonForConfig = btn },
+                            onClosePcDock = { onToggleProfileVolumeDock(pageProfile.id, true) },
+                            onCloseSpotifyDock = { onToggleProfileVolumeDock(pageProfile.id, false) },
                         )
                     }
                 }
@@ -548,8 +801,8 @@ fun GridScreen(
 
 @Composable
 private fun ProfileVolumeFaderDock(
-    pcSliderButton: ButtonModel?,
-    spotifySliderButton: ButtonModel?,
+    showPcDock: Boolean,
+    showSpotifyDock: Boolean,
     pcVolumePercent: Int,
     spotifyVolumePercent: Int,
     isCompact: Boolean,
@@ -558,12 +811,14 @@ private fun ProfileVolumeFaderDock(
     onSpotifyVolumeChange: (Int, Boolean) -> Unit,
     onMutePc: () -> Unit,
     onMuteSpotify: () -> Unit,
-    onConfigureButton: (ButtonModel) -> Unit,
+    onClosePcDock: () -> Unit,
+    onCloseSpotifyDock: () -> Unit,
 ) {
+    val cDock = LocalStreamDockColors.current
     Surface(
-        color = Color(0xFF131520),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFF283046)),
+        color = cDock.sidebarBg,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(0.75.dp, cDock.subtleBorder),
         modifier = Modifier.fillMaxHeight(),
     ) {
         Column(
@@ -572,9 +827,10 @@ private fun ProfileVolumeFaderDock(
                 .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val s = LocalAppStrings.current
             Text(
-                text = "🎚️ VOLUMEN",
-                color = Color(0xFF38BDF8),
+                text = s.volumeDockTitle,
+                color = cDock.accent,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -584,7 +840,7 @@ private fun ProfileVolumeFaderDock(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
             ) {
-                if (pcSliderButton != null) {
+                if (showPcDock) {
                     VerticalVolumeFaderBar(
                         title = "PC",
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
@@ -594,11 +850,11 @@ private fun ProfileVolumeFaderDock(
                         isEditMode = isEditMode,
                         onVolumeChange = onPcVolumeChange,
                         onMuteClick = onMutePc,
-                        onEditClick = { onConfigureButton(pcSliderButton) },
+                        onEditClick = onClosePcDock,
                     )
                 }
 
-                if (spotifySliderButton != null) {
+                if (showSpotifyDock) {
                     VerticalVolumeFaderBar(
                         title = "SPO",
                         icon = Icons.Default.MusicNote,
@@ -608,7 +864,7 @@ private fun ProfileVolumeFaderDock(
                         isEditMode = isEditMode,
                         onVolumeChange = onSpotifyVolumeChange,
                         onMuteClick = onMuteSpotify,
-                        onEditClick = { onConfigureButton(spotifySliderButton) },
+                        onEditClick = onCloseSpotifyDock,
                     )
                 }
             }
@@ -634,16 +890,17 @@ private fun VerticalVolumeFaderBar(
     val currentOnEditClick by rememberUpdatedState(onEditClick)
     val currentVolumePercent by rememberUpdatedState(volumePercent)
 
+    val cBar = LocalStreamDockColors.current
     Column(
         modifier = Modifier
             .width(barWidth)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF181B28))
+            .clip(RoundedCornerShape(12.dp))
+            .background(cBar.cardBg)
             .border(
-                width = 1.5.dp,
-                color = if (isEditMode) Color(0xFFF59E0B) else accentColor.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(14.dp),
+                width = 1.dp,
+                color = if (isEditMode) cBar.accentAmber else accentColor.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(12.dp),
             )
             .padding(vertical = 6.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -659,13 +916,13 @@ private fun VerticalVolumeFaderBar(
             Icon(
                 imageVector = if (isEditMode) Icons.Default.Edit else icon,
                 contentDescription = title,
-                tint = if (isEditMode) Color(0xFFF59E0B) else accentColor,
+                tint = if (isEditMode) cBar.accentAmber else accentColor,
                 modifier = Modifier.size(13.dp),
             )
             Spacer(modifier = Modifier.width(2.dp))
             Text(
                 text = title,
-                color = Color.White,
+                color = cBar.textPrimary,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -687,8 +944,8 @@ private fun VerticalVolumeFaderBar(
                 .fillMaxWidth()
                 .padding(horizontal = 5.dp, vertical = 2.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF0D0F17))
-                .border(1.dp, Color(0xFF283046), RoundedCornerShape(10.dp))
+                .background(cBar.deckWellBg)
+                .border(0.75.dp, cBar.subtleBorder, RoundedCornerShape(10.dp))
                 .pointerInput(isEditMode) {
                     detectTapGestures(
                         onTap = { offset ->
@@ -807,6 +1064,7 @@ fun PageSelector(
     onTogglePcVolumeBar: () -> Unit = {},
     onToggleSpotifyVolumeBar: () -> Unit = {},
 ) {
+    val c = LocalStreamDockColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -817,18 +1075,18 @@ fun PageSelector(
             val isSelected = profile.id == activeProfileId
             Surface(
                 modifier = Modifier
-                    .padding(end = 8.dp)
+                    .padding(end = 7.dp)
                     .clickable { onSelectPage(profile.id) },
-                color = if (isSelected) Color(0xFF1E293B) else Color(0xFF151822),
-                shape = RoundedCornerShape(12.dp),
+                color = if (isSelected) c.navIndicatorBg else c.cardBg,
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) Color(0xFF38BDF8) else Color(0xFF262B3D),
+                    width = if (isSelected) 1.dp else 0.75.dp,
+                    color = if (isSelected) c.accent else c.subtleBorder,
                 ),
             ) {
                 Row(
                     modifier = Modifier.padding(
-                        horizontal = if (compact) 11.dp else 14.dp,
+                        horizontal = if (compact) 10.dp else 13.dp,
                         vertical = if (compact) 5.dp else 7.dp,
                     ),
                     verticalAlignment = Alignment.CenterVertically,
@@ -838,20 +1096,20 @@ fun PageSelector(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF38BDF8)),
+                                .background(c.accent),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
                         text = profile.name,
-                        color = if (isSelected) Color.White else Color(0xFF9499B0),
+                        color = if (isSelected) c.textPrimary else c.textSecondary,
                         fontSize = if (compact) 11.sp else 12.sp,
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "${profile.gridRows}×${profile.gridCols}",
-                        color = if (isSelected) Color(0xFF38BDF8) else Color(0xFF565D75),
+                        color = if (isSelected) c.accent else c.textTertiary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -863,13 +1121,13 @@ fun PageSelector(
             modifier = Modifier
                 .padding(end = 6.dp)
                 .clickable(onClick = onAddClick),
-            color = Color(0xFF151822),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color(0xFF2E364F)),
+            color = c.cardBg,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(0.75.dp, c.subtleBorder),
         ) {
             Row(
                 modifier = Modifier.padding(
-                    horizontal = if (compact) 10.dp else 12.dp,
+                    horizontal = if (compact) 9.dp else 11.dp,
                     vertical = if (compact) 5.dp else 7.dp,
                 ),
                 verticalAlignment = Alignment.CenterVertically,
@@ -877,13 +1135,13 @@ fun PageSelector(
                 Icon(
                     Icons.Default.Add,
                     contentDescription = "Añadir Página",
-                    tint = Color(0xFF38BDF8),
-                    modifier = Modifier.size(if (compact) 15.dp else 17.dp),
+                    tint = c.accent,
+                    modifier = Modifier.size(if (compact) 14.dp else 16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "Página",
-                    color = Color(0xFF38BDF8),
+                    color = c.accent,
                     fontSize = if (compact) 11.sp else 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -895,11 +1153,11 @@ fun PageSelector(
             modifier = Modifier
                 .padding(end = 6.dp)
                 .clickable(onClick = onTogglePcVolumeBar),
-            color = if (hasPcVolumeBar) Color(0xFF2A1D4E) else Color(0xFF151822),
-            shape = RoundedCornerShape(12.dp),
+            color = if (hasPcVolumeBar) c.accentPurple.copy(alpha = 0.18f) else c.cardBg,
+            shape = RoundedCornerShape(10.dp),
             border = BorderStroke(
-                width = if (hasPcVolumeBar) 1.5.dp else 1.dp,
-                color = if (hasPcVolumeBar) Color(0xFFCBA6F7) else Color(0xFF2E364F),
+                width = if (hasPcVolumeBar) 1.dp else 0.75.dp,
+                color = if (hasPcVolumeBar) c.accentPurple else c.subtleBorder,
             ),
         ) {
             Row(
@@ -911,7 +1169,7 @@ fun PageSelector(
             ) {
                 Text(
                     text = if (hasPcVolumeBar) "🎚️ Vol PC ✓" else "🎚️ +Vol PC",
-                    color = if (hasPcVolumeBar) Color(0xFFCBA6F7) else Color(0xFF9499B0),
+                    color = if (hasPcVolumeBar) c.accentPurple else c.textSecondary,
                     fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -921,11 +1179,11 @@ fun PageSelector(
         // Botón rápido para mostrar/ocultar Barra Vertical de Volumen Spotify en el Perfil
         Surface(
             modifier = Modifier.clickable(onClick = onToggleSpotifyVolumeBar),
-            color = if (hasSpotifyVolumeBar) Color(0xFF113022) else Color(0xFF151822),
-            shape = RoundedCornerShape(12.dp),
+            color = if (hasSpotifyVolumeBar) Color(0xFF1DB954).copy(alpha = 0.16f) else c.cardBg,
+            shape = RoundedCornerShape(10.dp),
             border = BorderStroke(
-                width = if (hasSpotifyVolumeBar) 1.5.dp else 1.dp,
-                color = if (hasSpotifyVolumeBar) Color(0xFF1DB954) else Color(0xFF2E364F),
+                width = if (hasSpotifyVolumeBar) 1.dp else 0.75.dp,
+                color = if (hasSpotifyVolumeBar) Color(0xFF1DB954) else c.subtleBorder,
             ),
         ) {
             Row(
@@ -937,7 +1195,7 @@ fun PageSelector(
             ) {
                 Text(
                     text = if (hasSpotifyVolumeBar) "🟢 Vol Spotify ✓" else "🟢 +Spotify",
-                    color = if (hasSpotifyVolumeBar) Color(0xFF1DB954) else Color(0xFF9499B0),
+                    color = if (hasSpotifyVolumeBar) Color(0xFF1DB954) else c.textSecondary,
                     fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -948,6 +1206,7 @@ fun PageSelector(
 
 @Composable
 fun EmptyStateView(onCreateClick: () -> Unit) {
+    val s = LocalAppStrings.current
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -966,7 +1225,7 @@ fun EmptyStateView(onCreateClick: () -> Unit) {
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "No hay páginas creadas",
+                text = s.emptyDeckTitle,
                 color = Color(0xFF9499B0),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -989,12 +1248,49 @@ fun EmptyStateView(onCreateClick: () -> Unit) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Crear Primera Página",
+                        text = s.createFirstPage,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickMenuActionRow(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = Color(0xFF1E2232),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFF2B3249)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }

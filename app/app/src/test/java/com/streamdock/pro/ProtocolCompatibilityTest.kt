@@ -3,18 +3,35 @@ package com.streamdock.pro
 import com.google.gson.JsonParser
 import com.streamdock.pro.core.GsonProvider
 import com.streamdock.pro.data.models.Button
+import com.streamdock.pro.data.models.MacroStep
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.data.repository.StreamDockRepository
+import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.ActionTriggerPayload
 import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.MessageTypes
+import com.streamdock.pro.network.dto.ProcessItem
+import com.streamdock.pro.network.dto.SystemMetricsState
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.dto.WsEnvelope
+import com.streamdock.pro.ui.components.HardwareBrand
 import com.streamdock.pro.ui.components.IconMapper
+import com.streamdock.pro.ui.components.cleanProcessDisplayTitle
+import com.streamdock.pro.ui.components.detectHardwareBrand
+import com.streamdock.pro.ui.components.formatKillConfirmation
+import com.streamdock.pro.ui.components.formatMemoryMb
+import com.streamdock.pro.ui.components.processMonogram
+import com.streamdock.pro.ui.i18n.AppLanguage
+import com.streamdock.pro.ui.i18n.stringsFor
+import com.streamdock.pro.ui.theme.AppThemeMode
+import com.streamdock.pro.ui.theme.AppUiStyle
+import com.streamdock.pro.ui.theme.streamDockColorsFor
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -307,5 +324,257 @@ class ProtocolCompatibilityTest {
         assertEquals(2, tt.scenes[0].sources.size)
         assertTrue(tt.scenes[0].sources[0].visible)
         assertFalse(tt.scenes[0].sources[1].visible)
+    }
+
+    @Test
+    fun `action_result envelope from Rust server deserializes feedback fields`() {
+        val rustJson = """
+            {
+              "type": "action_result",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000006000,
+              "payload": {
+                "ok": false,
+                "position": 4,
+                "profile_id": "prof-1",
+                "action_type": "TIKTOK_LIVE_STUDIO",
+                "action_value": "TOGGLE_MIC",
+                "message": "TikTok LIVE Studio no conectado"
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        assertEquals(MessageTypes.ACTION_RESULT, envelope.type)
+        val result = gson.fromJson(envelope.payload, ActionResultEvent::class.java)
+        assertFalse(result.ok)
+        assertEquals(4, result.position)
+        assertEquals("prof-1", result.profileId)
+        assertEquals("TIKTOK_LIVE_STUDIO", result.actionType)
+        assertEquals("TikTok LIVE Studio no conectado", result.message)
+    }
+
+    @Test
+    fun `pro fields macro steps ptt and decoupled volume docks serialize in snake_case`() {
+        val profile = Profile(
+            id = "prof-stream",
+            name = "Stream",
+            iconName = "stream",
+            backgroundColor = "#1A1B26",
+            showPcVolumeDock = true,
+            showSpotifyVolumeDock = true,
+        )
+        val button = Button(
+            id = "btn-prof-stream-1",
+            profileId = "prof-stream",
+            position = 1,
+            label = "Modo Stream",
+            iconName = "stream",
+            actionType = "MULTI_ACTION",
+            actionValue = "",
+            requireConfirmation = true,
+            isPushToTalk = false,
+            longPressActionType = "MEDIA_CONTROL",
+            longPressActionValue = "VOLUME_MUTE",
+            macroSteps = listOf(
+                MacroStep("OBS_SCENE_SWITCH", "Escena Principal", 200L),
+                MacroStep("TIKTOK_LIVE_STUDIO", "TOGGLE_MIC", 150L),
+            ),
+        )
+        val ws = Workspace(
+            clientUuid = "uuid-pro",
+            version = 6L,
+            activeProfileId = "prof-stream",
+            profiles = listOf(profile),
+            buttons = listOf(button),
+        )
+
+        val jsonObj = JsonParser.parseString(gson.toJson(ws)).asJsonObject
+        val profObj = jsonObj.getAsJsonArray("profiles").get(0).asJsonObject
+        assertTrue(profObj.get("show_pc_volume_dock").asBoolean)
+        assertTrue(profObj.get("show_spotify_volume_dock").asBoolean)
+
+        val btnObj = jsonObj.getAsJsonArray("buttons").get(0).asJsonObject
+        assertTrue(btnObj.get("require_confirmation").asBoolean)
+        assertFalse(btnObj.get("is_push_to_talk").asBoolean)
+        assertEquals("MEDIA_CONTROL", btnObj.get("long_press_action_type").asString)
+        assertEquals("VOLUME_MUTE", btnObj.get("long_press_action_value").asString)
+        val stepsArr = btnObj.getAsJsonArray("macro_steps")
+        assertEquals(2, stepsArr.size())
+        assertEquals(200L, stepsArr.get(0).asJsonObject.get("delay_ms").asLong)
+
+        val pttPayload = ActionTriggerPayload(
+            clientUuid = "uuid-pro",
+            profileId = "prof-stream",
+            position = 2,
+            actionType = "TIKTOK_LIVE_STUDIO",
+            actionValue = "TOGGLE_MIC",
+            event = "down",
+            macroSteps = button.macroSteps,
+        )
+        val pttJson = gson.toJsonTree(pttPayload).asJsonObject
+        assertEquals("down", pttJson.get("event").asString)
+        assertEquals(2, pttJson.getAsJsonArray("macro_steps").size())
+
+        assertTrue(Button.isDestructiveAction("SYSTEM_COMMAND", "SHUTDOWN"))
+        assertTrue(Button.isDestructiveAction("TIKTOK_LIVE_STUDIO", "LIVE_START_END"))
+        assertTrue(Button.isDestructiveAction("KEYBOARD_HOTKEY", "ALT+F4"))
+        assertFalse(Button.isDestructiveAction("MEDIA_CONTROL", "PLAY_PAUSE"))
+    }
+
+    @Test
+    fun `system_metrics envelope from Rust server deserializes CPU GPU RAM Net and Disks`() {
+        val rustJson = """
+            {
+              "type": "system_metrics",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000007000,
+              "payload": {
+                "cpu_name": "AMD Ryzen 7 7800X3D",
+                "cpu_usage_percent": 34.5,
+                "cpu_temp_c": 57.2,
+                "cpu_temp_source": "HWiNFO64",
+                "cpu_cores": 16,
+                "cpu_freq_mhz": 4200,
+                "ram_used_mb": 16384,
+                "ram_total_mb": 32768,
+                "ram_usage_percent": 50.0,
+                "gpu_available": true,
+                "gpu_name": "NVIDIA GeForce RTX 5060 Ti",
+                "gpu_usage_percent": 42.0,
+                "gpu_temp_c": 61.0,
+                "gpu_vram_used_mb": 4800,
+                "gpu_vram_total_mb": 16384,
+                "gpu_fan_percent": 45,
+                "gpu_power_watts": 135.4,
+                "gpu_clock_mhz": 2550,
+                "net_download_kbps": 2450.5,
+                "net_upload_kbps": 320.2,
+                "disks": [
+                  { "mount": "C:", "used_gb": 410.5, "total_gb": 931.5, "usage_percent": 44.1 }
+                ],
+                "uptime_seconds": 7325,
+                "process_count": 190,
+                "timestamp_ms": 1700000007000
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        assertEquals(MessageTypes.SYSTEM_METRICS, envelope.type)
+        val m = gson.fromJson(envelope.payload, SystemMetricsState::class.java)
+        assertEquals("AMD Ryzen 7 7800X3D", m.cpuName)
+        assertEquals(34.5f, m.cpuUsagePercent, 0.01f)
+        assertEquals(57.2f, m.cpuTempC!!, 0.01f)
+        assertEquals("HWiNFO64", m.cpuTempSource)
+        assertEquals(16, m.cpuCores)
+        assertEquals(16384L, m.ramUsedMb)
+        assertEquals(32768L, m.ramTotalMb)
+        assertTrue(m.gpuAvailable)
+        assertEquals("NVIDIA GeForce RTX 5060 Ti", m.gpuName)
+        assertEquals(61.0f, m.gpuTempC!!, 0.01f)
+        assertEquals(45, m.gpuFanPercent)
+        assertEquals(135.4f, m.gpuPowerWatts!!, 0.01f)
+        assertEquals(2550, m.gpuClockMhz)
+        assertEquals(1, m.disks.size)
+        assertEquals("C:", m.disks[0].mount)
+        assertEquals(7325L, m.uptimeSeconds)
+        assertEquals(190, m.processCount)
+    }
+
+    @Test
+    fun `app language auto detection resolves ES DE PT FR and falls back to EN`() {
+        assertEquals(AppLanguage.DE, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale.GERMANY))
+        assertEquals(AppLanguage.ES, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale("es", "ES")))
+        assertEquals(AppLanguage.PT, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale("pt", "BR")))
+        assertEquals(AppLanguage.FR, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale.FRANCE))
+        assertEquals(AppLanguage.EN, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale.US))
+        assertEquals(AppLanguage.EN, AppLanguage.resolveEffective(AppLanguage.AUTO, Locale.JAPAN))
+
+        // Explicit manual override wins over system locale
+        assertEquals(AppLanguage.DE, AppLanguage.resolveEffective(AppLanguage.DE, Locale("es", "ES")))
+
+        // Strings match each target language
+        assertEquals("de", stringsFor(AppLanguage.AUTO, Locale.GERMANY).languageCode)
+        assertEquals("PC-Monitor", stringsFor(AppLanguage.DE).navMonitor)
+        assertEquals("Monitor PC", stringsFor(AppLanguage.ES).navMonitor)
+        assertEquals("PC Monitor", stringsFor(AppLanguage.EN).navMonitor)
+        assertEquals("Moniteur PC", stringsFor(AppLanguage.FR).navMonitor)
+        assertEquals("Monitor PC", stringsFor(AppLanguage.PT).navMonitor)
+    }
+
+    @Test
+    fun `hardware brand detector maps NVIDIA green AMD red and Intel blue`() {
+        assertEquals(HardwareBrand.NVIDIA, detectHardwareBrand("NVIDIA GeForce RTX 5060 Ti"))
+        assertEquals(HardwareBrand.AMD, detectHardwareBrand("AMD Ryzen 7 7800X3D 8-Core Processor"))
+        assertEquals(HardwareBrand.AMD, detectHardwareBrand("AMD Radeon RX 7900 XTX"))
+        assertEquals(HardwareBrand.INTEL, detectHardwareBrand("Intel(R) Core(TM) i9-14900K"))
+        assertEquals(HardwareBrand.INTEL, detectHardwareBrand("Intel Arc B580"))
+        assertEquals(HardwareBrand.GENERIC, detectHardwareBrand("Unknown Device"))
+    }
+
+    @Test
+    fun `process item deserializes icon_key and task formatting helpers work`() {
+        val json = """
+            {
+                "pid": 4820,
+                "name": "chrome.exe",
+                "window_title": "StreamDockPro - Chrome",
+                "memory_mb": 1536,
+                "is_app": true,
+                "icon_key": "chrome.exe#1a2b3c4d"
+            }
+        """.trimIndent()
+        val item = gson.fromJson(json, ProcessItem::class.java)
+        assertEquals(4820L, item.pid)
+        assertEquals("chrome.exe", item.name)
+        assertEquals("StreamDockPro - Chrome", item.windowTitle)
+        assertEquals(1536L, item.memoryMb)
+        assertTrue(item.isApp)
+        assertEquals("chrome.exe#1a2b3c4d", item.iconKey)
+        assertNull(item.iconData)
+
+        assertEquals("StreamDockPro - Chrome", cleanProcessDisplayTitle(item))
+        assertEquals("svchost", cleanProcessDisplayTitle(ProcessItem(pid = 900, name = "svchost.exe")))
+        assertEquals("CH", processMonogram("chrome.exe"))
+        assertEquals("<1 MB", formatMemoryMb(0L))
+        assertEquals("420 MB", formatMemoryMb(420L))
+        assertEquals("1.5 GB", formatMemoryMb(1536L))
+        assertEquals(
+            "¿Seguro que quieres cerrar 'chrome.exe' (PID 4820)?",
+            formatKillConfirmation(stringsFor(AppLanguage.ES).tasksKillBody, "chrome.exe", 4820L),
+        )
+    }
+
+    @Test
+    fun `appearance ui styles and dark light theme modes resolve distinct palettes`() {
+        assertEquals(AppUiStyle.MAC_STUDIO, AppUiStyle.fromCode("mac_studio"))
+        assertEquals(AppUiStyle.GRAPHITE_ZEN, AppUiStyle.fromCode("graphite_zen"))
+        assertEquals(AppUiStyle.MAC_STUDIO, AppUiStyle.fromCode("unknown"))
+
+        assertEquals(AppThemeMode.DARK, AppThemeMode.fromCode("dark"))
+        assertEquals(AppThemeMode.LIGHT, AppThemeMode.fromCode("light"))
+        assertEquals(AppThemeMode.SYSTEM, AppThemeMode.fromCode("system"))
+        assertEquals(AppThemeMode.DARK, AppThemeMode.fromCode(null))
+
+        assertTrue(AppThemeMode.resolveIsDark(AppThemeMode.DARK, systemIsDark = false))
+        assertFalse(AppThemeMode.resolveIsDark(AppThemeMode.LIGHT, systemIsDark = true))
+        assertTrue(AppThemeMode.resolveIsDark(AppThemeMode.SYSTEM, systemIsDark = true))
+        assertFalse(AppThemeMode.resolveIsDark(AppThemeMode.SYSTEM, systemIsDark = false))
+
+        val macDark = streamDockColorsFor(AppUiStyle.MAC_STUDIO, isDark = true)
+        val macLight = streamDockColorsFor(AppUiStyle.MAC_STUDIO, isDark = false)
+        val zenDark = streamDockColorsFor(AppUiStyle.GRAPHITE_ZEN, isDark = true)
+        val zenLight = streamDockColorsFor(AppUiStyle.GRAPHITE_ZEN, isDark = false)
+
+        assertTrue(macDark.isDark)
+        assertFalse(macLight.isDark)
+        assertTrue(zenDark.isDark)
+        assertFalse(zenLight.isDark)
+
+        // Distinct palettes between Option 1 (macOS Studio) and Option 5 (Graphite Zen)
+        assertNotEquals(macDark.windowBg, zenDark.windowBg)
+        assertNotEquals(macDark.windowBg, macLight.windowBg)
+        assertNotEquals(zenDark.windowBg, zenLight.windowBg)
     }
 }

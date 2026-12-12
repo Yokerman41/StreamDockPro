@@ -13,13 +13,28 @@ namespace StreamDockWinUI
     {
         private UsbAdbMonitor? _adbMonitor;
 
+        public static bool StartMinimized { get; private set; }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            StartMinimized = e.Args.Any(arg =>
+                string.Equals(arg, WindowsStartupService.MinimizedArgument, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(arg, "--autostart", StringComparison.OrdinalIgnoreCase));
+
+            WindowsStartupService.RefreshAutoStartPathIfEnabled();
+            LocalizationService.LoadSavedOrSystemLanguage();
             EnsureRustServerRunning();
 
             _adbMonitor = new UsbAdbMonitor();
             _adbMonitor.StartUsbAdbMonitor();
+
+            var mainWindow = new MainWindow();
+            MainWindow = mainWindow;
+            if (!StartMinimized)
+            {
+                mainWindow.Show();
+            }
         }
 
         protected override void OnExit(ExitEventArgs e)

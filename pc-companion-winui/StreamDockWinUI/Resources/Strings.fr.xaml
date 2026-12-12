@@ -1,0 +1,75 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Topbar -->
+    <sys:String x:Key="Str_Copy">Copier</sys:String>
+    <sys:String x:Key="Str_AutoProfile">Auto-Profil</sys:String>
+    <sys:String x:Key="Str_StartWithWindows">Dém. Windows</sys:String>
+    <sys:String x:Key="Str_Tray">Barre</sys:String>
+    <sys:String x:Key="Str_TooltipCopyIp">Copier l'IP locale pour connecter l'application Android</sys:String>
+    <sys:String x:Key="Str_TooltipAutoProfile">Change automatiquement la page sur votre téléphone selon l'application active</sys:String>
+    <sys:String x:Key="Str_TooltipStartWithWindows">Activer ou désactiver le démarrage automatique avec Windows</sys:String>
+    <sys:String x:Key="Str_TooltipLanguage">Langue de l'interface (Auto suit Windows)</sys:String>
+    <sys:String x:Key="Str_TooltipRefreshClients">Actualiser la liste des appareils connectés</sys:String>
+    <sys:String x:Key="Str_TooltipThemeLight">Passer en mode clair (macOS Light)</sys:String>
+    <sys:String x:Key="Str_TooltipThemeDark">Passer en mode sombre (macOS Dark)</sys:String>
+    <sys:String x:Key="Str_TooltipMinimizeTray">Réduire dans la barre des tâches (le serveur reste actif)</sys:String>
+
+    <!-- Left Sidebar -->
+    <sys:String x:Key="Str_ProfilesHeader">PROFILS</sys:String>
+    <sys:String x:Key="Str_NewProfile">+ Nouveau</sys:String>
+    <sys:String x:Key="Str_ActiveProfileHeader">PROFIL ACTIF</sys:String>
+    <sys:String x:Key="Str_ProfileName">Nom</sys:String>
+    <sys:String x:Key="Str_AutoSwitchApp">Auto-activer avec l'app (.exe)</sys:String>
+    <sys:String x:Key="Str_Save">Enregistrer</sys:String>
+    <sys:String x:Key="Str_Delete">Supprimer</sys:String>
+
+    <!-- Center Deck -->
+    <sys:String x:Key="Str_TouchDeckTitle">Panneau Tactile</sys:String>
+    <sys:String x:Key="Str_VolumeDockHeader">VOLUME</sys:String>
+    <sys:String x:Key="Str_CtxTest">▶ Tester l'action</sys:String>
+    <sys:String x:Key="Str_CtxCopy">📋 Copier la touche (Ctrl+C)</sys:String>
+    <sys:String x:Key="Str_CtxPaste">📥 Coller ici (Ctrl+V)</sys:String>
+    <sys:String x:Key="Str_CtxDuplicate">📑 Dupliquer sur un emplacement libre</sys:String>
+    <sys:String x:Key="Str_CtxMove">🔄 Déplacer vers un autre emplacement</sys:String>
+    <sys:String x:Key="Str_CtxClear">🗑️ Vider la touche (Suppr)</sys:String>
+
+    <!-- Right Inspector -->
+    <sys:String x:Key="Str_KeyInspectorHeader">INSPECTEUR DE TOUCHE</sys:String>
+    <sys:String x:Key="Str_ActionCategoryHeader">CATÉGORIE D'ACTION</sys:String>
+    <sys:String x:Key="Str_CatAudioPc">🎵 Audio PC</sys:String>
+    <sys:String x:Key="Str_CatSpotify">🟢 Spotify</sys:String>
+    <sys:String x:Key="Str_CatObs">🎥 OBS Studio</sys:String>
+    <sys:String x:Key="Str_CatTikTok">📱 TikTok LIVE</sys:String>
+    <sys:String x:Key="Str_CatVoicemeeter">🎛️ Voicemeeter</sys:String>
+    <sys:String x:Key="Str_CatLaunchApp">🚀 Lancer App</sys:String>
+    <sys:String x:Key="Str_CatWindows">🪟 Fenêtres</sys:String>
+    <sys:String x:Key="Str_CatHotkey">⌨️ Raccourci</sys:String>
+    <sys:String x:Key="Str_CatNavigate">📄 Page / Panneau</sys:String>
+    <sys:String x:Key="Str_CatSystem">⚙️ Système</sys:String>
+    <sys:String x:Key="Str_CatMultiAction">⚡ Multi-Action (Macro séquentielle)</sys:String>
+    <sys:String x:Key="Str_CommandAssignedHeader">COMMANDE / CHEMIN ASSIGNÉ</sys:String>
+    <sys:String x:Key="Str_SecurityProHeader">SÉCURITÉ ET APPUI PRO</sys:String>
+    <sys:String x:Key="Str_ConfirmHold">🔒 Maintenir 1,2s pour confirmer</sys:String>
+    <sys:String x:Key="Str_PushToTalk">🎙️ Push-to-Talk (actif à l'appui, inversé au relâchement)</sys:String>
+    <sys:String x:Key="Str_LongPressHeader">⏱️ ACTION SECONDAIRE (APPUI LONG)</sys:String>
+    <sys:String x:Key="Str_TestBtn">▶ Tester</sys:String>
+    <sys:String x:Key="Str_ClearBtn">Vider</sys:String>
+    <sys:String x:Key="Str_SaveSyncBtn">Enregistrer et Sync</sys:String>
+    <sys:String x:Key="Str_DestinationPageHeader">PAGE / PROFIL CIBLE</sys:String>
+    <sys:String x:Key="Str_OpenPage">Ouvrir la page</sys:String>
+    <sys:String x:Key="Str_PowerSecurityHeader">ALIMENTATION ET SÉCURITÉ</sys:String>
+    <sys:String x:Key="Str_ScanTikTokBtn">🔍 Scanner scènes &amp; sources TikTok</sys:String>
+
+    <!-- System Tray & Startup -->
+    <sys:String x:Key="Str_TrayOpen">Ouvrir Stream Dock Pro</sys:String>
+    <sys:String x:Key="Str_TrayAutoStart">Démarrer automatiquement avec Windows</sys:String>
+    <sys:String x:Key="Str_TrayExit">Quitter complètement (Arrêter le serveur)</sys:String>
+    <sys:String x:Key="Str_TrayTooltip">Stream Dock Pro (Serveur actif)</sys:String>
+    <sys:String x:Key="Str_TrayBalloonTitle">Stream Dock Pro</sys:String>
+    <sys:String x:Key="Str_TrayBalloonBody">Fonctionne en arrière-plan. Double-cliquez sur l'icône pour rouvrir.</sys:String>
+    <sys:String x:Key="Str_StartupEnabled">✅ Démarrage automatique avec Windows activé (démarre réduit).</sys:String>
+    <sys:String x:Key="Str_StartupDisabled">Démarrage automatique avec Windows désactivé.</sys:String>
+    <sys:String x:Key="Str_StartupError">Impossible de modifier le démarrage automatique avec Windows.</sys:String>
+    <sys:String x:Key="Str_LanguageUpdated">🌐 Langue mise à jour.</sys:String>
+</ResourceDictionary>

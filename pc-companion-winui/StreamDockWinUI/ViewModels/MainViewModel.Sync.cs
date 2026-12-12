@@ -127,7 +127,9 @@ namespace StreamDockWinUI.ViewModels
                             auto_switch_process = p.AutoSwitchProcess,
                             is_default = p.IsDefault,
                             icon_name = p.IconName,
-                            background_color = p.BackgroundColor
+                            background_color = p.BackgroundColor,
+                            show_pc_volume_dock = p.ShowPcVolumeDock,
+                            show_spotify_volume_dock = p.ShowSpotifyVolumeDock
                         }),
                         buttons = _allButtons.Select(b => new
                         {
@@ -138,7 +140,17 @@ namespace StreamDockWinUI.ViewModels
                             icon_name = b.IconName,
                             action_type = b.ActionType,
                             action_value = b.ActionValue,
-                            background_color = b.BackgroundColor
+                            background_color = b.BackgroundColor,
+                            require_confirmation = b.RequireConfirmation,
+                            is_push_to_talk = b.IsPushToTalk,
+                            long_press_action_type = b.LongPressActionType,
+                            long_press_action_value = b.LongPressActionValue,
+                            macro_steps = b.MacroSteps.Select(s => new
+                            {
+                                action_type = s.ActionType,
+                                action_value = s.ActionValue,
+                                delay_ms = s.DelayMs
+                            }).ToList()
                         })
                     }
                 }
@@ -356,7 +368,9 @@ namespace StreamDockWinUI.ViewModels
                                             AutoSwitchProcess = pJson["auto_switch_process"]?.ToString(),
                                             IsDefault = pJson["is_default"]?.Value<bool>() ?? false,
                                             IconName = pJson["icon_name"]?.ToString() ?? "home",
-                                            BackgroundColor = pJson["background_color"]?.ToString() ?? "#1E1E2E"
+                                            BackgroundColor = pJson["background_color"]?.ToString() ?? "#1E1E2E",
+                                            ShowPcVolumeDock = pJson["show_pc_volume_dock"]?.Value<bool>() ?? false,
+                                            ShowSpotifyVolumeDock = pJson["show_spotify_volume_dock"]?.Value<bool>() ?? false
                                         };
                                         Profiles.Add(p);
                                     }
@@ -384,8 +398,24 @@ namespace StreamDockWinUI.ViewModels
                                             ActionType = btnJson["action_type"]?.ToString() ?? "NONE",
                                             ActionValue = btnJson["action_value"]?.ToString() ?? "",
                                             BackgroundColor = btnJson["background_color"]?.ToString() ?? "#1E1E2E",
-                                            IconName = previousIcon
+                                            IconName = previousIcon,
+                                            RequireConfirmation = btnJson["require_confirmation"]?.Value<bool>() ?? false,
+                                            IsPushToTalk = btnJson["is_push_to_talk"]?.Value<bool>() ?? false,
+                                            LongPressActionType = btnJson["long_press_action_type"]?.ToString(),
+                                            LongPressActionValue = btnJson["long_press_action_value"]?.ToString()
                                         };
+                                        if (btnJson["macro_steps"] is JArray stepsArr)
+                                        {
+                                            foreach (var st in stepsArr)
+                                            {
+                                                btn.MacroSteps.Add(new MacroStepModel
+                                                {
+                                                    ActionType = st["action_type"]?.ToString() ?? "KEYBOARD_HOTKEY",
+                                                    ActionValue = st["action_value"]?.ToString() ?? "",
+                                                    DelayMs = st["delay_ms"]?.Value<int>() ?? 150
+                                                });
+                                            }
+                                        }
                                         btn.TryExtractIcon(btn.ActionValue);
                                         if (btn.IconName != previousIcon)
                                         {
@@ -442,10 +472,32 @@ namespace StreamDockWinUI.ViewModels
                                         existing.ActionValue = btnJson["action_value"]?.ToString() ?? "";
                                         existing.BackgroundColor = btnJson["background_color"]?.ToString() ?? "#1E1E2E";
                                         existing.IconName = btnJson["icon_name"]?.ToString() ?? "none";
+                                        existing.RequireConfirmation = btnJson["require_confirmation"]?.Value<bool>() ?? false;
+                                        existing.IsPushToTalk = btnJson["is_push_to_talk"]?.Value<bool>() ?? false;
+                                        existing.LongPressActionType = btnJson["long_press_action_type"]?.ToString();
+                                        existing.LongPressActionValue = btnJson["long_press_action_value"]?.ToString();
+                                        existing.MacroSteps.Clear();
+                                        if (btnJson["macro_steps"] is JArray singleSteps)
+                                        {
+                                            foreach (var st in singleSteps)
+                                            {
+                                                existing.MacroSteps.Add(new MacroStepModel
+                                                {
+                                                    ActionType = st["action_type"]?.ToString() ?? "KEYBOARD_HOTKEY",
+                                                    ActionValue = st["action_value"]?.ToString() ?? "",
+                                                    DelayMs = st["delay_ms"]?.Value<int>() ?? 150
+                                                });
+                                            }
+                                        }
 
                                         if (action == "delete_button" || (existing.ActionType == "NONE" && existing.IconName == "none"))
                                         {
                                             existing.IconImage = null;
+                                            existing.RequireConfirmation = false;
+                                            existing.IsPushToTalk = false;
+                                            existing.LongPressActionType = null;
+                                            existing.LongPressActionValue = null;
+                                            existing.MacroSteps.Clear();
                                         }
                                         else
                                         {

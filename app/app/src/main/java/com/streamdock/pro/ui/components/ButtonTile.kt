@@ -1,6 +1,14 @@
 package com.streamdock.pro.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +22,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,17 +42,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -55,13 +72,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
+import com.streamdock.pro.ui.theme.AppUiStyle
+import com.streamdock.pro.ui.theme.LocalAppUiStyle
+import com.streamdock.pro.ui.theme.LocalStreamDockColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-private const val CONFIG_HOLD_MS = 600L
-private const val MOVE_HOLD_MS = 6_000L
+private const val LONG_PRESS_MS = 450L
+private const val CONFIRM_HOLD_MS = 1200L
+
+enum class TileFeedback {
+    SUCCESS,
+    ERROR,
+}
 
 @Composable
 fun ButtonTile(
@@ -74,15 +99,24 @@ fun ButtonTile(
     actionType: String? = null,
     actionValue: String? = null,
     isActive: Boolean = false,
+    isMutedState: Boolean = false,
+    isLiveState: Boolean = false,
+    requireConfirmation: Boolean = false,
+    isPushToTalk: Boolean = false,
+    hasLongPressAction: Boolean = false,
+    isMultiAction: Boolean = false,
+    feedbackStatus: TileFeedback? = null,
+    isOffline: Boolean = false,
     isEditMode: Boolean = false,
     isMovingSource: Boolean = false,
     isMoveDestinationCandidate: Boolean = false,
     tileHeight: Dp? = null,
     sliderVolumePercent: Int? = null,
     onSliderVolumeChange: ((Int, Boolean) -> Unit)? = null,
+    onPushToTalkChange: ((Boolean) -> Unit)? = null,
+    onRequireConfirmHint: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onStartMove: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -90,45 +124,73 @@ fun ButtonTile(
     val isPressed by interactionSource.collectIsPressedAsState()
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
-    val currentOnStartMove by rememberUpdatedState(onStartMove)
     val currentOnSliderChange by rememberUpdatedState(onSliderVolumeChange)
+    val currentOnPushToTalkChange by rememberUpdatedState(onPushToTalkChange)
+    val currentOnRequireConfirmHint by rememberUpdatedState(onRequireConfirmHint)
+    var confirmProgress by remember { mutableFloatStateOf(0f) }
+    var isPttHeld by remember { mutableStateOf(false) }
 
     val hasAction = !actionType.isNullOrBlank() && actionType != "NONE"
     val hasIcon = !iconName.isNullOrBlank() && iconName != "none"
     val isConfigured = label.isNotBlank() || hasAction || hasIcon
-    val isVolumeSliderTile = sliderVolumePercent != null && onSliderVolumeChange != null
+    val activeSliderPct = if (onSliderVolumeChange != null) sliderVolumePercent else null
+    val isVolumeSliderTile = activeSliderPct != null
+    val usePushToTalk = isPushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile && onPushToTalkChange != null
+    val needsHoldConfirm = requireConfirmation && !usePushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile
+    val currentUsePushToTalk by rememberUpdatedState(usePushToTalk)
+    val currentNeedsHoldConfirm by rememberUpdatedState(needsHoldConfirm)
+    val isDimmedOffline = isOffline && isConfigured && !isEditMode && actionType != "NAVIGATE"
 
     val scale by animateFloatAsState(
         targetValue = when {
             isMovingSource -> 0.93f
-            isPressed -> 0.91f
+            isPressed -> 0.92f
             else -> 1f
         },
         label = "scale",
     )
 
-    val defaultColor = MaterialTheme.colorScheme.surface
-    val baseColor = remember(backgroundColor, defaultColor, isConfigured) {
-        if (!backgroundColor.isNullOrBlank()) {
+    val c = LocalStreamDockColors.current
+    val uiStyle = LocalAppUiStyle.current
+
+    // Colores neutros heredados del tema oscuro anterior se adaptan dinámicamente al tema activo
+    val baseColor = remember(backgroundColor, isConfigured, c) {
+        val raw = backgroundColor?.trim().orEmpty()
+        val isLegacyNeutral = raw.isEmpty() ||
+            raw.equals("#1E293B", ignoreCase = true) ||
+            raw.equals("#13151E", ignoreCase = true) ||
+            raw.equals("#242428", ignoreCase = true) ||
+            raw.equals("#2A2A2E", ignoreCase = true) ||
+            raw.equals("#1B1F2E", ignoreCase = true) ||
+            raw.equals("#23263A", ignoreCase = true) ||
+            raw.equals("#1E1E2E", ignoreCase = true) ||
+            raw.equals("#252836", ignoreCase = true)
+        if (!isLegacyNeutral) {
             try {
-                Color(backgroundColor.toColorInt())
+                Color(raw.toColorInt())
             } catch (_: Exception) {
-                if (isConfigured) Color(0xFF1E293B) else Color(0xFF13151E)
+                if (isConfigured) c.cardBg else c.tileEmptyBg
             }
         } else {
-            if (isConfigured) Color(0xFF1E293B) else Color(0xFF13151E)
+            if (isConfigured) c.cardBg else c.tileEmptyBg
         }
     }
 
-    val resolvedIconTint = remember(iconTint) {
+    val isBrightBg = remember(baseColor, isConfigured, isVolumeSliderTile) {
+        isConfigured && !isVolumeSliderTile && baseColor.luminance() > 0.52f
+    }
+
+    val contrastContentColor = if (isBrightBg) Color(0xFF1D1D1F) else Color.White
+
+    val resolvedIconTint = remember(iconTint, contrastContentColor) {
         if (!iconTint.isNullOrBlank()) {
             try {
                 Color(iconTint.toColorInt())
             } catch (_: Exception) {
-                Color.White
+                contrastContentColor
             }
         } else {
-            Color.White
+            contrastContentColor
         }
     }
 
@@ -145,41 +207,73 @@ fun ButtonTile(
     }
 
     val isCompactTile = tileHeight != null && tileHeight < 88.dp
-    val cornerRadius = if (isCompactTile) 14.dp else 18.dp
+    val cornerRadius = when (uiStyle) {
+        AppUiStyle.MAC_STUDIO -> if (isCompactTile) 13.dp else 16.dp
+        AppUiStyle.GRAPHITE_ZEN -> if (isCompactTile) 10.dp else 12.dp
+    }
     val shape = RoundedCornerShape(cornerRadius)
 
     val gradient = if (isConfigured) {
-        Brush.verticalGradient(
-            colors = listOf(
-                baseColor.copy(alpha = 0.95f),
-                baseColor.copy(alpha = 0.78f),
-            ),
-        )
+        if (uiStyle == AppUiStyle.GRAPHITE_ZEN) {
+            Brush.verticalGradient(listOf(baseColor, baseColor))
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    baseColor,
+                    if (c.isDark) baseColor.copy(alpha = 0.86f) else baseColor,
+                ),
+            )
+        }
     } else {
         Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFF13151F),
-                Color(0xFF0E1017),
-            ),
+            colors = listOf(c.tileEmptyBg, c.tileEmptyBg),
         )
     }
 
-    val borderColor = when {
-        isMovingSource -> Color(0xFF00E676)
-        isMoveDestinationCandidate -> Color(0xFF38BDF8).copy(alpha = 0.75f)
-        isPressed -> Color(0xFF38BDF8)
-        isActive -> Color(0xFF00E676)
-        isEditMode && isConfigured -> Color(0xFFF59E0B).copy(alpha = 0.8f)
-        isEditMode && !isConfigured -> Color(0xFF38BDF8).copy(alpha = 0.35f)
-        isConfigured -> Color.White.copy(alpha = 0.16f)
-        else -> Color(0xFF1F2332)
+    val targetBorderColor = when {
+        isPttHeld -> c.accentGreen
+        feedbackStatus == TileFeedback.ERROR -> c.accentRed
+        feedbackStatus == TileFeedback.SUCCESS -> c.accentGreen
+        isMovingSource -> c.accentGreen
+        isMoveDestinationCandidate -> c.accent.copy(alpha = 0.78f)
+        isPressed -> c.accent
+        isLiveState -> Color(0xFFFF2C55)
+        isMutedState -> c.accentRed
+        isActive -> c.accentGreen
+        isEditMode && isConfigured -> c.accentAmber.copy(alpha = 0.85f)
+        isEditMode && !isConfigured -> c.accent.copy(alpha = 0.42f)
+        isConfigured -> if (uiStyle == AppUiStyle.MAC_STUDIO) c.tileRim else c.subtleBorder
+        else -> c.hairline
     }
 
+    val borderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(180),
+        label = "borderColor",
+    )
+
     val borderWidth = when {
-        isMovingSource -> 2.5.dp
-        isPressed || isActive -> 2.dp
+        feedbackStatus != null || isMovingSource -> 2.5.dp
+        isPressed || isActive || isLiveState || isMutedState -> 1.8.dp
         isMoveDestinationCandidate || isEditMode -> 1.5.dp
-        else -> 1.dp
+        uiStyle == AppUiStyle.GRAPHITE_ZEN -> 0.65.dp
+        else -> 0.85.dp
+    }
+
+    val livePulseAlpha = if (isLiveState) {
+        val infiniteTransition = rememberInfiniteTransition(label = "livePulse")
+        val anim by infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(650, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "liveAlpha",
+        )
+        anim
+    } else {
+        1f
     }
 
     val sizeModifier = if (tileHeight != null) {
@@ -220,8 +314,15 @@ fun ButtonTile(
     Box(
         modifier = sizeModifier
             .scale(scale)
+            .alpha(if (isDimmedOffline) 0.62f else 1f)
             .clip(shape)
-            .background( if (isVolumeSliderTile) Brush.verticalGradient(listOf(Color(0xFF141724), Color(0xFF0E1019))) else gradient )
+            .background(
+                if (isVolumeSliderTile) {
+                    Brush.verticalGradient(listOf(Color(0xFF141724), Color(0xFF0E1019)))
+                } else {
+                    gradient
+                },
+            )
             .border(
                 width = borderWidth,
                 color = borderColor,
@@ -234,45 +335,84 @@ fun ButtonTile(
                     val press = PressInteraction.Press(down.position)
                     scope.launch { interactionSource.emit(press) }
 
-                    // 0 = tap (<600ms), 1 = config (600ms..6000ms), 2 = move (>=6000ms)
-                    val stage = AtomicInteger(0)
-
-                    val timerJob = scope.launch {
-                        delay(CONFIG_HOLD_MS)
-                        stage.set(1)
+                    if (currentUsePushToTalk) {
+                        isPttHeld = true
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnPushToTalkChange?.invoke(true)
 
-                        delay(MOVE_HOLD_MS - CONFIG_HOLD_MS)
-                        stage.set(2)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        currentOnStartMove()
-                    }
+                        val up = waitForUpOrCancellation()
+                        isPttHeld = false
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        currentOnPushToTalkChange?.invoke(false)
 
-                    val up = waitForUpOrCancellation()
-                    timerJob.cancel()
-
-                    scope.launch {
-                        interactionSource.emit(
-                            if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press),
-                        )
-                    }
-
-                    if (up != null) {
-                        when (stage.get()) {
-                            0 -> {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnClick()
+                        scope.launch {
+                            interactionSource.emit(
+                                if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                            )
+                        }
+                    } else if (currentNeedsHoldConfirm) {
+                        val confirmed = AtomicBoolean(false)
+                        val holdJob = scope.launch {
+                            val startMs = System.currentTimeMillis()
+                            while (true) {
+                                val elapsed = System.currentTimeMillis() - startMs
+                                val progress = (elapsed.toFloat() / CONFIRM_HOLD_MS.toFloat()).coerceIn(0f, 1f)
+                                confirmProgress = progress
+                                if (progress >= 1f) {
+                                    confirmed.set(true)
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    confirmProgress = 0f
+                                    currentOnClick()
+                                    break
+                                }
+                                delay(16L)
                             }
-                            1 -> currentOnLongClick()
+                        }
+
+                        val up = waitForUpOrCancellation()
+                        holdJob.cancel()
+                        confirmProgress = 0f
+
+                        scope.launch {
+                            interactionSource.emit(
+                                if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                            )
+                        }
+
+                        if (up != null && !confirmed.get()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnRequireConfirmHint?.invoke()
+                        }
+                    } else {
+                        val longTriggered = AtomicBoolean(false)
+                        val timerJob = scope.launch {
+                            delay(LONG_PRESS_MS)
+                            longTriggered.set(true)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnLongClick()
+                        }
+
+                        val up = waitForUpOrCancellation()
+                        timerJob.cancel()
+
+                        scope.launch {
+                            interactionSource.emit(
+                                if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                            )
+                        }
+
+                        if (up != null && !longTriggered.get()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnClick()
                         }
                     }
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
-        // If this tile is a Volume Slider Tile, show the vertical fill bar from bottom to top!
-        if (isVolumeSliderTile && sliderVolumePercent != null) {
-            val fillFraction = (sliderVolumePercent / 100f).coerceIn(0f, 1f)
+        // Vertical fill bar for Volume Slider tiles
+        if (activeSliderPct != null) {
+            val fillFraction = (activeSliderPct / 100f).coerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -307,16 +447,89 @@ fun ButtonTile(
             )
         }
 
-        // Active / Pressed inner glow overlay
-        if (isActive || isPressed) {
+        // Subtle bottom readability scrim when a label is displayed on dark-text-free vibrant/icon tiles
+        if (isConfigured && label.isNotEmpty() && !isBrightBg) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.42f)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.34f),
+                            ),
+                        ),
+                    ),
+            )
+        }
+
+        // Active / Muted / Live / Feedback inner glow overlay
+        val overlayColor = when {
+            feedbackStatus == TileFeedback.ERROR -> Color(0xFFFF453A).copy(alpha = 0.22f)
+            feedbackStatus == TileFeedback.SUCCESS -> Color(0xFF00E676).copy(alpha = 0.20f)
+            isPressed -> Color(0xFF38BDF8).copy(alpha = 0.14f)
+            isLiveState -> Color(0xFFFF2C55).copy(alpha = 0.14f)
+            isMutedState -> Color(0xFFFF453A).copy(alpha = 0.16f)
+            isActive -> Color(0xFF00E676).copy(alpha = 0.14f)
+            else -> null
+        }
+        if (overlayColor != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        if (isPressed) Color(0xFF38BDF8).copy(alpha = 0.12f)
-                        else Color(0xFF00E676).copy(alpha = 0.12f),
-                    ),
+                    .background(overlayColor),
             )
+        }
+
+        // Live Tally badge (top-left): LIVE pill, Muted red dot, or Active emerald dot
+        if (isConfigured && !isEditMode) {
+            if (isLiveState) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(5.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xCCFF2C55))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = livePulseAlpha)),
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "LIVE",
+                        color = Color.White,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+            } else if (isMutedState) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFF453A))
+                        .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                )
+            } else if (isActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF00E676))
+                        .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                )
+            }
         }
 
         // Edit badge in top-right corner when in Edit Mode on a configured button
@@ -340,26 +553,28 @@ fun ButtonTile(
         }
 
         if (!isConfigured) {
-            // Empty Recessed Slot Visual
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Ranura Vacía",
-                    tint = if (isEditMode) Color(0xFF38BDF8).copy(alpha = 0.8f) else Color(0xFF282D3E),
-                    modifier = Modifier.size(if (isCompactTile) 18.dp else 24.dp),
-                )
-                if (isEditMode && !isCompactTile) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "AÑADIR",
-                        color = Color(0xFF38BDF8).copy(alpha = 0.8f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+            // Empty Recessed Slot: clean hardware look outside Edit Mode; show '+' only in Edit/Move mode
+            if (isEditMode || isMoveDestinationCandidate) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Ranura Vacía",
+                        tint = if (isMoveDestinationCandidate) Color(0xFF38BDF8) else Color(0xFF38BDF8).copy(alpha = 0.75f),
+                        modifier = Modifier.size(if (isCompactTile) 18.dp else 22.dp),
                     )
+                    if (isEditMode && !isCompactTile) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Añadir",
+                            color = Color(0xFF38BDF8).copy(alpha = 0.8f),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         } else {
@@ -368,15 +583,15 @@ fun ButtonTile(
                     .fillMaxSize()
                     .padding(
                         horizontal = if (isCompactTile) 4.dp else 6.dp,
-                        vertical = if (isCompactTile) 4.dp else 7.dp,
+                        vertical = if (isCompactTile) 4.dp else 6.dp,
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 val resolvedBitmap = bitmapIcon
-                if (isVolumeSliderTile && sliderVolumePercent != null) {
+                if (activeSliderPct != null) {
                     Text(
-                        text = "🎚️ ${sliderVolumePercent}%",
+                        text = "🎚️ ${activeSliderPct}%",
                         color = Color.White,
                         fontSize = if (isCompactTile) 13.sp else 16.sp,
                         fontWeight = FontWeight.Black,
@@ -395,17 +610,17 @@ fun ButtonTile(
                             contentScale = ContentScale.Fit,
                             filterQuality = FilterQuality.High,
                             modifier = Modifier
-                                .fillMaxSize(if (label.isEmpty()) 0.86f else 0.78f)
+                                .fillMaxSize(if (label.isEmpty()) 0.86f else 0.76f)
                                 .clip(RoundedCornerShape(10.dp)),
                         )
                     }
-                    if (label.isNotEmpty()) Spacer(modifier = Modifier.height(if (isCompactTile) 2.dp else 4.dp))
+                    if (label.isNotEmpty()) Spacer(modifier = Modifier.height(if (isCompactTile) 2.dp else 3.dp))
                 } else if (vectorIcon != null) {
                     val vectorSize = when {
-                        isCompactTile && label.isNotEmpty() -> 24.dp
-                        isCompactTile -> 32.dp
-                        label.isEmpty() -> 48.dp
-                        else -> 38.dp
+                        isCompactTile && label.isNotEmpty() -> 22.dp
+                        isCompactTile -> 30.dp
+                        label.isEmpty() -> 46.dp
+                        else -> 34.dp
                     }
                     Box(
                         modifier = Modifier
@@ -420,25 +635,83 @@ fun ButtonTile(
                             modifier = Modifier.size(vectorSize),
                         )
                     }
-                    if (label.isNotEmpty()) Spacer(modifier = Modifier.height(if (isCompactTile) 2.dp else 4.dp))
+                    if (label.isNotEmpty()) Spacer(modifier = Modifier.height(if (isCompactTile) 2.dp else 3.dp))
                 }
 
                 if (label.isNotEmpty()) {
-                    val defaultTextSp = if (isCompactTile) 9 else 11
-                    val textSize = (fontSize?.coerceIn(8, 22) ?: defaultTextSp).sp
+                    val defaultTextSp = if (isCompactTile) 9.5f else 11f
+                    val textSize = (fontSize?.coerceIn(8, 22)?.toFloat() ?: defaultTextSp).sp
                     Text(
-                        text = label.uppercase(),
-                        color = Color.White,
+                        text = label,
+                        color = contrastContentColor,
                         fontSize = textSize,
                         fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         lineHeight = (textSize.value + 1.5f).sp,
-                        maxLines = if (isCompactTile) 1 else 2,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+
+        // Subtle Pro Mode / Safety corner badge (outside Edit Mode)
+        val cornerBadge = when {
+            isPttHeld -> "🎙️ ON"
+            isMultiAction -> "⚡"
+            isPushToTalk -> "🎙️"
+            requireConfirmation -> "🔒"
+            hasLongPressAction -> "2x"
+            else -> null
+        }
+        if (cornerBadge != null && isConfigured && !isEditMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        if (isPttHeld) Color(0xFF00C853) else Color.Black.copy(alpha = 0.62f),
+                    )
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = cornerBadge,
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+
+        // Hold-to-Confirm 1.2s Radial Progress Overlay
+        if (confirmProgress > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(if (isCompactTile) 40.dp else 54.dp)) {
+                    val strokePx = (if (isCompactTile) 4.dp else 5.dp).toPx()
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.22f),
+                        style = Stroke(width = strokePx),
+                    )
+                    drawArc(
+                        color = if (confirmProgress > 0.78f) Color(0xFF00E676) else Color(0xFFF59E0B),
+                        startAngle = -90f,
+                        sweepAngle = 360f * confirmProgress,
+                        useCenter = false,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                }
+                Text(
+                    text = "🔒",
+                    fontSize = if (isCompactTile) 12.sp else 16.sp,
+                )
             }
         }
     }

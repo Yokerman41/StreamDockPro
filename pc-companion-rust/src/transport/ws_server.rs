@@ -183,7 +183,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
     let (mut sender, mut receiver) = socket.split();
     let (conn_id, mut rx, authenticated_flag) = state.register_connection(initially_auth);
     let mut registered_uuid: Option<String> = None;
-    info!("New WebSocket connection #{conn_id} from {peer_addr} (loopback={is_loopback})");
+    let mut client_lang = crate::utils::i18n::detect_system_lang();
+    info!("New WebSocket connection #{conn_id} from {peer_addr} (loopback={is_loopback}, lang={})", client_lang.code());
 
     let send_task = tokio::spawn(async move {
         while let Some(json_str) = rx.recv().await {
@@ -267,7 +268,17 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 .and_then(|v| v.as_str())
                                 .unwrap_or("Android Client")
                                 .to_string();
-                            info!("Registering client #{conn_id} with UUID: {uuid} ({display_name})");
+                            if let Some(lang_str) = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("lang"))
+                                .and_then(|v| v.as_str())
+                            {
+                                if let Some(parsed_lang) = crate::utils::i18n::Lang::from_code(lang_str) {
+                                    client_lang = parsed_lang;
+                                }
+                            }
+                            info!("Registering client #{conn_id} with UUID: {uuid} ({display_name}, lang={})", client_lang.code());
 
                             if registered_uuid.as_deref() != Some(uuid.as_str()) {
                                 if let Some(prev_uuid) = registered_uuid.replace(uuid.clone()) {
@@ -377,59 +388,49 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                                 .get_or_create(target_uuid.clone(), "Client".to_string());
 
                                             if is_delete {
+                                                let profile_id = btn.profile_id.clone();
+                                                let removed_pos = btn.position;
+                                                let cleared_btn = Button {
+                                                    id: format!("btn-{profile_id}-{removed_pos}"),
+                                                    profile_id: profile_id.clone(),
+                                                    position: removed_pos,
+                                                    label: String::new(),
+                                                    icon_name: "none".to_string(),
+                                                    icon_tint: None,
+                                                    background_color: Some("#1E1E2E".to_string()),
+                                                    font_size: None,
+                                                    action_type: "NONE".to_string(),
+                                                    action_value: String::new(),
+                                                    is_pressed: false,
+                                                    is_active_state: false,
+                                                    require_confirmation: false,
+                                                    is_push_to_talk: false,
+                                                    long_press_action_type: None,
+                                                    long_press_action_value: None,
+                                                    macro_steps: Vec::new(),
+                                                };
                                                 let saved_ws = {
                                                     let mut ctx = ctx_lock.write().await;
-                                                    let profile_id = btn.profile_id.clone();
-                                                    let removed_pos = btn.position;
-
-                                                    // Compactar los botones configurados del perfil para no dejar huecos
-                                                    let mut other_buttons: Vec<Button> = ctx
-                                                        .workspace
-                                                        .buttons
-                                                        .iter()
-                                                        .filter(|b| b.profile_id != profile_id)
-                                                        .cloned()
-                                                        .collect();
-
-                                                    let mut profile_buttons: Vec<Button> = ctx
-                                                        .workspace
-                                                        .buttons
-                                                        .iter()
-                                                        .filter(|b| {
-                                                            b.profile_id == profile_id
-                                                                && b.position != removed_pos
-                                                                && !(b.action_type == "NONE"
-                                                                    && b.label.trim().is_empty()
-                                                                    && (b.icon_name == "none"
-                                                                        || b.icon_name == "default"
-                                                                        || b.icon_name.is_empty()))
-                                                        })
-                                                        .cloned()
-                                                        .collect();
-
-                                                    profile_buttons.sort_by_key(|b| b.position);
-                                                    for (new_idx, item) in profile_buttons.iter_mut().enumerate() {
-                                                        item.position = new_idx as u8;
-                                                        item.id = format!("btn-{profile_id}-{new_idx}");
-                                                    }
-
-                                                    other_buttons.extend(profile_buttons);
-                                                    ctx.workspace.buttons = other_buttons;
+                                                    // Borrado no destructivo: vacía solo esta ranura sin desplazar los demás botones
+                                                    ctx.workspace.buttons.retain(|b| {
+                                                        !(b.profile_id == profile_id && b.position == removed_pos)
+                                                    });
                                                     ctx.workspace.version += 1;
-                                                    info!("✓ Deleted & compacted button #{} (profile '{}') for UUID '{target_uuid}'", removed_pos + 1, profile_id);
+                                                    info!("✓ Cleared slot #{} in place (profile '{}') for UUID '{target_uuid}'", removed_pos + 1, profile_id);
                                                     ctx.workspace.clone()
                                                 };
-                                                state.context_manager.save_workspace_async(saved_ws.clone());
+                                                state.context_manager.save_workspace_async(saved_ws);
 
                                                 let sync_broadcast = WsEnvelope {
                                                     r#type: "db_sync".to_string(),
                                                     uuid: Some(target_uuid),
                                                     timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                                     payload: Some(serde_json::json!({
-                                                        "workspace": saved_ws
+                                                        "action": "delete_button",
+                                                        "button": cleared_btn
                                                     })),
                                                 };
-                                                state.broadcast_all(&sync_broadcast);
+                                                state.broadcast_except(conn_id, &sync_broadcast);
                                             } else {
                                                 IconManager::enrich_button_icon(&mut btn);
                                                 let saved_ws = {
@@ -536,21 +537,70 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 state_clone.send_to(conn_id, &reply);
                             });
                         }
-                        "get_processes" => {
+                        "set_language" => {
+                            if let Some(lang_str) = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("lang"))
+                                .and_then(|v| v.as_str())
+                            {
+                                if let Some(parsed) = crate::utils::i18n::Lang::from_code(lang_str) {
+                                    client_lang = parsed;
+                                    info!("Updated client #{conn_id} language to {}", client_lang.code());
+                                }
+                            }
+                        }
+                        "get_system_metrics" => {
                             let state_clone = state.clone();
                             let target_uuid = envelope.uuid.clone();
                             tokio::spawn(async move {
-                                let processes = tokio::task::spawn_blocking(
-                                    crate::plugins::task_manager::TaskManagerPlugin::get_process_list,
+                                let metrics = tokio::task::spawn_blocking(
+                                    crate::plugins::system_monitor::SystemMonitorPlugin::get_snapshot,
                                 )
-                                .await
+                                .await;
+                                if let Ok(snapshot) = metrics {
+                                    let reply = WsEnvelope {
+                                        r#type: "system_metrics".to_string(),
+                                        uuid: target_uuid,
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: serde_json::to_value(&snapshot).ok(),
+                                    };
+                                    state_clone.send_to(conn_id, &reply);
+                                }
+                            });
+                        }
+                        "get_processes" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            let known_icons: std::collections::HashSet<String> = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("known_icons"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                                        .collect()
+                                })
                                 .unwrap_or_default();
+                            tokio::spawn(async move {
+                                let snapshot = tokio::task::spawn_blocking(move || {
+                                    crate::plugins::task_manager::TaskManagerPlugin::get_process_snapshot(
+                                        &known_icons,
+                                    )
+                                })
+                                .await
+                                .unwrap_or(crate::plugins::task_manager::ProcessSnapshot {
+                                    processes: Vec::new(),
+                                    icons: std::collections::HashMap::new(),
+                                });
                                 let reply = WsEnvelope {
                                     r#type: "process_list".to_string(),
                                     uuid: target_uuid,
                                     timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                     payload: Some(serde_json::json!({
-                                        "processes": processes
+                                        "processes": snapshot.processes,
+                                        "icons": snapshot.icons,
                                     })),
                                 };
                                 state_clone.send_to(conn_id, &reply);
@@ -565,6 +615,17 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 .and_then(|p| p.get("pid"))
                                 .and_then(|v| v.as_u64())
                                 .map(|p| p as u32);
+                            let known_icons: std::collections::HashSet<String> = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("known_icons"))
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                                        .collect()
+                                })
+                                .unwrap_or_default();
                             tokio::spawn(async move {
                                 if let Some(pid) = pid {
                                     let _ = tokio::task::spawn_blocking(move || {
@@ -573,17 +634,23 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     .await;
                                 }
                                 tokio::time::sleep(tokio::time::Duration::from_millis(150)).await;
-                                let processes = tokio::task::spawn_blocking(
-                                    crate::plugins::task_manager::TaskManagerPlugin::get_process_list,
-                                )
+                                let snapshot = tokio::task::spawn_blocking(move || {
+                                    crate::plugins::task_manager::TaskManagerPlugin::get_process_snapshot(
+                                        &known_icons,
+                                    )
+                                })
                                 .await
-                                .unwrap_or_default();
+                                .unwrap_or(crate::plugins::task_manager::ProcessSnapshot {
+                                    processes: Vec::new(),
+                                    icons: std::collections::HashMap::new(),
+                                });
                                 let reply = WsEnvelope {
                                     r#type: "process_list".to_string(),
                                     uuid: target_uuid,
                                     timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                     payload: Some(serde_json::json!({
-                                        "processes": processes
+                                        "processes": snapshot.processes,
+                                        "icons": snapshot.icons,
                                     })),
                                 };
                                 state_clone.send_to(conn_id, &reply);
@@ -774,27 +841,142 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             if let Some(payload) = envelope.payload {
                                 let action_type = payload["action_type"].as_str().unwrap_or_default().to_string();
                                 let action_value = payload["action_value"].as_str().unwrap_or_default().to_string();
+                                let event = payload
+                                    .get("event")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("press")
+                                    .to_string();
+                                let position = payload.get("position").and_then(|v| v.as_u64());
+                                let profile_id = payload
+                                    .get("profile_id")
+                                    .and_then(|v| v.as_str())
+                                    .map(|s| s.to_string());
+                                let payload_macro_steps: Option<Vec<crate::engines::workspace_engine::MacroStep>> =
+                                    payload
+                                        .get("macro_steps")
+                                        .and_then(|v| serde_json::from_value(v.clone()).ok());
+
                                 let state_clone = state.clone();
                                 let target_uuid = envelope.uuid.clone();
                                 tokio::spawn(async move {
-                                    match ActionEngine::execute_action(&action_type, &action_value).await {
+                                    let exec_result = if event.eq_ignore_ascii_case("up") {
+                                        ActionEngine::execute_release_action(&action_type, &action_value).await
+                                    } else if action_type.eq_ignore_ascii_case("MULTI_ACTION") {
+                                        let mut resolved_steps = payload_macro_steps.unwrap_or_default();
+                                        if resolved_steps.is_empty() && !action_value.trim().is_empty() {
+                                            resolved_steps = ActionEngine::parse_macro_steps(&action_value).unwrap_or_default();
+                                        }
+                                        if resolved_steps.is_empty() {
+                                            if let (Some(uuid), Some(prof_id), Some(pos)) =
+                                                (&target_uuid, &profile_id, position)
+                                            {
+                                                if let Some(ctx_lock) = state_clone.context_manager.get(uuid) {
+                                                    let ctx = ctx_lock.read().await;
+                                                    if let Some(btn) = ctx.workspace.buttons.iter().find(|b| {
+                                                        b.profile_id == *prof_id && b.position as u64 == pos
+                                                    }) {
+                                                        resolved_steps = btn.macro_steps.clone();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        ActionEngine::execute_multi_action(&resolved_steps).await
+                                    } else {
+                                        ActionEngine::execute_action(&action_type, &action_value).await
+                                    };
+
+                                    let is_continuous_slider = action_value.starts_with("PC_SET_VOL:")
+                                        || action_value.starts_with("SPOTIFY_SET_VOL:")
+                                        || action_value.starts_with("VOLUME_SLIDER_VM_");
+
+                                    match &exec_result {
                                         Ok(_) => {
-                                            info!("Action executed successfully: {action_type} -> {action_value}");
-                                            if action_type == "TIKTOK_LIVE_STUDIO" {
-                                                tokio::time::sleep(tokio::time::Duration::from_millis(120)).await;
-                                                let tt_state =
-                                                    crate::plugins::tiktok_live_studio::TikTokLiveStudioPlugin::get_state()
-                                                        .await;
+                                            info!("Action executed ({event}): {action_type} -> {action_value}");
+                                        }
+                                        Err(err) => {
+                                            error!("Action execution failed ({event}): {err}");
+                                        }
+                                    }
+
+                                    // Enviar feedback estructurado al cliente que disparó la acción (salvo arrastre continuo de faders)
+                                    if !is_continuous_slider {
+                                        let localized_err = exec_result.as_ref().err().map(|err| {
+                                            crate::utils::i18n::localize_server_error(client_lang, err)
+                                        });
+                                        let result_msg = WsEnvelope {
+                                            r#type: "action_result".to_string(),
+                                            uuid: target_uuid.clone(),
+                                            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                            payload: Some(serde_json::json!({
+                                                "ok": exec_result.is_ok(),
+                                                "position": position,
+                                                "profile_id": profile_id,
+                                                "action_type": action_type,
+                                                "action_value": action_value,
+                                                "message": localized_err
+                                            })),
+                                        };
+                                        state_clone.send_to(conn_id, &result_msg);
+                                    }
+
+                                    if exec_result.is_ok() {
+                                        let is_tiktok = action_type == "TIKTOK_LIVE_STUDIO"
+                                            || (action_type == "MULTI_ACTION" && action_value.contains("TIKTOK_LIVE_STUDIO"));
+                                        let is_voicemeeter = action_type == "VOICEMEETER"
+                                            || action_type == "VOICEMEETER_CONTROL"
+                                            || action_value.starts_with("VOICEMEETER_")
+                                            || (action_type == "MULTI_ACTION" && action_value.contains("VOICEMEETER"));
+                                        let is_audio_toggle = action_type == "MEDIA_CONTROL"
+                                            && matches!(
+                                                action_value.as_str(),
+                                                "VOLUME_MUTE" | "SPOTIFY_MUTE" | "VOLUME_UP" | "VOLUME_DOWN" | "SPOTIFY_VOL_UP" | "SPOTIFY_VOL_DOWN"
+                                            );
+
+                                        if is_tiktok {
+                                            tokio::time::sleep(tokio::time::Duration::from_millis(120)).await;
+                                            let tt_state =
+                                                crate::plugins::tiktok_live_studio::TikTokLiveStudioPlugin::get_state()
+                                                    .await;
+                                            let reply = WsEnvelope {
+                                                r#type: "tiktok_state".to_string(),
+                                                uuid: target_uuid.clone(),
+                                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                                payload: Some(serde_json::to_value(&tt_state).unwrap_or_default()),
+                                            };
+                                            state_clone.broadcast_all(&reply);
+                                        }
+                                        if is_voicemeeter && !is_continuous_slider {
+                                            tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
+                                            let vm_state = tokio::task::spawn_blocking(
+                                                crate::plugins::voicemeeter::VoicemeeterPlugin::get_state,
+                                            )
+                                            .await
+                                            .unwrap_or_else(|_| serde_json::json!({ "available": false, "connected": false }));
+                                            let reply = WsEnvelope {
+                                                r#type: "voicemeeter_state".to_string(),
+                                                uuid: target_uuid.clone(),
+                                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                                payload: Some(vm_state),
+                                            };
+                                            state_clone.broadcast_all(&reply);
+                                        }
+                                        if is_audio_toggle {
+                                            tokio::time::sleep(tokio::time::Duration::from_millis(60)).await;
+                                            let audio = tokio::task::spawn_blocking(
+                                                crate::plugins::win32_input::Win32InputPlugin::get_audio_state,
+                                            )
+                                            .await
+                                            .ok();
+                                            if let Some(audio_json) = audio {
                                                 let reply = WsEnvelope {
-                                                    r#type: "tiktok_state".to_string(),
+                                                    r#type: "audio_state".to_string(),
                                                     uuid: target_uuid,
                                                     timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
-                                                    payload: Some(serde_json::to_value(&tt_state).unwrap_or_default()),
+                                                    payload: Some(audio_json),
                                                 };
                                                 state_clone.broadcast_all(&reply);
                                             }
                                         }
-                                        Err(err) => error!("Action execution failed: {err}"),
                                     }
                                 });
                             }

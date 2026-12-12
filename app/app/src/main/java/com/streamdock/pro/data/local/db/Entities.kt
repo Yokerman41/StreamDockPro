@@ -11,7 +11,7 @@ data class WorkspaceEntity(
     val version: Long,
     val activeProfileId: String,
     val gridRows: Int,
-    val gridCols: Int
+    val gridCols: Int,
 )
 
 @Entity(
@@ -21,10 +21,10 @@ data class WorkspaceEntity(
             entity = WorkspaceEntity::class,
             parentColumns = ["clientUuid"],
             childColumns = ["workspaceId"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
-    indices = [Index(value = ["workspaceId"])]
+    indices = [Index(value = ["workspaceId"])],
 )
 data class ProfileEntity(
     @PrimaryKey val id: String,
@@ -35,7 +35,9 @@ data class ProfileEntity(
     val iconName: String,
     val backgroundColor: String,
     val gridRows: Int,
-    val gridCols: Int
+    val gridCols: Int,
+    val showPcVolumeDock: Boolean = false,
+    val showSpotifyVolumeDock: Boolean = false,
 )
 
 @Entity(
@@ -45,10 +47,10 @@ data class ProfileEntity(
             entity = ProfileEntity::class,
             parentColumns = ["id"],
             childColumns = ["profileId"],
-            onDelete = ForeignKey.CASCADE
-        )
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
-    indices = [Index(value = ["profileId"])]
+    indices = [Index(value = ["profileId"])],
 )
 data class ButtonEntity(
     @PrimaryKey val id: String,
@@ -61,5 +63,10 @@ data class ButtonEntity(
     val fontSize: Int? = null,
     val actionType: String,
     val actionValue: String,
-    val isActiveState: Boolean = false
+    val isActiveState: Boolean = false,
+    val requireConfirmation: Boolean = false,
+    val isPushToTalk: Boolean = false,
+    val longPressActionType: String? = null,
+    val longPressActionValue: String? = null,
+    val macroStepsJson: String? = null,
 )

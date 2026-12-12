@@ -29,12 +29,15 @@ namespace StreamDockWinUI.ViewModels
         public void RefreshProfileVolumeBarsState()
         {
             var profileButtons = _allButtons.Where(b => b.ProfileId == ActiveProfileId).ToList();
-            bool hasPc = profileButtons.Any(b =>
+            bool hasLegacyPc = profileButtons.Any(b =>
                 b.ActionType == "MEDIA_CONTROL" &&
                 string.Equals(b.ActionValue, "VOLUME_SLIDER_PC", StringComparison.OrdinalIgnoreCase));
-            bool hasSpotify = profileButtons.Any(b =>
+            bool hasLegacySpotify = profileButtons.Any(b =>
                 b.ActionType == "MEDIA_CONTROL" &&
                 string.Equals(b.ActionValue, "VOLUME_SLIDER_SPOTIFY", StringComparison.OrdinalIgnoreCase));
+
+            bool hasPc = (SelectedProfile?.ShowPcVolumeDock ?? false) || hasLegacyPc;
+            bool hasSpotify = (SelectedProfile?.ShowSpotifyVolumeDock ?? false) || hasLegacySpotify;
 
             HasPcVolumeBarInProfile = hasPc;
             HasSpotifyVolumeBarInProfile = hasSpotify;
@@ -69,72 +72,91 @@ namespace StreamDockWinUI.ViewModels
             StatusMessage = ok ? $"🔇 {msg}" : $"⚠️ {msg}";
         }
 
+        private void ClearButtonInPlace(ButtonModel btn)
+        {
+            btn.Label = "";
+            btn.ActionType = "NONE";
+            btn.ActionValue = "";
+            btn.BackgroundColor = "#1E1E2E";
+            btn.IconName = "none";
+            btn.IconImage = null;
+            btn.RequireConfirmation = false;
+            btn.IsPushToTalk = false;
+            btn.LongPressActionType = null;
+            btn.LongPressActionValue = null;
+            btn.MacroSteps.Clear();
+        }
+
         [RelayCommand]
         public async Task RemovePcVolumeBarFromProfile()
         {
-            var target = _allButtons.FirstOrDefault(b =>
-                b.ProfileId == ActiveProfileId &&
-                string.Equals(b.ActionValue, "VOLUME_SLIDER_PC", StringComparison.OrdinalIgnoreCase));
-            if (target != null)
+            if (SelectedProfile != null)
             {
-                SelectButton(target);
-                await DeleteButtonConfiguration();
+                SelectedProfile.ShowPcVolumeDock = false;
             }
+
+            foreach (var legacy in _allButtons.Where(b =>
+                b.ProfileId == ActiveProfileId &&
+                string.Equals(b.ActionValue, "VOLUME_SLIDER_PC", StringComparison.OrdinalIgnoreCase)))
+            {
+                ClearButtonInPlace(legacy);
+            }
+
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = "🎚️ Barra de volumen PC ocultada en este perfil";
         }
 
         [RelayCommand]
         public async Task RemoveSpotifyVolumeBarFromProfile()
         {
-            var target = _allButtons.FirstOrDefault(b =>
-                b.ProfileId == ActiveProfileId &&
-                string.Equals(b.ActionValue, "VOLUME_SLIDER_SPOTIFY", StringComparison.OrdinalIgnoreCase));
-            if (target != null)
+            if (SelectedProfile != null)
             {
-                SelectButton(target);
-                await DeleteButtonConfiguration();
+                SelectedProfile.ShowSpotifyVolumeDock = false;
             }
+
+            foreach (var legacy in _allButtons.Where(b =>
+                b.ProfileId == ActiveProfileId &&
+                string.Equals(b.ActionValue, "VOLUME_SLIDER_SPOTIFY", StringComparison.OrdinalIgnoreCase)))
+            {
+                ClearButtonInPlace(legacy);
+            }
+
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = "🟢 Barra de volumen Spotify ocultada en este perfil";
         }
 
         [RelayCommand]
         public async Task TogglePcVolumeBarInProfile()
         {
+            if (SelectedProfile == null) return;
             if (HasPcVolumeBarInProfile)
             {
                 await RemovePcVolumeBarFromProfile();
                 return;
             }
 
-            var target = _allButtons
-                .Where(b => b.ProfileId == ActiveProfileId)
-                .OrderBy(b => b.Position)
-                .FirstOrDefault(b => !b.IsConfigured) ?? SelectedButton;
-
-            if (target != null)
-            {
-                SelectButton(target);
-                SelectActionPreset("VOLUME_SLIDER_PC");
-            }
+            SelectedProfile.ShowPcVolumeDock = true;
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = "🎚️ Fader de volumen PC activado en el dock del perfil (sin ocupar botones)";
         }
 
         [RelayCommand]
         public async Task ToggleSpotifyVolumeBarInProfile()
         {
+            if (SelectedProfile == null) return;
             if (HasSpotifyVolumeBarInProfile)
             {
                 await RemoveSpotifyVolumeBarFromProfile();
                 return;
             }
 
-            var target = _allButtons
-                .Where(b => b.ProfileId == ActiveProfileId)
-                .OrderBy(b => b.Position)
-                .FirstOrDefault(b => !b.IsConfigured) ?? SelectedButton;
-
-            if (target != null)
-            {
-                SelectButton(target);
-                SelectActionPreset("VOLUME_SLIDER_SPOTIFY");
-            }
+            SelectedProfile.ShowSpotifyVolumeDock = true;
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = "🟢 Fader de Spotify activado en el dock del perfil (sin ocupar botones)";
         }
 
         partial void OnSelectedProfileChanged(ProfileModel? value)

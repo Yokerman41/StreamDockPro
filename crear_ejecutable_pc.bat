@@ -279,8 +279,8 @@ echo using System.Windows.Forms;
 echo.
 echo [assembly: AssemblyTitle^("Stream Dock Pro - Instalador Oficial"^)]
 echo [assembly: AssemblyProduct^("Stream Dock Pro"^)]
-echo [assembly: AssemblyVersion^("2.0.0.0"^)]
-echo [assembly: AssemblyFileVersion^("2.0.0.0"^)]
+echo [assembly: AssemblyVersion^("2.1.0.0"^)]
+echo [assembly: AssemblyFileVersion^("2.1.0.0"^)]
 echo.
 echo namespace StreamDockInstaller
 echo {
@@ -305,7 +305,7 @@ echo             try { Icon = Icon.ExtractAssociatedIcon^(Application.Executable
 echo.
 echo             var lblTitle = new Label
 echo             {
-echo                 Text = "Stream Dock Pro v2.0.0",
+echo                 Text = "Stream Dock Pro v2.1.0",
 echo                 Font = new Font^("Segoe UI", 18, FontStyle.Bold^),
 echo                 ForeColor = Color.FromArgb^(10, 132, 255^),
 echo                 Location = new Point^(24, 20^),
