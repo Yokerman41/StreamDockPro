@@ -34,9 +34,9 @@ $StageDir = Join-Path $DistDir "msix_stage"
 $ManifestTemplate = Join-Path $RootDir "packaging\msix\AppxManifest.xml"
 $AssetsSource = Join-Path $RootDir "packaging\msix\Assets"
 
-if ([string]::IsNullOrWhiteSpace($PackageName)) { $PackageName = "Yokerman41.StreamDockPro" }
-if ([string]::IsNullOrWhiteSpace($Publisher)) { $Publisher = "CN=Yokerman41" }
-if ([string]::IsNullOrWhiteSpace($PublisherDisplayName)) { $PublisherDisplayName = "Yokerman41" }
+if ([string]::IsNullOrWhiteSpace($PackageName)) { $PackageName = "Yokerman.StreamDockPro" }
+if ([string]::IsNullOrWhiteSpace($Publisher)) { $Publisher = "CN=8998D2E0-78ED-4C52-A35D-37BC65119957" }
+if ([string]::IsNullOrWhiteSpace($PublisherDisplayName)) { $PublisherDisplayName = "Yokerman" }
 
 # Normalizar versión a 4 componentes (X.Y.Z.0) exigido por MSIX
 if ($Version -match '^\d+\.\d+\.\d+$') { $Version = "$Version.0" }

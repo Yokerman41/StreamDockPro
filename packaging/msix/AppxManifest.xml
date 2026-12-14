@@ -18,7 +18,7 @@
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Stream Dock Pro</DisplayName>
+    <DisplayName>StreamDockPro</DisplayName>
     <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -28,11 +28,11 @@
   </Dependencies>
 
   <Resources>
-    <Resource Language="es" />
-    <Resource Language="en" />
-    <Resource Language="de" />
-    <Resource Language="pt" />
-    <Resource Language="fr" />
+    <Resource Language="es-es" />
+    <Resource Language="en-us" />
+    <Resource Language="de-de" />
+    <Resource Language="pt-br" />
+    <Resource Language="fr-fr" />
   </Resources>
 
   <Applications>
@@ -41,7 +41,7 @@
       Executable="StreamDockPro.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Stream Dock Pro"
+        DisplayName="StreamDockPro"
         Description="Consola Stream Deck profesional para Windows, Android y Web Deck LAN con control de OBS Studio, TikTok LIVE Studio, Voicemeeter, Spotify y automatización."
         BackgroundColor="#0B0E16"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -49,7 +49,7 @@
         <uap:DefaultTile
           Wide310x150Logo="Assets\Wide310x150Logo.png"
           Square310x310Logo="Assets\Square310x310Logo.png"
-          ShortName="Stream Dock Pro" />
+          ShortName="StreamDockPro" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0B0E16" />
       </uap:VisualElements>
     </Application>
