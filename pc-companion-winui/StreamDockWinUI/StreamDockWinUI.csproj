@@ -3,15 +3,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <RootNamespace>StreamDockWinUI</RootNamespace>
+    <AssemblyName Condition="'$(AssemblyName)' == ''">StreamDockWinUI</AssemblyName>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>app_icon.ico</ApplicationIcon>
     <Product>Stream Dock Pro</Product>
+    <Company>Stream Dock Pro</Company>
     <Version>3.0.0</Version>
     <AssemblyVersion>3.0.0.0</AssemblyVersion>
     <FileVersion>3.0.0.0</FileVersion>
+    <EmbedRustServer Condition="'$(EmbedRustServer)' == ''">true</EmbedRustServer>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,6 +26,6 @@
     <Resource Include="app_icon.ico" Condition="Exists('app_icon.ico')" />
     <EmbeddedResource Include="..\..\pc-companion-rust\target\release\pc-companion-rust.exe"
                       LogicalName="pc-companion-rust.exe"
-                      Condition="Exists('..\..\pc-companion-rust\target\release\pc-companion-rust.exe')" />
+                      Condition="'$(EmbedRustServer)' == 'true' And Exists('..\..\pc-companion-rust\target\release\pc-companion-rust.exe')" />
   </ItemGroup>
 </Project>

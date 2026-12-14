@@ -76,23 +76,36 @@ namespace StreamDockWinUI
         {
             try
             {
-                var extractedServerPath = ExtractEmbeddedRustServerIfNeeded();
-
                 if (Process.GetProcessesByName("pc-companion-rust").Any())
                 {
                     return;
                 }
 
                 var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                var candidatePaths = new[]
+                var processDir = !string.IsNullOrEmpty(Environment.ProcessPath)
+                    ? Path.GetDirectoryName(Environment.ProcessPath)
+                    : null;
+
+                // Preferir el binario firmado side-by-side (MSIX / Inno Setup) antes de extraer recursos embebidos
+                var sideBySidePaths = new[]
                 {
-                    extractedServerPath,
-                    Path.Combine(baseDir, "pc-companion-rust.exe"),
-                    Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\pc-companion-rust\target\release\pc-companion-rust.exe")),
-                    Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\pc-companion-rust\target\debug\pc-companion-rust.exe"))
+                    !string.IsNullOrEmpty(processDir) ? Path.Combine(processDir, "pc-companion-rust.exe") : null,
+                    Path.Combine(baseDir, "pc-companion-rust.exe")
                 };
 
-                var serverExe = candidatePaths.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+                var serverExe = sideBySidePaths.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+                if (string.IsNullOrEmpty(serverExe))
+                {
+                    var extractedServerPath = ExtractEmbeddedRustServerIfNeeded();
+                    var fallbackPaths = new[]
+                    {
+                        extractedServerPath,
+                        Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\pc-companion-rust\target\release\pc-companion-rust.exe")),
+                        Path.GetFullPath(Path.Combine(baseDir, @"..\..\..\..\..\pc-companion-rust\target\debug\pc-companion-rust.exe"))
+                    };
+                    serverExe = fallbackPaths.FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+                }
+
                 if (!string.IsNullOrEmpty(serverExe))
                 {
                     Process.Start(new ProcessStartInfo

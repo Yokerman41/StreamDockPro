@@ -55,9 +55,28 @@ StreamDockPro/
 
 ---
 
-## 🛠️ Compilación desde el Código Fuente
+## 🛠️ Compilación y Firma Digital desde el Código Fuente
 
 * **Generar Ejecutable Único e Instalador de PC (`v3.0.0`)**:
   Ejecuta `crear_ejecutable_pc.bat` (genera `dist\StreamDockPro.exe` y `dist\StreamDockPro_Instalador.exe` con ADB embebido).
+* **Generar Paquete MSIX para Microsoft Store**:
+  Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-signpath.yml` en GitHub Actions).
+* **Compilar y Firmar Localmente con Certum SimplySign / `signtool` + Inno Setup 6**:
+  Ejecuta `firmar_local_inno.bat` o `packaging\sign-local.ps1`.
 * **Generar APK Firmado de Android (`v3.0.0`)**:
   Ejecuta `crear_apk_android.bat` (genera `dist\Android\StreamDockPro.apk` y lo instala por ADB si hay un teléfono conectado).
+* Consulta la guía paso a paso completa en [`packaging/GUIA_FIRMA_DIGITAL.md`](./packaging/GUIA_FIRMA_DIGITAL.md).
+
+---
+
+## 🔐 Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+Consulta la política completa de firma digital, roles del equipo y privacidad en [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md).
+
+---
+
+## 📄 Licencia
+
+Distribuido bajo licencia **MIT**. Consulta [`LICENSE`](./LICENSE) para más información.
