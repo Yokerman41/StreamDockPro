@@ -93,6 +93,9 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 * **Modo Horizontal Lateral (`↻`)**: al girar el teléfono (o pulsar el botón **`↻`**), la barra de herramientas compacta se ubica en el lateral derecho para maximizar el tamaño de los botones y las barras de volumen.
 * **Control instantáneo desde el PC**: desde **`🌐 Web`** puedes ver/copiar la URL y el PIN, **✏️ Cambiar PIN** sin perder tus botones, ver cuántos navegadores están conectados o pulsar **`🔒 Revocar Web`** en la barra superior para desconectar inmediatamente todos los navegadores.
 
+![Ventana Acceso Web LAN con PIN permanente de 6 dígitos](./assets/screenshots/12_pc_ventana_web_pin.png)
+*Ventana emergente `🌐 Web` — URL local, PIN permanente de 6 dígitos y control de sesiones*
+
 ---
 
 ## 5. Editor de Escritorio (PC Desktop Studio) y Deck Flotante
@@ -105,7 +108,10 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 *Editor de Escritorio PC en modo Oscuro (`MacDark`)*
 
 ![Editor de Escritorio PC — Modo Claro (MacLight)](./assets/screenshots/02_pc_server_light.png)
-*Editor de Escritorio PC en modo Claro (`MacLight`)*
+*Editor de Escritorio PC en modo Claro (`MacLight`) con 3 barras de volumen activas*
+
+![Deck Flotante Virtual sobre el Escritorio](./assets/screenshots/11_pc_ventana_flotante.png)
+*Deck Flotante Virtual (`Ctrl+Alt+Space`) siempre visible encima de cualquier programa o juego*
 
 ---
 
@@ -146,6 +152,15 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 1. Selecciona un perfil y asigna un ejecutable en **Auto-activar con app (.exe)** (ej. `obs64.exe`, `cod.exe`, `Spotify.exe`).
 2. Activa el interruptor **Auto-perfil** en la barra superior. Cuando esa ventana pase al frente en Windows, tu deck cambiará de página automáticamente.
 
+![Creador de Perfiles 1×1 hasta 8×8](./assets/screenshots/13_pc_ventana_nuevo_perfil.png)
+*Creador de Perfiles (`+ Nuevo`) con presets rápidos y cuadrículas libres `1×1`–`8×8`*
+
+![Perfil Multimedia 4×4 con 3 barras de volumen](./assets/screenshots/09_pc_perfil_multimedia.png)
+*Perfil `Multimedia` (`4×4`) con 3 barras verticales simultáneas (`PC`, `SPO` y `VM Mic`)*
+
+![Perfil Stream 4×4 conectado a OBS Studio](./assets/screenshots/10_pc_perfil_stream_obs.png)
+*Perfil `Stream` (`4×4`) conectado en vivo a OBS Studio WebSocket v5*
+
 ---
 
 ## 8. Las 12 Categorías, Drag & Drop, Guardado en Lote y Comportamiento
@@ -176,6 +191,9 @@ Disponible para todas las categorías debajo del inspector de tecla:
 * **⇄ Alternar 2 estados visuales (ON / OFF)**: despliega texto de estado ON y 6 colores rápidos para teclas tipo interruptor.
 * **Ancho (Columnas) y Alto (Filas) (`1..4`)**: crea botones anchos o grandes dentro de la cuadrícula.
 
+![Catálogo de 104 Atajos de Windows y Comportamiento Pro](./assets/screenshots/15_pc_atajos_windows.png)
+*Inspector `⌨️ Atajo` con catálogo buscable de 104 atajos de Windows + tarjeta `COMPORTAMIENTO Y APARIENCIA`*
+
 ---
 
 ## 9. Acciones Secundarias y Doble Toque en `Abrir app` (Juegos, Launchers y Anti-Cheat)
@@ -195,6 +213,9 @@ Muchos juegos no se abren desde su `.exe` final, sino a través de accesos `.url
 3. **Tolerancia a Anti-Cheat de Kernel (EasyAntiCheat, Ricochet, Vanguard)**: si el anti-cheat bloquea `taskkill /F`, *Forzar cierre* cambia automáticamente a un cierre limpio por mensaje de ventana (`WM_CLOSE`) en lugar de fallar.
 4. **Campo `PROCESO REAL A CONTROLAR (.EXE)` + Botón en Vivo `🎯 Abierto`**:
    - Si algún launcher exótico no puede deducirse desde su acceso directo, abre el juego, pulsa **`🎯 Abierto`** dentro de **`🚀 Abrir app`**, elige la ventana real del juego en la lista (puedes refrescar con **`↻`**) y pulsa **Guardar**. El acceso directo original para abrir y reiniciar el juego se mantiene intacto.
+
+![Abrir app Pro — Proceso real, selector Abierto, Acción Secundaria y Doble Toque](./assets/screenshots/14_pc_abrir_app_pro.png)
+*Inspector `🚀 Abrir app` mostrando proceso real (`FortniteClient-Win64-Shipping.exe`), selector en vivo `🎯 Abierto`, Acción Secundaria y Doble Toque*
 
 ---
 
