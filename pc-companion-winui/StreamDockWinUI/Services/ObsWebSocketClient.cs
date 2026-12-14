@@ -348,6 +348,35 @@ namespace StreamDockWinUI.Services
                     return (true, "Grabación detenida en OBS");
                 }
 
+                if (actionValue.Equals("PAUSE_RECORD", StringComparison.OrdinalIgnoreCase) ||
+                    actionValue.Equals("TOGGLE_RECORD_PAUSE", StringComparison.OrdinalIgnoreCase))
+                {
+                    await SendRequestAsync(ws, "ToggleRecordPause", "req-pause-rec", null, cts.Token);
+                    await CloseQuietlyAsync(ws);
+                    return (true, "Pausa de grabación alternada en OBS");
+                }
+
+                if (actionValue.Equals("RESUME_RECORD", StringComparison.OrdinalIgnoreCase))
+                {
+                    await SendRequestAsync(ws, "ResumeRecord", "req-resume-rec", null, cts.Token);
+                    await CloseQuietlyAsync(ws);
+                    return (true, "Grabación reanudada en OBS");
+                }
+
+                if (actionValue.Equals("SAVE_REPLAY", StringComparison.OrdinalIgnoreCase))
+                {
+                    await SendRequestAsync(ws, "SaveReplayBuffer", "req-save-replay", null, cts.Token);
+                    await CloseQuietlyAsync(ws);
+                    return (true, "Replay Buffer guardado en OBS");
+                }
+
+                if (actionValue.Equals("TOGGLE_REPLAY", StringComparison.OrdinalIgnoreCase))
+                {
+                    await SendRequestAsync(ws, "ToggleReplayBuffer", "req-toggle-replay", null, cts.Token);
+                    await CloseQuietlyAsync(ws);
+                    return (true, "Replay Buffer alternado en OBS");
+                }
+
                 if (actionValue.Equals("START_STREAM", StringComparison.OrdinalIgnoreCase) ||
                     actionValue.Equals("TOGGLE_STREAM", StringComparison.OrdinalIgnoreCase))
                 {

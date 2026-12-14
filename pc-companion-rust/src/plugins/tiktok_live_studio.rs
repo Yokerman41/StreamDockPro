@@ -16,6 +16,10 @@ const EVENT_JOIN_ROOM: &str = "stream_deck/join_room";
 const EVENT_SYNC_SETTINGS: &str = "stream_deck/sync_settings";
 const EVENT_ACTION_EMIT: &str = "stream_deck/action_emit";
 const ACTION_RESULT_PREFIX: &str = "stream_deck/";
+/// Engine.IO de TikTok LIVE Studio usa pingInterval=25s / pingTimeout=20s.
+/// Si la sesión lleva más de 18s inactiva sin responder pings, reconectamos proactivamente en ~30ms
+/// en lugar de esperar un timeout de 3s en un socket muerto.
+const SESSION_MAX_IDLE: Duration = Duration::from_secs(18);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TikTokSource {
@@ -65,11 +69,13 @@ impl TikTokStudioState {
 struct PersistentTikTokSession {
     port: u16,
     stream: TcpStream,
+    last_activity: Instant,
 }
 
 static TIKTOK_SESSION: OnceLock<AsyncMutex<Option<PersistentTikTokSession>>> = OnceLock::new();
 static LAST_WORKING_PORT: RwLock<Option<u16>> = RwLock::new(None);
 static LAST_KNOWN_SCENES: RwLock<Vec<TikTokScene>> = RwLock::new(Vec::new());
+static LAST_ACTIVE_SCENE: RwLock<Option<String>> = RwLock::new(None);
 static NEXT_CTX_ID: AtomicU64 = AtomicU64::new(1);
 
 fn session_lock() -> &'static AsyncMutex<Option<PersistentTikTokSession>> {
@@ -89,12 +95,20 @@ impl TikTokLiveStudioPlugin {
     pub async fn get_state() -> TikTokStudioState {
         let mut guard = session_lock().lock().await;
 
+        // Descartar sesión inactiva antes de que Engine.IO cierre por falta de pong
+        if let Some(sess) = guard.as_ref() {
+            if sess.last_activity.elapsed() > SESSION_MAX_IDLE {
+                *guard = None;
+            }
+        }
+
         // Intentar usar sesión existente primero
         if let Some(sess) = guard.as_mut() {
             let port = sess.port;
             match Self::request_sync_settings(&mut sess.stream, port).await {
                 Ok(state) => {
-                    Self::cache_scenes(&state.scenes);
+                    sess.last_activity = Instant::now();
+                    Self::cache_state(&state);
                     return state;
                 }
                 Err(err) => {
@@ -111,7 +125,8 @@ impl TikTokLiveStudioPlugin {
                 let port = new_sess.port;
                 match Self::request_sync_settings(&mut new_sess.stream, port).await {
                     Ok(state) => {
-                        Self::cache_scenes(&state.scenes);
+                        new_sess.last_activity = Instant::now();
+                        Self::cache_state(&state);
                         *guard = Some(new_sess);
                         state
                     }
@@ -173,13 +188,25 @@ impl TikTokLiveStudioPlugin {
 
         let mut guard = session_lock().lock().await;
 
+        // Descartar sesión inactiva antes de que Engine.IO expire por ping/pong
+        if let Some(sess) = guard.as_ref() {
+            if sess.last_activity.elapsed() > SESSION_MAX_IDLE {
+                *guard = None;
+            }
+        }
+
         // Intentar con la sesión persistente actual
         if let Some(sess) = guard.as_mut() {
-            match Self::emit_action_on_stream(&mut sess.stream, &action_id, &settings).await {
-                Ok(()) => return Ok(()),
+            let port = sess.port;
+            match Self::emit_action_on_stream(&mut sess.stream, port, &action_id, &settings).await {
+                Ok(()) => {
+                    sess.last_activity = Instant::now();
+                    return Ok(());
+                }
                 Err(first_err) => {
                     // Si TikTok LIVE Studio rechazó explícitamente con code != 0, no reintentar
                     if first_err.starts_with("ACTION_REJECTED:") {
+                        sess.last_activity = Instant::now();
                         return Err(first_err);
                     }
                     warn!("TikTok LIVE Studio persistent session failed ({first_err}); reconnecting once...");
@@ -191,17 +218,31 @@ impl TikTokLiveStudioPlugin {
         // Reconectar y ejecutar
         let (_running, ports) = Self::discover_runtime_ports().await;
         let mut new_sess = Self::connect_best_port(&ports).await?;
-        let result = Self::emit_action_on_stream(&mut new_sess.stream, &action_id, &settings).await;
+        let port = new_sess.port;
+        let result = Self::emit_action_on_stream(&mut new_sess.stream, port, &action_id, &settings).await;
         if result.is_ok() || result.as_ref().err().is_some_and(|e| e.starts_with("ACTION_REJECTED:")) {
+            new_sess.last_activity = Instant::now();
             *guard = Some(new_sess);
         }
         result
     }
 
-    fn cache_scenes(scenes: &[TikTokScene]) {
+    fn cache_state(state: &TikTokStudioState) {
         if let Ok(mut guard) = LAST_KNOWN_SCENES.write() {
-            *guard = scenes.to_vec();
+            *guard = state.scenes.clone();
         }
+        if let Ok(mut guard) = LAST_ACTIVE_SCENE.write() {
+            *guard = state.active_scene.clone();
+        }
+    }
+
+    fn is_already_active_scene(scene_name: &str) -> bool {
+        if let Ok(guard) = LAST_ACTIVE_SCENE.read() {
+            if let Some(ref active) = *guard {
+                return active.eq_ignore_ascii_case(scene_name.trim());
+            }
+        }
+        false
     }
 
     fn resolve_source_id_from_cache(scene_name: &str, source_key: &str) -> Option<String> {
@@ -397,7 +438,11 @@ if ($pids.Count -gt 0) {
                         *guard = Some(port);
                     }
                     info!("✓ TikTok LIVE Studio Socket.IO session established (127.0.0.1:{port})");
-                    return Ok(PersistentTikTokSession { port, stream });
+                    return Ok(PersistentTikTokSession {
+                        port,
+                        stream,
+                        last_activity: Instant::now(),
+                    });
                 }
                 Err(err) => {
                     last_err = format!("puerto {port}: {err}");
@@ -452,10 +497,11 @@ if ($pids.Count -gt 0) {
         }
 
         // 1. Esperar Engine.IO OPEN ('0{...}')
-        let deadline = Instant::now() + Duration::from_millis(2000);
+        let deadline = Instant::now() + Duration::from_millis(2500);
         let mut got_eio_open = false;
         while Instant::now() < deadline {
-            let text = Self::read_ws_text_frame(&mut stream, Duration::from_millis(1200)).await?;
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            let text = Self::read_ws_text_frame(&mut stream, remaining).await?;
             if text.starts_with('0') {
                 got_eio_open = true;
                 break;
@@ -473,7 +519,8 @@ if ($pids.Count -gt 0) {
         // 3. Esperar Socket.IO CONNECT ACK ('40{...}')
         let mut got_sio_connect = false;
         while Instant::now() < deadline {
-            let text = Self::read_ws_text_frame(&mut stream, Duration::from_millis(1200)).await?;
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            let text = Self::read_ws_text_frame(&mut stream, remaining).await?;
             if text.starts_with("40") {
                 got_sio_connect = true;
                 break;
@@ -487,9 +534,42 @@ if ($pids.Count -gt 0) {
             return Err("no se recibió Socket.IO CONNECT ACK".to_string());
         }
 
-        // 4. Emitir stream_deck/join_room UNA sola vez por conexión (requisito del protocolo)
+        // 4. Emitir stream_deck/join_room UNA sola vez por conexión y esperar confirmación
+        //    (Sin esperar este ACK, TikTok LIVE Studio descarta action_emit enviados de inmediato).
         let join_pkt = format!("42{}", json!([EVENT_JOIN_ROOM]));
         Self::write_ws_frame(&mut stream, 0x01, join_pkt.as_bytes()).await?;
+
+        let join_deadline = Instant::now() + Duration::from_millis(2000);
+        let mut got_join_ack = false;
+        while Instant::now() < join_deadline {
+            let remaining = join_deadline.saturating_duration_since(Instant::now());
+            let text = Self::read_ws_text_frame(&mut stream, remaining).await?;
+            if text == "2" {
+                Self::write_ws_frame(&mut stream, 0x01, b"3").await?;
+                continue;
+            }
+            if text == "1" || text.starts_with("41") {
+                return Err("TikTok LIVE Studio cerró la sesión tras join_room".to_string());
+            }
+            if let Some((event_name, payload_opt)) = Self::parse_socketio_event(&text) {
+                if event_name == EVENT_JOIN_ROOM {
+                    got_join_ack = true;
+                    break;
+                }
+                if event_name == EVENT_SYNC_SETTINGS {
+                    if let Some(payload) = payload_opt {
+                        if let Ok(st) = Self::parse_sync_settings_payload(&payload, port) {
+                            Self::cache_state(&st);
+                        }
+                    }
+                    got_join_ack = true;
+                    break;
+                }
+            }
+        }
+        if !got_join_ack {
+            return Err("no se recibió ACK de stream_deck/join_room".to_string());
+        }
 
         Ok(stream)
     }
@@ -525,6 +605,7 @@ if ($pids.Count -gt 0) {
 
     async fn emit_action_on_stream(
         stream: &mut TcpStream,
+        port: u16,
         action_id: &str,
         settings: &Value,
     ) -> Result<(), String> {
@@ -555,10 +636,37 @@ if ($pids.Count -gt 0) {
                 return Err("TikTok LIVE Studio cerró la sesión Socket.IO".to_string());
             }
             if let Some((event_name, payload_opt)) = Self::parse_socketio_event(&text) {
+                if event_name == EVENT_SYNC_SETTINGS {
+                    if let Some(payload) = payload_opt {
+                        if let Ok(st) = Self::parse_sync_settings_payload(&payload, port) {
+                            Self::cache_state(&st);
+                        }
+                    }
+                    continue;
+                }
                 if event_name == expected_event {
                     let code = Self::extract_result_code(payload_opt.as_ref());
                     return match code {
-                        Some(0) => Ok(()),
+                        Some(0) => {
+                            if action_id == "com.tiktok.livestudio.scene" {
+                                if let Some(sc) = settings.get("scene").and_then(|v| v.as_str()) {
+                                    if let Ok(mut guard) = LAST_ACTIVE_SCENE.write() {
+                                        *guard = Some(sc.to_string());
+                                    }
+                                }
+                            }
+                            Ok(())
+                        }
+                        Some(-1)
+                            if action_id == "com.tiktok.livestudio.scene"
+                                && settings
+                                    .get("scene")
+                                    .and_then(|v| v.as_str())
+                                    .is_some_and(Self::is_already_active_scene) =>
+                        {
+                            // TikTok LIVE Studio devuelve code=-1 cuando la escena solicitada ya es la activa.
+                            Ok(())
+                        }
                         Some(other) => Err(format!(
                             "ACTION_REJECTED: TikTok LIVE Studio rechazó '{action_id}' (code={other}; verifica el estado actual del LIVE)"
                         )),
@@ -729,33 +837,37 @@ if ($pids.Count -gt 0) {
 
             if payload_len == 126 {
                 let mut ext = [0u8; 2];
-                stream
-                    .read_exact(&mut ext)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut ext))
                     .await
+                    .map_err(|_| "timeout leyendo longitud WS".to_string())?
                     .map_err(|e| e.to_string())?;
                 payload_len = u16::from_be_bytes(ext) as usize;
             } else if payload_len == 127 {
                 let mut ext = [0u8; 8];
-                stream
-                    .read_exact(&mut ext)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut ext))
                     .await
+                    .map_err(|_| "timeout leyendo longitud extendida WS".to_string())?
                     .map_err(|e| e.to_string())?;
                 payload_len = u64::from_be_bytes(ext) as usize;
             }
 
             let mut mask_key = [0u8; 4];
             if masked {
-                stream
-                    .read_exact(&mut mask_key)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut mask_key))
                     .await
+                    .map_err(|_| "timeout leyendo máscara WS".to_string())?
                     .map_err(|e| e.to_string())?;
             }
 
             let mut payload = vec![0u8; payload_len];
             if payload_len > 0 {
-                stream
-                    .read_exact(&mut payload)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut payload))
                     .await
+                    .map_err(|_| "timeout leyendo payload WS".to_string())?
                     .map_err(|e| e.to_string())?;
             }
 

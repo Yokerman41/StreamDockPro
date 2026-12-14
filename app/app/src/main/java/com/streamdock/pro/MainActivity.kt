@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
                 val tiktokState by viewModel.tiktokState.collectAsState()
                 val systemMetrics by viewModel.systemMetrics.collectAsState()
                 val systemMetricsHistory by viewModel.systemMetricsHistory.collectAsState()
+                val audioMixerState by viewModel.audioMixerState.collectAsState()
+                val liveState by viewModel.liveState.collectAsState()
+                val toggleStates by viewModel.toggleStates.collectAsState()
                 val pairingPin by viewModel.pairingPin.collectAsState()
                 val appLanguage by viewModel.appLanguage.collectAsState()
                 val appStrings = remember(appLanguage) { stringsFor(appLanguage) }
@@ -93,10 +96,12 @@ class MainActivity : ComponentActivity() {
                             onButtonPushToTalk = viewModel::onButtonPushToTalk,
                             onButtonLongPressAction = viewModel::onButtonLongPressAction,
                             onCreatePage = viewModel::createNewPage,
-                            onSelectPage = viewModel::selectPage,
+                            onSelectPage = viewModel::selectPageWithAutoReturn,
                             onUpdateButton = viewModel::updateButton,
                             onUpdateButtonModel = viewModel::updateButtonModel,
                             onToggleProfileVolumeDock = viewModel::toggleProfileVolumeDock,
+                            onToggleProfileVoicemeeterDock = viewModel::toggleProfileVoicemeeterDock,
+                            onCycleProfileVoicemeeterDockTarget = viewModel::cycleProfileVoicemeeterDockTarget,
                             onDeleteButton = viewModel::deleteButton,
                             onMoveButton = viewModel::moveButton,
                             onDuplicateButton = viewModel::duplicateButton,
@@ -136,6 +141,18 @@ class MainActivity : ComponentActivity() {
                             themeMode = themeMode,
                             onThemeModeChanged = viewModel::setThemeMode,
                             onQuickToggleTheme = viewModel::toggleLightDarkQuick,
+                            audioMixerState = audioMixerState,
+                            liveState = liveState,
+                            toggleStates = toggleStates,
+                            onFetchAudioMixer = viewModel::requestAudioMixer,
+                            onSetAppVolume = viewModel::setAppVolume,
+                            onToggleAppMute = viewModel::toggleAppMute,
+                            onToggleMicMute = viewModel::toggleMicMute,
+                            onSetMicVolume = viewModel::setMicVolume,
+                            onSelectAudioOutput = viewModel::setAudioOutput,
+                            onCycleAudioOutput = viewModel::cycleAudioOutput,
+                            onButtonToggleOrAction = viewModel::triggerButtonToggleOrAction,
+                            onButtonDoubleTap = { btn -> viewModel.triggerButtonDoubleTap(btn) },
                         )
                     }
                 }

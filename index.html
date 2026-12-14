@@ -3,80 +3,80 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stream Dock Pro v2.1.0 — Consola Táctil para Windows, OBS, TikTok LIVE Studio y Android</title>
-  <meta name="description" content="Stream Dock Pro v2.1.0: convierte tu teléfono o tablet Android en una consola táctil profesional para Windows con control nativo de TikTok LIVE Studio, OBS Studio v5, Voicemeeter Banana, Spotify, Administrador de Tareas y editor estilo macOS." />
+  <title>Stream Dock Pro v3.0.0 — Consola Táctil para Windows, Android y Web Deck LAN</title>
+  <meta name="description" content="Stream Dock Pro v3.0.0: consola táctil profesional para Windows, Android y navegador Web LAN (sin instalación) con control nativo de OBS Studio, TikTok LIVE Studio, Voicemeeter, Spotify, acciones secundarias universales para juegos y launchers, cuadrículas 1×1 a 8×8 y 3 barras de volumen en vivo." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-base: #090b10;
-      --bg-surface: #11141e;
-      --bg-card: #161a27;
-      --bg-card-hover: #1d2233;
-      --border: #252b3d;
-      --border-glow: rgba(56, 189, 248, 0.45);
+      --bg-base: #080a10;
+      --bg-surface: #101420;
+      --bg-card: #151a28;
+      --bg-card-hover: #1c2235;
+      --border: #252c40;
+      --border-glow: rgba(56, 189, 248, 0.48);
       --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      --text-secondary: #9aa7bd;
+      --text-muted: #6b7a94;
       --accent-cyan: #38bdf8;
+      --accent-blue: #3b82f6;
       --accent-indigo: #6366f1;
       --accent-purple: #a855f7;
       --accent-spotify: #1db954;
       --accent-amber: #f59e0b;
       --accent-rose: #f43f5e;
+      --radius-xl: 26px;
       --radius-lg: 20px;
       --radius-md: 14px;
       --radius-sm: 10px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
 
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg-base);
       color: var(--text-primary);
-      line-height: 1.6;
+      line-height: 1.62;
       overflow-x: hidden;
       background-image:
-        radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.14), transparent 38%),
-        radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.12), transparent 36%),
-        radial-gradient(circle at 50% 80%, rgba(29, 185, 84, 0.08), transparent 40%);
+        radial-gradient(circle at 12% 8%, rgba(99, 102, 241, 0.16), transparent 36%),
+        radial-gradient(circle at 86% 12%, rgba(56, 189, 248, 0.14), transparent 34%),
+        radial-gradient(circle at 50% 62%, rgba(168, 85, 247, 0.08), transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(29, 185, 84, 0.09), transparent 38%);
     }
 
-    a {
-      color: inherit;
-      text-decoration: none;
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84em;
+      background: rgba(56, 189, 248, 0.11);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 6px;
     }
 
-    .container {
-      width: min(1220px, 92%);
-      margin: 0 auto;
-    }
+    .container { width: min(1240px, 92%); margin: 0 auto; }
 
     /* NAVBAR */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 100;
-      backdrop-filter: blur(16px);
-      background: rgba(9, 11, 16, 0.82);
-      border-bottom: 1px solid rgba(37, 43, 61, 0.75);
+      backdrop-filter: blur(18px);
+      background: rgba(8, 10, 16, 0.84);
+      border-bottom: 1px solid rgba(37, 44, 64, 0.8);
     }
 
     .navbar-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 72px;
+      height: 74px;
+      gap: 16px;
     }
 
     .brand {
@@ -84,8 +84,9 @@
       align-items: center;
       gap: 12px;
       font-weight: 800;
-      font-size: 1.2rem;
+      font-size: 1.18rem;
       letter-spacing: -0.02em;
+      white-space: nowrap;
     }
 
     .brand-icon {
@@ -98,91 +99,86 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 3px;
       padding: 6px;
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
     }
+    .brand-icon span { border-radius: 2px; }
 
-    .brand-icon span {
-      border-radius: 2px;
+    .ver-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(29, 185, 84, 0.16);
+      border: 1px solid rgba(29, 185, 84, 0.4);
+      color: #4ade80;
+      margin-left: 4px;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 28px;
-      font-size: 0.94rem;
+      gap: 22px;
+      font-size: 0.92rem;
       font-weight: 600;
       color: var(--text-secondary);
     }
-
-    .nav-links a:hover {
-      color: var(--text-primary);
-    }
+    .nav-links a:hover { color: var(--text-primary); }
 
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 9px;
       padding: 12px 22px;
       border-radius: 12px;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       transition: all 0.2s ease;
       cursor: pointer;
       border: 1px solid transparent;
     }
-
     .btn-primary {
       background: linear-gradient(135deg, #2563eb, #38bdf8);
       color: #ffffff;
-      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 8px 26px rgba(37, 99, 235, 0.36);
     }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(56, 189, 248, 0.45);
-    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(56, 189, 248, 0.46); }
 
     .btn-spotify {
       background: linear-gradient(135deg, #15803d, #1db954);
       color: #ffffff;
-      box-shadow: 0 8px 25px rgba(29, 185, 84, 0.3);
+      box-shadow: 0 8px 26px rgba(29, 185, 84, 0.32);
     }
+    .btn-spotify:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(29, 185, 84, 0.45); }
 
-    .btn-spotify:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(29, 185, 84, 0.45);
+    .btn-purple {
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(124, 58, 237, 0.32);
     }
+    .btn-purple:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(168, 85, 247, 0.45); }
 
     .btn-outline {
-      background: rgba(22, 26, 39, 0.85);
+      background: rgba(21, 26, 40, 0.88);
       border-color: var(--border);
       color: var(--text-primary);
     }
-
-    .btn-outline:hover {
-      border-color: var(--accent-cyan);
-      background: var(--bg-card-hover);
-      transform: translateY(-2px);
-    }
+    .btn-outline:hover { border-color: var(--accent-cyan); background: var(--bg-card-hover); transform: translateY(-2px); }
 
     /* HERO */
-    .hero {
-      padding: 68px 0 54px;
-      text-align: center;
-    }
+    .hero { padding: 66px 0 48px; text-align: center; }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 16px;
+      gap: 9px;
+      padding: 7px 17px;
       border-radius: 999px;
       background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      border: 1px solid rgba(56, 189, 248, 0.32);
       color: var(--accent-cyan);
-      font-size: 0.82rem;
-      font-weight: 700;
+      font-size: 0.8rem;
+      font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       margin-bottom: 22px;
@@ -197,44 +193,70 @@
     }
 
     .hero h1 {
-      font-size: clamp(2.3rem, 5vw, 4rem);
+      font-size: clamp(2.25rem, 5vw, 4.1rem);
       font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
-      max-width: 920px;
+      letter-spacing: -0.032em;
+      line-height: 1.1;
+      max-width: 960px;
       margin: 0 auto 20px;
     }
 
     .gradient-text {
-      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #1db954 100%);
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 48%, #c084fc 72%, #1db954 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .hero p {
-      font-size: clamp(1.02rem, 1.8vw, 1.2rem);
+      font-size: clamp(1rem, 1.75vw, 1.18rem);
       color: var(--text-secondary);
-      max-width: 760px;
-      margin: 0 auto 34px;
+      max-width: 800px;
+      margin: 0 auto 30px;
     }
 
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
       gap: 14px;
-      margin-bottom: 52px;
+      max-width: 920px;
+      margin: 0 auto 48px;
+    }
+
+    .stat-chip {
+      background: rgba(21, 26, 40, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .stat-chip strong {
+      display: block;
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+    .stat-chip span {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-weight: 600;
     }
 
     /* INTERACTIVE CONSOLE MOCKUP */
     .console-showcase {
-      background: linear-gradient(180deg, rgba(22, 26, 39, 0.95), rgba(13, 16, 25, 0.98));
+      background: linear-gradient(180deg, rgba(21, 26, 40, 0.96), rgba(12, 15, 24, 0.99));
       border: 1.5px solid var(--border);
-      border-radius: 26px;
+      border-radius: var(--radius-xl);
       padding: 24px;
-      box-shadow:
-        0 30px 80px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(56, 189, 248, 0.12);
+      box-shadow: 0 32px 84px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(56, 189, 248, 0.14);
       text-align: left;
     }
 
@@ -254,7 +276,20 @@
       align-items: center;
       gap: 10px;
       font-weight: 800;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      font-size: 0.72rem;
+      font-weight: 800;
     }
 
     .pill {
@@ -272,24 +307,12 @@
       user-select: none;
       transition: all 0.15s ease;
     }
-
-    .pill.active {
-      background: rgba(56, 189, 248, 0.14);
-      border-color: var(--accent-cyan);
-      color: #ffffff;
-    }
-
-    .pill.vol-pc {
-      background: rgba(168, 85, 247, 0.16);
-      border-color: #a855f7;
-      color: #d8b4fe;
-    }
-
-    .pill.vol-spo {
-      background: rgba(29, 185, 84, 0.16);
-      border-color: #1db954;
-      color: #86efac;
-    }
+    .pill:hover { border-color: var(--accent-cyan); color: #ffffff; }
+    .pill.active { background: rgba(56, 189, 248, 0.16); border-color: var(--accent-cyan); color: #ffffff; }
+    .pill.vol-pc { background: rgba(168, 85, 247, 0.16); border-color: #a855f7; color: #d8b4fe; }
+    .pill.vol-spo { background: rgba(29, 185, 84, 0.16); border-color: #1db954; color: #86efac; }
+    .pill.vol-vm { background: rgba(245, 158, 11, 0.16); border-color: #f59e0b; color: #fde68a; }
+    .pill.muted-off { opacity: 0.45; }
 
     .console-body {
       display: grid;
@@ -300,27 +323,26 @@
 
     .deck-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 12px;
     }
 
     .deck-tile {
       position: relative;
       border-radius: 16px;
-      padding: 16px 10px 14px;
+      padding: 15px 10px 13px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      gap: 7px;
+      border: 1.5px solid rgba(255, 255, 255, 0.15);
       cursor: pointer;
       user-select: none;
       transition: transform 0.14s ease, box-shadow 0.14s ease;
-      min-height: 104px;
+      min-height: 102px;
       overflow: hidden;
     }
-
     .deck-tile::before {
       content: "";
       position: absolute;
@@ -329,22 +351,22 @@
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent);
       pointer-events: none;
     }
+    .deck-tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46); }
+    .deck-tile:active { transform: scale(0.95); }
 
-    .deck-tile:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    .tile-badge {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      font-size: 0.6rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42);
+      color: rgba(255, 255, 255, 0.9);
+      letter-spacing: 0.03em;
     }
-
-    .deck-tile:active {
-      transform: scale(0.95);
-    }
-
-    .tile-emoji {
-      font-size: 1.75rem;
-      line-height: 1;
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
-    }
-
+    .tile-emoji { font-size: 1.7rem; line-height: 1; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35)); }
     .tile-label {
       font-size: 0.74rem;
       font-weight: 800;
@@ -353,26 +375,20 @@
       text-align: center;
       color: #ffffff;
     }
+    .tile-sub { font-size: 0.65rem; color: rgba(255, 255, 255, 0.78); font-weight: 600; text-align: center; }
 
-    .tile-sub {
-      font-size: 0.65rem;
-      color: rgba(255, 255, 255, 0.72);
-      font-weight: 600;
-    }
-
-    /* VERTICAL VOLUME FADER SPACE INSIDE PROFILE */
+    /* 3 VERTICAL VOLUME FADERS */
     .volume-dock {
-      background: #10131d;
-      border: 1.5px solid #283048;
+      background: #0f131e;
+      border: 1.5px solid #28314b;
       border-radius: 18px;
       padding: 14px 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      min-width: 162px;
+      min-width: 230px;
     }
-
     .volume-dock-title {
       font-size: 0.72rem;
       font-weight: 800;
@@ -380,79 +396,67 @@
       color: var(--accent-cyan);
       margin-bottom: 10px;
     }
-
     .faders-row {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       height: 100%;
       align-items: stretch;
       width: 100%;
       justify-content: center;
     }
-
     .fader-col {
       display: flex;
       flex-direction: column;
       align-items: center;
-      background: #161927;
+      background: #161b2a;
       border-radius: 14px;
-      padding: 10px 8px;
-      border: 1.5px solid #2e354f;
+      padding: 9px 7px;
+      border: 1.5px solid #2e3652;
       width: 66px;
     }
+    .fader-col.pc { border-color: rgba(168, 85, 247, 0.65); }
+    .fader-col.spo { border-color: rgba(29, 185, 84, 0.65); }
+    .fader-col.vm { border-color: rgba(245, 158, 11, 0.65); }
 
-    .fader-col.pc {
-      border-color: rgba(168, 85, 247, 0.65);
-    }
-
-    .fader-col.spo {
-      border-color: rgba(29, 185, 84, 0.65);
-    }
-
-    .fader-name {
-      font-size: 0.68rem;
+    .fader-name { font-size: 0.66rem; font-weight: 800; margin-bottom: 2px; }
+    .fader-chan {
+      font-size: 0.6rem;
       font-weight: 800;
-      margin-bottom: 2px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      cursor: pointer;
+      margin-bottom: 3px;
     }
-
     .fader-pct {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 800;
       color: #ffffff;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
-
     .fader-track {
       position: relative;
-      width: 28px;
-      height: 155px;
-      background: #0b0d14;
+      width: 26px;
+      height: 152px;
+      background: #0a0c13;
       border-radius: 999px;
-      border: 1.5px solid #2c334a;
+      border: 1.5px solid #2c344d;
       overflow: hidden;
       cursor: ns-resize;
       touch-action: none;
     }
-
     .fader-fill {
       position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
+      bottom: 0; left: 0; right: 0;
       border-radius: 999px;
       transition: height 0.05s linear;
     }
-
-    .fader-col.pc .fader-fill {
-      background: linear-gradient(180deg, #c084fc, #7c3aed);
-      box-shadow: 0 0 14px rgba(168, 85, 247, 0.55);
-    }
-
-    .fader-col.spo .fader-fill {
-      background: linear-gradient(180deg, #4ade80, #1db954);
-      box-shadow: 0 0 14px rgba(29, 185, 84, 0.55);
-    }
+    .fader-col.pc .fader-fill { background: linear-gradient(180deg, #c084fc, #7c3aed); box-shadow: 0 0 14px rgba(168, 85, 247, 0.55); }
+    .fader-col.spo .fader-fill { background: linear-gradient(180deg, #4ade80, #1db954); box-shadow: 0 0 14px rgba(29, 185, 84, 0.55); }
+    .fader-col.vm .fader-fill { background: linear-gradient(180deg, #fbbf24, #ea580c); box-shadow: 0 0 14px rgba(245, 158, 11, 0.55); }
 
     .fader-mute {
       margin-top: 8px;
@@ -460,262 +464,291 @@
       padding: 5px 0;
       border-radius: 8px;
       border: none;
-      background: #23283b;
+      background: #232a3e;
       color: #ffffff;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       cursor: pointer;
     }
-
-    .fader-mute:hover {
-      background: #313852;
-    }
+    .fader-mute:hover { background: #333c59; }
 
     .console-log {
       margin-top: 14px;
-      padding: 10px 14px;
+      padding: 11px 15px;
       border-radius: 12px;
-      background: #0c0e16;
-      border: 1px solid #22283a;
+      background: #0b0e17;
+      border: 1px solid #22293d;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: #93c5fd;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     /* SECTIONS */
-    section {
-      padding: 72px 0;
-    }
+    section { padding: 72px 0; }
 
     .section-header {
       text-align: center;
-      max-width: 720px;
+      max-width: 760px;
       margin: 0 auto 48px;
     }
-
     .section-tag {
       color: var(--accent-cyan);
       font-size: 0.8rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       margin-bottom: 10px;
       display: block;
     }
-
     .section-header h2 {
-      font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+      font-size: clamp(1.85rem, 3.5vw, 2.7rem);
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.024em;
       margin-bottom: 12px;
     }
+    .section-header p { color: var(--text-secondary); font-size: 1.02rem; }
 
-    .section-header p {
-      color: var(--text-secondary);
-      font-size: 1.02rem;
+    /* SPOTLIGHT v3.0.0 */
+    .spotlight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 22px;
+    }
+    .spotlight-card {
+      position: relative;
+      background: linear-gradient(155deg, rgba(25, 31, 50, 0.96), rgba(14, 18, 30, 0.98));
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      overflow: hidden;
+      transition: all 0.22s ease;
+    }
+    .spotlight-card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+    }
+    .spotlight-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .chip-cyan { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .chip-purple { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); }
+    .chip-green { background: rgba(29, 185, 84, 0.15); color: #86efac; border: 1px solid rgba(29, 185, 84, 0.35); }
+    .chip-amber { background: rgba(245, 158, 11, 0.15); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.35); }
+
+    .spotlight-card h3 { font-size: 1.24rem; font-weight: 800; margin-bottom: 10px; }
+    .spotlight-card p { color: var(--text-secondary); font-size: 0.93rem; margin-bottom: 14px; }
+    .bullet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.86rem;
+      color: #cbd5e1;
     }
 
     /* FEATURES GRID */
     .features-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-      gap: 22px;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 20px;
     }
-
     .feature-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 28px;
+      padding: 26px;
       transition: all 0.22s ease;
     }
-
     .feature-card:hover {
       border-color: var(--border-glow);
       transform: translateY(-4px);
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
     }
-
     .feature-icon {
-      width: 48px;
-      height: 48px;
+      width: 46px; height: 46px;
       border-radius: 13px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.45rem;
-      margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      margin-bottom: 16px;
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.28);
     }
+    .feature-card h3 { font-size: 1.14rem; font-weight: 800; margin-bottom: 8px; }
+    .feature-card p { color: var(--text-secondary); font-size: 0.92rem; }
 
-    .feature-card h3 {
-      font-size: 1.18rem;
-      font-weight: 800;
-      margin-bottom: 10px;
+    /* SCREENSHOTS GALLERY */
+    .gallery-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .shot-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .shot-card:hover { transform: translateY(-4px); border-color: var(--accent-cyan); }
+    .shot-card img {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      object-position: top center;
+      background: #0b0e16;
+    }
+    .shot-caption {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .shot-caption strong { display: block; font-size: 0.94rem; margin-bottom: 3px; }
+    .shot-caption span { font-size: 0.82rem; color: var(--text-secondary); }
+
+    /* LIGHTBOX */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.9);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: min(1100px, 95vw);
+      max-height: 88vh;
+      border-radius: 16px;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
     }
 
-    .feature-card p {
-      color: var(--text-secondary);
-      font-size: 0.94rem;
-    }
-
-    /* 8 ACTION CATEGORIES */
+    /* 12 ACTION CATEGORIES */
     .categories-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+      gap: 15px;
     }
-
     .cat-card {
-      background: linear-gradient(145deg, #161a28, #121520);
+      background: linear-gradient(145deg, #161b2a, #111522);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
+    .cat-card-header { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1rem; }
+    .cat-card p { font-size: 0.86rem; color: var(--text-secondary); }
 
-    .cat-card-header {
+    .pro-strip {
+      margin-top: 24px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(56, 189, 248, 0.1));
+      border: 1px solid rgba(99, 102, 241, 0.38);
+      border-radius: 18px;
+      padding: 20px 24px;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 1.02rem;
-    }
-
-    .cat-card p {
-      font-size: 0.88rem;
-      color: var(--text-secondary);
-    }
-
-    /* DOWNLOADS TABLE / CARDS */
-    .downloads-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-    }
-
-    .download-card {
-      background: linear-gradient(180deg, #171c2b 0%, #111420 100%);
-      border: 1.5px solid var(--border);
-      border-radius: 22px;
-      padding: 30px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 22px;
-    }
-
-    .download-card.featured {
-      border-color: var(--accent-cyan);
-      box-shadow: 0 0 35px rgba(56, 189, 248, 0.14);
-    }
-
-    .dl-meta {
-      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      gap: 16px;
     }
-
-    .dl-tag {
-      font-size: 0.75rem;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--accent-cyan);
-    }
-
-    .download-card h3 {
-      font-size: 1.35rem;
-      font-weight: 800;
-      margin-bottom: 8px;
-    }
-
-    .download-card p {
-      color: var(--text-secondary);
-      font-size: 0.92rem;
-      margin-bottom: 16px;
-    }
-
-    .dl-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.86rem;
-      color: #cbd5e1;
-    }
+    .pro-strip strong { font-size: 1.02rem; }
+    .pro-strip p { color: var(--text-secondary); font-size: 0.88rem; margin-top: 3px; }
 
     /* ARCHITECTURE */
     .arch-box {
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 32px;
+      padding: 28px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 20px;
     }
-
     .arch-step {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 22px;
+      padding: 20px;
     }
+    .arch-step h4 { font-size: 1.06rem; margin: 12px 0 8px; }
+    .arch-step p { font-size: 0.87rem; color: var(--text-secondary); }
 
-    .arch-step code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
+    /* DOWNLOADS */
+    .downloads-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 20px;
+    }
+    .download-card {
+      background: linear-gradient(180deg, #171c2c 0%, #111420 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .download-card.featured { border-color: var(--accent-cyan); box-shadow: 0 0 36px rgba(56, 189, 248, 0.14); }
+    .download-card.green { border-color: var(--accent-spotify); box-shadow: 0 0 36px rgba(29, 185, 84, 0.12); }
+    .download-card.purple { border-color: var(--accent-purple); box-shadow: 0 0 36px rgba(168, 85, 247, 0.14); }
+    .dl-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+    .dl-tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
       color: var(--accent-cyan);
-      background: rgba(56, 189, 248, 0.1);
-      padding: 3px 8px;
-      border-radius: 6px;
     }
-
-    .arch-step h4 {
-      font-size: 1.08rem;
-      margin: 12px 0 8px;
-    }
-
-    .arch-step p {
-      font-size: 0.88rem;
-      color: var(--text-secondary);
-    }
+    .download-card h3 { font-size: 1.24rem; font-weight: 800; margin-bottom: 8px; }
+    .download-card p { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 14px; }
+    .dl-list { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 0.84rem; color: #cbd5e1; }
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 38px 0;
+      padding: 40px 0;
       text-align: center;
       color: var(--text-muted);
       font-size: 0.88rem;
     }
 
-    @media (max-width: 900px) {
-      .console-body {
-        grid-template-columns: 1fr;
-      }
-      .deck-grid {
-        grid-template-columns: repeat(4, 1fr);
-      }
-      .volume-dock {
-        flex-direction: column;
-      }
-      .nav-links {
-        display: none;
-      }
+    @media (max-width: 980px) {
+      .console-body { grid-template-columns: 1fr; }
+      .deck-grid { grid-template-columns: repeat(4, 1fr); }
+      .hero-stats { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { display: none; }
     }
-
-    @media (max-width: 560px) {
-      .deck-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
+    @media (max-width: 580px) {
+      .deck-grid { grid-template-columns: repeat(2, 1fr); }
+      .faders-row { flex-wrap: wrap; }
     }
   </style>
 </head>
@@ -736,12 +769,13 @@
           <span style="background:#60a5fa"></span>
           <span style="background:#eab308"></span>
         </div>
-        <span>Stream Dock <span style="color:var(--accent-cyan)">Pro</span> <small style="font-size:0.72rem; color:var(--accent-spotify); font-weight:700; margin-left:4px;">v2.1.0</small></span>
+        <span>Stream Dock <span style="color:var(--accent-cyan)">Pro</span> <span class="ver-pill">v3.0.0</span></span>
       </a>
       <nav class="nav-links">
-        <a href="#demo">Consola Interactiva</a>
-        <a href="#funciones">Características</a>
-        <a href="#categorias">Categorías</a>
+        <a href="#demo">Demo en Vivo</a>
+        <a href="#novedades">Novedades v3.0</a>
+        <a href="#capturas">Capturas</a>
+        <a href="#categorias">12 Categorías</a>
         <a href="#arquitectura">Arquitectura</a>
         <a href="#descargas">Descargas</a>
         <a href="./manual.html">📖 Manual</a>
@@ -752,33 +786,53 @@
     </div>
   </header>
 
-  <!-- HERO -->
   <main>
+    <!-- HERO -->
     <section class="hero">
       <div class="container">
         <div class="badge">
           <span class="badge-dot"></span>
-          Versión 2.1.0 &bull; Windows (.NET 8 + Rust) &bull; Android (Jetpack Compose)
+          Lanzamiento v3.0.0 &bull; Windows (.NET 8 + Rust) &bull; Android &bull; Web Deck LAN
         </div>
         <h1>
-          Tu Teléfono como una <span class="gradient-text">Consola Stream Deck Profesional</span> con Control de OBS, TikTok LIVE y Audio
+          Convierte cualquier <span class="gradient-text">Teléfono, Tablet o Navegador</span> en tu Consola Stream Deck Pro
         </h1>
         <p>
-          Controla Windows, TikTok LIVE Studio, OBS Studio v5, Voicemeeter Banana, Spotify en segundo plano y el Administrador de Tareas con latencia ultrabaja por Wi-Fi o USB ADB integrado, con editor de PC rediseñado al estilo macOS (Oscuro y Claro).
+          Controla Windows, OBS Studio, TikTok LIVE Studio, Voicemeeter, Spotify, Soundboard y tus juegos con launchers (Fortnite, Warzone, Steam, Epic, Xbox) mediante nuestra app Android o el nuevo <strong>Web Deck LAN sin instalación</strong>, con cuadrículas personalizables de <code>1×1</code> a <code>8×8</code> y 3 barras de volumen simultáneas.
         </p>
+
         <div class="hero-actions">
           <a href="./dist/StreamDockPro_Instalador.exe" class="btn btn-primary">
-            🪟 Descargar Instalador Windows (.EXE)
+            🪟 Instalador Windows (.EXE)
           </a>
           <a href="./dist/Android/StreamDockPro.apk" class="btn btn-spotify">
-            🤖 Descargar App Android (.APK)
+            🤖 App Android (.APK)
           </a>
-          <a href="./dist/StreamDockPro.exe" class="btn btn-outline">
-            ⚡ Ejecutable Portable PC
+          <a href="#novedades" class="btn btn-purple">
+            🌐 Ver Web Deck LAN
           </a>
           <a href="./manual.html" class="btn btn-outline">
-            📖 Manual de Usuario
+            📖 Manual Interactivo
           </a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-chip">
+            <strong>0 Instalación</strong>
+            <span>Web Deck LAN con PIN de 6 dígitos</span>
+          </div>
+          <div class="stat-chip">
+            <strong>1×1 a 8×8</strong>
+            <span>Cuadrículas personalizadas por perfil</span>
+          </div>
+          <div class="stat-chip">
+            <strong>12 Categorías</strong>
+            <span>+ 104 atajos Windows y Soundboard</span>
+          </div>
+          <div class="stat-chip">
+            <strong>3 Barras en Vivo</strong>
+            <span>Audio PC, Spotify y Voicemeeter</span>
+          </div>
         </div>
 
         <!-- INTERACTIVE LIVE CONSOLE PREVIEW -->
@@ -786,245 +840,286 @@
           <div class="console-topbar">
             <div class="console-status">
               <span class="badge-dot"></span>
-              <span>PANEL DECK &mdash; DEMO INTERACTIVA (Haz clic en los botones o desliza las barras de volumen)</span>
+              <span>CONSOLA INTERACTIVA v3.0 &mdash; Prueba teclas, doble toque, juegos y las 3 barras verticales</span>
+              <span class="live-badge">● OBS LIVE 60 FPS</span>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
-              <span class="pill active">🎬 OBS (5×4)</span>
-              <span class="pill">🎵 Multimedia (5×4)</span>
-              <span class="pill vol-pc" onclick="toggleFader('pc')">🎚️ Vol PC ✓</span>
-              <span class="pill vol-spo" onclick="toggleFader('spo')">🟢 Vol Spotify ✓</span>
+              <span class="pill active" id="tabStream" onclick="switchDemoProfile('stream')">🎬 Streaming (4×3)</span>
+              <span class="pill" id="tabGaming" onclick="switchDemoProfile('gaming')">🎮 Juegos Pro (4×3)</span>
+              <span class="pill vol-pc" id="pillPc" onclick="toggleFader('pc')">🎚️ Vol PC ✓</span>
+              <span class="pill vol-spo" id="pillSpo" onclick="toggleFader('spo')">🟢 Spotify ✓</span>
+              <span class="pill vol-vm" id="pillVm" onclick="toggleFader('vm')">🎛️ Voicemeeter ✓</span>
             </div>
           </div>
 
           <div class="console-body">
-            <!-- 10 Sample Tiles -->
-            <div class="deck-grid">
-              <div class="deck-tile" style="background:linear-gradient(145deg,#1db954,#113022)" onclick="triggerDemo('MEDIA_CONTROL','SPOTIFY_PLAY_PAUSE','Spotify Play / Pausa en 2do plano')">
-                <span class="tile-emoji">⏯️</span>
-                <span class="tile-label">Spotify Play</span>
-                <span class="tile-sub">2do Plano</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#15803d,#0f291e)" onclick="triggerDemo('MEDIA_CONTROL','SPOTIFY_NEXT','Siguiente pista en Spotify')">
-                <span class="tile-emoji">⏭️</span>
-                <span class="tile-label">Spotify Sig.</span>
-                <span class="tile-sub">Exclusivo</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#7c3aed,#2e1654)" onclick="triggerDemo('MEDIA_CONTROL','VOLUME_SLIDER_PC','Barra Deslizante Volumen Maestro PC')">
-                <span class="tile-emoji">🎚️</span>
-                <span class="tile-label">Barra Vol. PC</span>
-                <span class="tile-sub" id="tilePcPct">80%</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#059669,#0b2b22)" onclick="triggerDemo('MEDIA_CONTROL','VOLUME_SLIDER_SPOTIFY','Barra Deslizante Volumen Spotify')">
-                <span class="tile-emoji">🎚️</span>
-                <span class="tile-label">Barra Spotify</span>
-                <span class="tile-sub" id="tileSpoPct">85%</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#e11d48,#3b1020)" onclick="triggerDemo('OBS_SCENE_SWITCH','START_STREAM','OBS Studio: Iniciar / Detener Directo')">
-                <span class="tile-emoji">📡</span>
-                <span class="tile-label">Stream OBS</span>
-                <span class="tile-sub">WebSocket v5</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#2563eb,#152347)" onclick="triggerDemo('OBS_SCENE_SWITCH','Escena Principal','OBS Studio: Cambiar a Escena Principal')">
-                <span class="tile-emoji">🎥</span>
-                <span class="tile-label">Escena OBS</span>
-                <span class="tile-sub">1 Clic</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#d97706,#38200a)" onclick="triggerDemo('OBS_SCENE_SWITCH','TOGGLE_MUTE','OBS Studio: Silenciar Micrófono')">
-                <span class="tile-emoji">🎙️</span>
-                <span class="tile-label">Mute Mic OBS</span>
-                <span class="tile-sub">Audio OBS</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#0284c7,#0f2942)" onclick="triggerDemo('LAUNCH_APP','WIN_MINIMIZE','Minimizar ventana activa de Windows')">
-                <span class="tile-emoji">🗕</span>
-                <span class="tile-label">Minimizar</span>
-                <span class="tile-sub">Ventana Activa</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#4f46e5,#1e1b4b)" onclick="triggerDemo('SYSTEM_COMMAND','SHOW_DESKTOP','Mostrar Escritorio (Win + D)')">
-                <span class="tile-emoji">🖥️</span>
-                <span class="tile-label">Escritorio</span>
-                <span class="tile-sub">Win + D</span>
-              </div>
-              <div class="deck-tile" style="background:linear-gradient(145deg,#334155,#182030)" onclick="triggerDemo('KEYBOARD_HOTKEY','CTRL+SHIFT+M','Atajo enviado: CTRL + SHIFT + M (Mute Discord)')">
-                <span class="tile-emoji">⌨️</span>
-                <span class="tile-label">Mute Discord</span>
-                <span class="tile-sub">Ctrl+Shift+M</span>
-              </div>
-            </div>
+            <!-- Dynamic Interactive Tiles -->
+            <div class="deck-grid" id="demoDeckGrid"></div>
 
-            <!-- Dedicated Profile Volume Bar Space -->
+            <!-- 3 Dedicated Vertical Volume Bars -->
             <div class="volume-dock">
-              <div class="volume-dock-title">🎚️ VOLUMEN DEL PERFIL</div>
+              <div class="volume-dock-title">🎚️ VOLUMEN EN VIVO (3 BARRAS)</div>
               <div class="faders-row">
-                <!-- PC Master Vertical Slider -->
                 <div class="fader-col pc" id="faderColPc">
-                  <span class="fader-name" style="color:#c084fc">🔊 PC</span>
+                  <span class="fader-name" style="color:#c084fc">PC</span>
                   <span class="fader-pct" id="pcPctLabel">80%</span>
-                  <div class="fader-track" id="pcTrack" title="Arrastra de arriba a abajo para ajustar el Volumen Maestro del PC">
+                  <div class="fader-track" id="pcTrack" title="Desliza verticalmente para ajustar Volumen Maestro PC">
                     <div class="fader-fill" id="pcFill" style="height:80%"></div>
                   </div>
                   <button class="fader-mute" onclick="muteDemo('pc')" title="Silenciar PC">🔇</button>
                 </div>
 
-                <!-- Spotify Exclusive Vertical Slider -->
                 <div class="fader-col spo" id="faderColSpo">
-                  <span class="fader-name" style="color:#4ade80">🟢 SPO</span>
+                  <span class="fader-name" style="color:#4ade80">SPO</span>
                   <span class="fader-pct" id="spoPctLabel">85%</span>
-                  <div class="fader-track" id="spoTrack" title="Arrastra de arriba a abajo para ajustar solo el volumen de Spotify">
+                  <div class="fader-track" id="spoTrack" title="Desliza verticalmente para ajustar solo Spotify">
                     <div class="fader-fill" id="spoFill" style="height:85%"></div>
                   </div>
                   <button class="fader-mute" onclick="muteDemo('spo')" title="Silenciar solo Spotify">🔇</button>
+                </div>
+
+                <div class="fader-col vm" id="faderColVm">
+                  <span class="fader-name" style="color:#fbbf24">VM</span>
+                  <button class="fader-chan" id="vmChanBtn" onclick="cycleVmChannel()" title="Cambiar pista de Voicemeeter">Mic ▾</button>
+                  <span class="fader-pct" id="vmPctLabel">76%</span>
+                  <div class="fader-track" id="vmTrack" title="Desliza verticalmente para ajustar pista de Voicemeeter">
+                    <div class="fader-fill" id="vmFill" style="height:76%"></div>
+                  </div>
+                  <button class="fader-mute" onclick="muteDemo('vm')" title="Silenciar pista Voicemeeter">🔇</button>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="console-log">
-            <span id="consoleOutput">⚡ Listo &mdash; Desliza las barras verticales de arriba a abajo o toca cualquier botón del perfil.</span>
-            <span style="color:var(--accent-spotify)">ws://192.168.1.X:8081 &bull; CoreAudio Activo</span>
+            <span id="consoleOutput">⚡ Listo &mdash; Haz clic o doble clic en cualquier botón, cambia a «Juegos Pro» o desliza las 3 barras verticales.</span>
+            <span style="color:var(--accent-spotify)">ws://192.168.1.X:8081 &bull; Web Deck + WASAPI + Rust v3.0</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- FEATURES -->
-    <section id="funciones">
+    <!-- SPOTLIGHT v3.0.0 -->
+    <section id="novedades">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">Potencia y Simplicidad</span>
-          <h2>Diseñado para Streamers, Creadores y Gamers</h2>
-          <p>Todo integrado en un único ejecutable para Windows sin ventanas de consola (CMD) y una aplicación Android fluida y 100% adaptable.</p>
+          <span class="section-tag">Lo Nuevo en Stream Dock Pro v3.0.0</span>
+          <h2>Diseñado para el Control Total en Directo y Gaming</h2>
+          <p>Cuatro pilares totalmente nuevos que llevan Stream Dock Pro a otro nivel de comodidad, compatibilidad y seguridad.</p>
         </div>
 
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-icon">📱</div>
-            <h3>Control Nativo de TikTok LIVE Studio</h3>
-            <p>
-              Conexión directa por Socket.IO con <strong>TikTok LIVE Studio</strong>: escaneo de escenas y fuentes, iniciar/detener/pausar LIVE, alertas, encuestas, cámara, micrófono y centro de control unificado junto a OBS Studio.
-            </p>
+        <div class="spotlight-grid">
+          <div class="spotlight-card">
+            <span class="spotlight-chip chip-cyan">🌐 Cero Instalación</span>
+            <h3>Web Deck LAN Permanente con PIN de 6 Dígitos</h3>
+            <p>Abre <code>http://&lt;IP-DE-TU-PC&gt;:8081/</code> desde cualquier Android, iPhone, iPad o navegador y obtén tu consola táctil + Monitor PC en vivo en segundos.</p>
+            <ul class="bullet-list">
+              <li>✔️ Perfil fijo <code>WEB-DEVICE-MAIN</code> que nunca se borra al cerrar el navegador</li>
+              <li>✔️ Seguridad doble: PIN permanente de 6 dígitos + confirmación visual en el PC</li>
+              <li>✔️ Modo solo control (bloquea edición desde el navegador) y botón <strong>🔒 Revocar Web</strong></li>
+              <li>✔️ <strong>Modo horizontal lateral (↻)</strong> que aprovecha el 100% de la pantalla con las 3 barras de volumen</li>
+            </ul>
           </div>
 
-          <div class="feature-card">
-            <div class="feature-icon">🎛️</div>
-            <h3>Mezclador Voicemeeter Banana + Sliders Verticales</h3>
-            <p>
-              Controla matriz <strong>A1–B2</strong>, faders de ganancia y silencios de Voicemeeter en tiempo real, además de barras deslizantes verticales dedicadas para <strong>Volumen Maestro PC</strong> y <strong>Spotify exclusivo</strong> (<code>ISimpleAudioVolume</code>).
-            </p>
+          <div class="spotlight-card">
+            <span class="spotlight-chip chip-purple">🎮 Anti-Cheat &amp; Launchers</span>
+            <h3>Acciones Secundarias Universales para Apps y Juegos</h3>
+            <p>Dentro de <strong>🚀 Abrir app</strong>, configura Pulsación Larga y Doble Toque ligados estrictamente a ese programa sin tocar jamás tu navegador ni otra ventana activa.</p>
+            <ul class="bullet-list">
+              <li>✔️ Resuelve automáticamente accesos <code>.url</code> y <code>.lnk</code> de <strong>Epic/Fortnite, Steam, Xbox/Game Pass (Warzone), Battle.net, Riot, Rockstar, EA y Ubisoft</strong></li>
+              <li>✔️ Emparejamiento inteligente en 4 niveles + tolerancia a anti-cheat de kernel (EAC, Ricochet, Vanguard)</li>
+              <li>✔️ <strong>Reiniciar inteligente</strong>: cierra el juego real (<code>cod.exe</code>) y relanza su launcher oficial</li>
+              <li>✔️ Selector en vivo <strong>🎯 Abierto</strong> para vincular cualquier juego en ejecución en 1 clic</li>
+            </ul>
           </div>
 
-          <div class="feature-card">
-            <div class="feature-icon">🎥</div>
-            <h3>OBS Studio WebSocket v5 con Auto-Escaneo</h3>
-            <p>
-              Escanea automáticamente tus escenas y fuentes de OBS Studio con un solo clic, controla transmisión en directo, grabación y silencio de micrófono con conexión persistente y autenticación SHA-256.
-            </p>
+          <div class="spotlight-card">
+            <span class="spotlight-chip chip-green">🧩 Personalización Total</span>
+            <h3>Cuadrículas 1×1 a 8×8, Drag &amp; Drop y Guardado en Lote</h3>
+            <p>Adapta cada perfil a tu flujo de trabajo exacto, desde un pad compacto <code>2×3</code> hasta una consola gigante <code>8×8</code>, sincronizada en PC, Android y Web.</p>
+            <ul class="bullet-list">
+              <li>✔️ Creador interactivo <strong>+ Nuevo</strong> con presets rápidos y vista previa en vivo</li>
+              <li>✔️ Arrastra acciones de cualquier categoría o accesos directos del Escritorio directo a la cuadrícula</li>
+              <li>✔️ Indicador visual de cambios pendientes y guardado atómico <strong>● Guardar (N)</strong></li>
+              <li>✔️ Exporta e importa perfiles portables <code>.sdprofile</code> con tus botones y dimensiones</li>
+            </ul>
           </div>
 
-          <div class="feature-card">
-            <div class="feature-icon">🖥️</div>
-            <h3>Editor estilo macOS &amp; Administrador de Tareas</h3>
-            <p>
-              Editor de PC rediseñado con estética <strong>macOS / iOS</strong> (tema Oscuro y Claro en vivo), emparejamiento opcional por PIN en LAN y <strong>Administrador de Tareas remoto</strong> de Windows desde tu Android.
-            </p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">🔄</div>
-            <h3>Auto-Perfil Inteligente y Grabador de Teclas</h3>
-            <p>
-              Cambia de perfil automáticamente cuando abres un juego o programa en Windows (ej. <code>obs64.exe</code>, <code>Spotify.exe</code>) y graba combinaciones como <code>CTRL+SHIFT+M</code> presionando las teclas reales.
-            </p>
-          </div>
-
-          <div class="feature-card">
-            <div class="feature-icon">📦</div>
-            <h3>Instalador Autocontenido con ADB USB</h3>
-            <p>
-              El servidor asíncrono en Rust (<code>pc-companion-rust</code>) va incrustado dentro de <code>StreamDockPro.exe</code> sin ventanas CMD, e incluye <code>adb.exe</code> + DLLs USB listas para conexión por cable en 1 clic.
-            </p>
+          <div class="spotlight-card">
+            <span class="spotlight-chip chip-amber">🎚️ Mezcla y Flotante</span>
+            <h3>3 Barras de Volumen, Soundboard y Deck Flotante</h3>
+            <p>Control táctil simultáneo de <strong>Audio PC</strong>, <strong>Spotify</strong> y <strong>Voicemeeter</strong> (con selector <code>Mic / VAIO / AUX / A1 / A2 / B1</code>), más herramientas de estudio.</p>
+            <ul class="bullet-list">
+              <li>✔️ <strong>Deck Flotante Virtual</strong> en Windows invocable desde cualquier programa con <code>Ctrl+Alt+Space</code></li>
+              <li>✔️ <strong>Soundboard nativo</strong> para reproducir efectos MP3/WAV/OGG/M4A con solapamiento o corte</li>
+              <li>✔️ <strong>104 atajos oficiales de Windows</strong> buscables por categoría + <strong>🌐 Abrir URL</strong></li>
+              <li>✔️ <strong>Live Tally</strong> en vivo (OBS LIVE/REC), Dial Rotatorio en Android y servidor <strong>MCP JSON-RPC</strong></li>
+            </ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 8 ACTION CATEGORIES -->
-    <section id="categorias" style="background: rgba(17, 20, 30, 0.55); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <!-- REAL SCREENSHOTS GALLERY -->
+    <section id="capturas" style="background: rgba(16, 20, 32, 0.58); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">Configuración en 1 Clic</span>
-          <h2>10 Categorías Visuales de Acciones</h2>
-          <p>Tanto el Editor de PC como la App Android organizan todas las funciones en categorías directas con paleta de colores rápida y vista previa en vivo.</p>
+          <span class="section-tag">Interfaz Real</span>
+          <h2>Estética macOS Studio en PC, Android y Web</h2>
+          <p>Haz clic en cualquier captura para ampliarla. Temas Oscuro y Claro disponibles tanto en Windows como en móvil y navegador.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/01_pc_server_dark.png', 'Editor PC — Tema Oscuro macOS Studio')">
+            <img src="./assets/screenshots/01_pc_server_dark.png" alt="Editor PC Stream Dock Pro en modo oscuro" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Editor de PC — Modo Oscuro</strong>
+              <span>Cuadrícula personalizable, dock de 3 barras de volumen e inspector de teclas.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/02_pc_server_light.png', 'Editor PC — Tema Claro')">
+            <img src="./assets/screenshots/02_pc_server_light.png" alt="Editor PC Stream Dock Pro en modo claro" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Editor de PC — Modo Claro</strong>
+              <span>Tipografía ClearType nítida, alto contraste y cambio de idioma en vivo.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/03_android_panel_mac_dark.png', 'App Android — Estilo macOS Studio')">
+            <img src="./assets/screenshots/03_android_panel_mac_dark.png" alt="App Android Panel Deck" loading="lazy" />
+            <div class="shot-caption">
+              <strong>App Android — Panel Deck</strong>
+              <span>Espejo 1:1 del servidor con iconos 256×256, Live Tally y faders táctiles.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/04_android_monitor_pc.png', 'Monitor PC en Tiempo Real')">
+            <img src="./assets/screenshots/04_android_monitor_pc.png" alt="Monitor PC con CPU GPU RAM y red" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Monitor PC por Marca (App y Web)</strong>
+              <span>CPU, GPU (NVIDIA/AMD/Intel), RAM, red y discos con gráficas en vivo.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/05_android_tareas.png', 'Administrador de Tareas Remoto')">
+            <img src="./assets/screenshots/05_android_tareas.png" alt="Administrador de Tareas de Windows en Android" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Administrador de Tareas Remoto</strong>
+              <span>Procesos de Windows con iconos reales, uso de RAM y cierre seguro en 1 toque.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" onclick="openLightbox('./assets/screenshots/07_android_panel_zen_dark.png', 'App Android — Estilo Graphite Zen')">
+            <img src="./assets/screenshots/07_android_panel_zen_dark.png" alt="App Android estilo Graphite Zen" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Estilo Graphite Zen &amp; Pantalla Completa</strong>
+              <span>Interfaz minimalista para maximizar el tamaño táctil de los botones.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 ACTION CATEGORIES -->
+    <section id="categorias">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">12 Categorías Curadas</span>
+          <h2>Todo Organizado para Configurar por Clic o Drag &amp; Drop</h2>
+          <p>Arrastra cualquier opción de estas 12 categorías a la cuadrícula o haz clic para asignarla al instante.</p>
         </div>
 
         <div class="categories-grid">
           <div class="cat-card">
             <div class="cat-card-header"><span style="color:#c084fc">🎵 1. Audio PC</span></div>
-            <p>Barra Deslizante Vertical de Volumen PC, Play/Pausa global, Silenciar PC, Subir/Bajar Volumen y cambio de pista.</p>
+            <p>Barra vertical de volumen maestro, Play/Pausa global, Silenciar PC, Subir/Bajar volumen y cambio de pista.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#1db954">🟢 2. Spotify Exclusivo</span></div>
-            <p>Barra Deslizante Vertical de Volumen Spotify, Play/Pausa, Siguiente, Anterior, Mute exclusivo y Abrir Spotify.</p>
+            <div class="cat-card-header"><span style="color:#1db954">🟢 2. Spotify</span></div>
+            <p>Control en 2do plano exclusivo para Spotify: Barra vertical, Play/Pausa, Siguiente, Anterior y Mute sin afectar juegos.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#60a5fa">🚀 3. Abrir Aplicación</span></div>
-            <p>Lanza cualquier programa (<code>.exe</code>), acceso directo (<code>.lnk</code>) o carpeta extrayendo su icono real en alta resolución <code>256×256</code>.</p>
+            <div class="cat-card-header"><span style="color:#67e8f9">🎥 3. OBS Studio</span></div>
+            <p>Auto-escaneo de escenas y fuentes vía WebSocket v5, Directo, Grabar, Pausar grabación, Guardar Replay y Mute Mic.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#38bdf8">🪟 4. Gestión de Ventanas</span></div>
-            <p>Minimizar ventana activa, Maximizar / Restaurar pantalla completa, Cerrar ventana y Mostrar Escritorio (<code>Win+D</code>).</p>
+            <div class="cat-card-header"><span style="color:#ff2c55">📱 4. TikTok LIVE Studio</span></div>
+            <p>Escaneo de escenas/fuentes, Iniciar/Detener/Pausar LIVE, audio, Co-Host, Multi-Guest, encuestas y cofre.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#67e8f9">🎥 5. OBS Studio</span></div>
-            <p>Cambio instantáneo de escenas, mostrar/ocultar fuentes, Iniciar/Detener Stream, Grabar y Silenciar Micrófono.</p>
+            <div class="cat-card-header"><span style="color:#34d399">🎛️ 5. Voicemeeter</span></div>
+            <p>Matriz completa <code>A1–B2</code>, mute de pistas, barra vertical por canal, reinicio de motor de audio y abrir consola.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#ff2c55">📱 6. TikTok LIVE Studio</span></div>
-            <p>Escaneo de escenas y fuentes, Iniciar/Detener/Pausar LIVE, silenciar micrófono/cámara, alertas, encuestas y cofre del tesoro.</p>
+            <div class="cat-card-header"><span style="color:#60a5fa">🚀 6. Abrir App (+ Pro)</span></div>
+            <p>Abre apps y juegos (<code>.exe</code>, <code>.lnk</code>, <code>.url</code>) con icono 256×256 + <strong>Acción Secundaria y Doble Toque</strong> ligados al proceso real.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#34d399">🎛️ 7. Voicemeeter Banana</span></div>
-            <p>Control de buses <code>A1–B2</code>, silencio de canales, faders de ganancia en tiempo real y reinicio del motor de audio.</p>
+            <div class="cat-card-header"><span style="color:#38bdf8">🪟 7. Ventanas</span></div>
+            <p>Minimizar, Maximizar/Restaurar, Cerrar ventana activa y Mostrar Escritorio (<code>Win+D</code>).</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#fde047">⌨️ 8. Atajo de Teclado</span></div>
-            <p>Grabador interactivo de combinaciones de teclas y presets listos para Mute Discord (<code>Ctrl+Shift+M</code>), Captura, Copiar y Pegar.</p>
+            <div class="cat-card-header"><span style="color:#fde047">⌨️ 8. Atajos (104 Presets)</span></div>
+            <p>Grabador en vivo de teclas + catálogo buscable con <strong>104 atajos oficiales de Windows</strong> listos en 1 clic.</p>
           </div>
           <div class="cat-card">
-            <div class="cat-card-header"><span style="color:#818cf8">📄 9. Ir a Página</span></div>
-            <p>Crea botones de navegación tipo carpeta para saltar entre perfiles y páginas de tu Stream Dock con un toque.</p>
+            <div class="cat-card-header"><span style="color:#818cf8">📄 9. Página / Panel</span></div>
+            <p>Navegación rápida tipo carpeta entre tus perfiles y páginas personalizadas del Stream Dock.</p>
           </div>
           <div class="cat-card">
             <div class="cat-card-header"><span style="color:#fb7185">⚙️ 10. Sistema PC</span></div>
-            <p>Bloquear estación de trabajo (<code>Win+L</code>), Suspender equipo, Reiniciar, Apagado seguro y Administrador de Tareas remoto.</p>
+            <p>Bloquear PC (<code>Win+L</code>), Suspender, Reiniciar y Apagar con confirmación de seguridad integrada.</p>
           </div>
+          <div class="cat-card">
+            <div class="cat-card-header"><span style="color:#f59e0b">🔊 11. Soundboard</span></div>
+            <p>Reproduce efectos MP3/WAV/OGG/M4A, carpetas aleatorias, volumen independiente y parada instantánea (<code>STOP_ALL</code>).</p>
+          </div>
+          <div class="cat-card">
+            <div class="cat-card-header"><span style="color:#2dd4bf">🌐 12. Abrir URL</span></div>
+            <p>Abre sitios web, paneles de chat, YouTube Studio o dashboards al instante en tu navegador predeterminado.</p>
+          </div>
+        </div>
+
+        <div class="pro-strip">
+          <div>
+            <strong>🛡️ Tarjeta Siempre Visible: Comportamiento y Apariencia</strong>
+            <p>Disponible en todas las categorías: <strong>Confirmar manteniendo pulsado 1,2 s</strong>, modo <strong>Push-to-Talk</strong>, <strong>Alternar 2 estados visuales (ON / OFF)</strong> con texto y color propio, y tamaño de tecla <strong>Ancho × Alto (1..4)</strong>.</p>
+          </div>
+          <a href="./manual.html#pro-acciones" class="btn btn-outline">Ver guía detallada →</a>
         </div>
       </div>
     </section>
 
     <!-- ARCHITECTURE -->
-    <section id="arquitectura">
+    <section id="arquitectura" style="background: rgba(16, 20, 32, 0.58); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
       <div class="container">
         <div class="section-header">
           <span class="section-tag">Ingeniería de Baja Latencia</span>
-          <h2>Arquitectura Cliente-Servidor en Tiempo Real</h2>
-          <p>Sincronización bidireccional instantánea entre el Editor de Windows, el Servidor Rust y todos tus dispositivos Android conectados por Wi-Fi o cable USB.</p>
+          <h2>Arquitectura 100% Local, Segura y Multiplataforma</h2>
+          <p>Sin cuentas en la nube ni suscripciones: todo corre en tu red local a milisegundos de latencia.</p>
         </div>
 
         <div class="arch-box">
           <div class="arch-step">
-            <code>1. Servidor Rust (Axum + Tokio)</code>
-            <h4>Núcleo Win32 &amp; CoreAudio</h4>
-            <p>Escucha en el puerto <code>8081</code>, gestiona contextos aislados por dispositivo (<code>DashMap</code>) y controla el audio de Windows (<code>IAudioEndpointVolume</code>) y de Spotify (<code>ISimpleAudioVolume</code>) sin latencia.</p>
+            <code>1. Servidor Rust v3.0 (Axum + Tokio)</code>
+            <h4>Núcleo Win32, WASAPI &amp; Anti-Cheat</h4>
+            <p>Incrustado sin ventana CMD en el ejecutable de Windows. Gestiona WebSockets unicast/broadcast, CoreAudio/WASAPI por app, motor de ventanas en 4 niveles, OBS v5, TikTok LIVE, Voicemeeter y Soundboard.</p>
           </div>
           <div class="arch-step">
             <code>2. Editor PC (.NET 8 WPF)</code>
-            <h4>Configurador Visual + Auto-ADB</h4>
-            <p>Incrusta y lanza el servidor Rust automáticamente, detecta dispositivos Android por USB ejecutando <code>adb reverse tcp:8081 tcp:8081</code> y sincroniza iconos 256×256 en Base64.</p>
+            <h4>Estudio Visual + Auto-ADB + Launchers</h4>
+            <p>Estilo macOS Claro/Oscuro, resolvedor universal de launchers (Epic, Steam, Xbox, Battle.net, Riot...), Auto-Perfil por juego activo, Deck Flotante <code>Ctrl+Alt+Space</code> y ADB USB automático.</p>
           </div>
           <div class="arch-step">
             <code>3. App Android (Kotlin + Compose)</code>
-            <h4>Superficie Táctil Adaptativa</h4>
-            <p>Renderiza cuadrículas dinámicas con retroalimentación háptica, faders verticales multitáctiles, páginas deslizables y reconexión automática por WebSocket.</p>
+            <h4>Superficie Táctil Nativa (1.61 MB)</h4>
+            <p>Cuadrículas <code>1×1</code>–<code>8×8</code> con Room v7, Live Tally, Dial Rotatorio háptico, Monitor PC por marca, Administrador de Tareas con iconos y estilos macOS Studio / Graphite Zen.</p>
+          </div>
+          <div class="arch-step">
+            <code>4. Web Deck LAN + MCP Server</code>
+            <h4>Cualquier Navegador e IA Local</h4>
+            <p>Interfaz web embebida en <code>:8081</code> con PIN permanente de 6 dígitos y modo horizontal lateral, más endpoint <code>POST /mcp</code> (JSON-RPC 2.0) con 9 herramientas para agentes IA.</p>
           </div>
         </div>
       </div>
@@ -1034,43 +1129,43 @@
     <section id="descargas">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">Instalación Inmediata &bull; v2.1.0</span>
-          <h2>Descarga Stream Dock Pro v2.1.0</h2>
-          <p>Archivos compilados y firmados listos para instalar en tu PC con Windows 10/11 y en tu teléfono o tablet Android.</p>
+          <span class="section-tag">Instalación Inmediata &bull; v3.0.0</span>
+          <h2>Descarga Stream Dock Pro v3.0.0</h2>
+          <p>Binarios oficiales compilados, probados y listos para Windows 10/11, Android y uso instantáneo desde el navegador.</p>
         </div>
 
         <div class="downloads-grid">
           <div class="download-card featured">
             <div>
               <div class="dl-meta">
-                <span class="dl-tag">RECOMENDADO &bull; v2.1.0</span>
-                <span style="color:var(--text-muted); font-size:0.82rem;">Windows 10 / 11 (x64)</span>
+                <span class="dl-tag">RECOMENDADO &bull; v3.0.0</span>
+                <span style="color:var(--text-muted); font-size:0.8rem;">13.3 MB &bull; Win 10/11</span>
               </div>
               <h3>🪟 Instalador Oficial Windows</h3>
-              <p>Instalador gráfico en 1 clic que configura el Editor de PC con el Servidor Rust integrado, ADB USB incluido y accesos directos en Escritorio y Menú Inicio.</p>
+              <p>Instalador gráfico en 1 clic con Editor de PC, Servidor Rust v3.0 silencioso, Web Deck integrado y ADB USB incluido.</p>
               <ul class="dl-list">
-                <li>✔️ Servidor Rust 100% silencioso (OBS, TikTok LIVE y Voicemeeter)</li>
-                <li>✔️ Interfaz moderna estilo macOS (Oscuro y Claro)</li>
-                <li>✔️ ADB USB integrado y conexión automática Wi-Fi LAN</li>
+                <li>✔️ Servidor Rust + Web Deck LAN integrados sin CMD</li>
+                <li>✔️ Resolvedor universal de juegos y launchers</li>
+                <li>✔️ ADB USB embebido + accesos directos</li>
               </ul>
             </div>
             <a href="./dist/StreamDockPro_Instalador.exe" class="btn btn-primary" style="width:100%">
-              ⬇️ Descargar StreamDockPro_Instalador.exe
+              ⬇️ Descargar Instalador (.EXE)
             </a>
           </div>
 
-          <div class="download-card featured" style="border-color: var(--accent-spotify);">
+          <div class="download-card green">
             <div>
               <div class="dl-meta">
-                <span class="dl-tag" style="background:rgba(29,185,84,0.15); color:var(--accent-spotify);">ANDROID APK &bull; v2.1.0</span>
-                <span style="color:var(--text-muted); font-size:0.82rem;">Android 8.0+</span>
+                <span class="dl-tag" style="background:rgba(29,185,84,0.16); color:#4ade80;">ANDROID APK &bull; v3.0.0</span>
+                <span style="color:var(--text-muted); font-size:0.8rem;">1.61 MB &bull; Android 7+</span>
               </div>
-              <h3>🤖 Aplicación Android Oficial</h3>
-              <p>Convierte tu teléfono o tablet en una consola táctil adaptativa con centro de control OBS + TikTok LIVE Studio, Voicemeeter, Task Manager y barras de volumen.</p>
+              <h3>🤖 App Android Oficial</h3>
+              <p>APK ultraligero optimizado con R8, soporte de cuadrículas 1×1–8×8, 3 barras de volumen, Dial Rotatorio y Tareas.</p>
               <ul class="dl-list">
-                <li>✔️ Centro OBS / TikTok LIVE + Mezclador Voicemeeter</li>
-                <li>✔️ Faders táctiles verticales para PC y Spotify</li>
-                <li>✔️ Adaptable a Vertical, Horizontal y Tablets</li>
+                <li>✔️ OBS + TikTok LIVE + Voicemeeter + Mezclador WASAPI</li>
+                <li>✔️ Monitor PC por marca y Task Manager con iconos</li>
+                <li>✔️ Conexión Wi-Fi LAN y USB ADB automática</li>
               </ul>
             </div>
             <a href="./dist/Android/StreamDockPro.apk" class="btn btn-spotify" style="width:100%">
@@ -1081,19 +1176,38 @@
           <div class="download-card">
             <div>
               <div class="dl-meta">
-                <span class="dl-tag">PORTABLE &bull; v2.1.0</span>
-                <span style="color:var(--text-muted); font-size:0.82rem;">1 Solo Archivo .EXE</span>
+                <span class="dl-tag">PORTABLE &bull; v3.0.0</span>
+                <span style="color:var(--text-muted); font-size:0.8rem;">9.24 MB &bull; 1 Archivo</span>
               </div>
               <h3>⚡ Ejecutable Portable PC</h3>
-              <p>Ejecuta Stream Dock Pro directamente sin instalar nada. Incluye el Servidor Rust embebido dentro del mismo archivo ejecutable.</p>
+              <p>Ejecuta Stream Dock Pro directamente sin instalar nada. Ideal para USB o pruebas rápidas con servidor Rust embebido.</p>
               <ul class="dl-list">
-                <li>✔️ Ideal para llevar en USB o ejecutar al instante</li>
-                <li>✔️ Minimizado a la bandeja del sistema</li>
-                <li>✔️ Persistencia automática de perfiles, OBS y TikTok LIVE</li>
+                <li>✔️ Todo-en-uno en un solo ejecutable</li>
+                <li>✔️ Minimizado silencioso en bandeja del sistema</li>
+                <li>✔️ Persistencia automática en <code>%LOCALAPPDATA%</code></li>
               </ul>
             </div>
             <a href="./dist/StreamDockPro.exe" class="btn btn-outline" style="width:100%">
-              ⬇️ Descargar StreamDockPro.exe
+              ⬇️ Descargar Portable (.EXE)
+            </a>
+          </div>
+
+          <div class="download-card purple">
+            <div>
+              <div class="dl-meta">
+                <span class="dl-tag" style="background:rgba(168,85,247,0.18); color:#d8b4fe;">CERO INSTALACIÓN</span>
+                <span style="color:var(--text-muted); font-size:0.8rem;">iOS / Android / PC</span>
+              </div>
+              <h3>🌐 Web Deck LAN</h3>
+              <p>Ya viene integrado dentro del servidor Windows. Registra tu PIN de 6 dígitos en <strong>🌐 Web</strong> y abre la URL en cualquier navegador.</p>
+              <ul class="dl-list">
+                <li>✔️ Compatible con iPhone, iPad, Android y tablets</li>
+                <li>✔️ Panel táctil + 3 barras de volumen + Monitor PC</li>
+                <li>✔️ Modo horizontal lateral (↻) y revocación en 1 clic</li>
+              </ul>
+            </div>
+            <a href="./manual.html#web-deck" class="btn btn-purple" style="width:100%">
+              📖 Cómo activar Web Deck
             </a>
           </div>
         </div>
@@ -1104,40 +1218,127 @@
   <footer>
     <div class="container">
       <p>
-        <strong>Stream Dock Pro v2.1.0</strong> &mdash; Desarrollado para Windows (.NET 8 + Rust) y Android (Kotlin + Jetpack Compose).
+        <strong>Stream Dock Pro v3.0.0</strong> &mdash; Windows (.NET 8 + Rust), Android (Kotlin + Jetpack Compose) y Web Deck LAN.
         <br />
-        Repositorio Oficial en GitHub:
-        <a href="https://github.com/Yokerman41/StreamDockPro" target="_blank" rel="noopener" style="color:var(--accent-cyan); font-weight:700;">
-          github.com/Yokerman41/StreamDockPro
-        </a>
+        <a href="./manual.html" style="color:var(--accent-cyan); font-weight:700;">📖 Manual Interactivo</a> &bull;
+        <a href="https://github.com/Yokerman41/StreamDockPro" target="_blank" rel="noopener" style="color:var(--accent-cyan); font-weight:700;">GitHub Oficial</a> &bull;
+        <a href="https://github.com/Yokerman41/StreamDockPro/releases" target="_blank" rel="noopener" style="color:var(--accent-cyan); font-weight:700;">Releases</a>
       </p>
     </div>
   </footer>
 
+  <!-- LIGHTBOX MODAL -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
   <script>
     const output = document.getElementById('consoleOutput');
+    const deckGrid = document.getElementById('demoDeckGrid');
+    const vmChannels = ['Mic', 'VAIO', 'AUX', 'A1', 'A2', 'B1'];
+    let vmChanIdx = 0;
 
-    function triggerDemo(type, value, desc) {
-      output.innerHTML = `🚀 <strong>[${type}]</strong> <code>${value}</code> &rarr; ${desc}`;
+    const demoProfiles = {
+      stream: [
+        { emoji: '📡', label: 'Stream OBS', sub: 'WebSocket v5', badge: 'LIVE', bg: 'linear-gradient(145deg,#e11d48,#3b1020)', cmd: 'OBS_SCENE_SWITCH', val: 'START_STREAM', desc: 'OBS Studio: Iniciar / Detener Directo (Live Tally activo)' },
+        { emoji: '🎥', label: 'Escena Juego', sub: 'Cambio 1 clic', badge: 'OBS', bg: 'linear-gradient(145deg,#2563eb,#152347)', cmd: 'OBS_SCENE_SWITCH', val: 'Escena Juego', desc: 'OBS Studio: Escena cambiada a «Escena Juego»' },
+        { emoji: '📱', label: 'TikTok LIVE', sub: 'Pausar / Live', badge: 'TTLS', bg: 'linear-gradient(145deg,#db2777,#3b0d26)', cmd: 'TIKTOK_LIVE_ACTION', val: 'LIVE_START_END', desc: 'TikTok LIVE Studio: Control directo por Socket.IO' },
+        { emoji: '🎙️', label: 'Mute Mic', sub: 'Push-to-Talk', badge: 'ON/OFF', bg: 'linear-gradient(145deg,#d97706,#38200a)', cmd: 'OBS_SCENE_SWITCH', val: 'TOGGLE_MUTE', desc: 'OBS Studio: Micrófono alternado (2 estados visuales)' },
+        { emoji: '⏯️', label: 'Spotify Play', sub: '2do Plano', badge: 'SPO', bg: 'linear-gradient(145deg,#1db954,#113022)', cmd: 'MEDIA_CONTROL', val: 'SPOTIFY_PLAY_PAUSE', desc: 'Spotify: Play / Pausa en segundo plano sin perder foco' },
+        { emoji: '⏭️', label: 'Spotify Sig.', sub: 'Exclusivo', badge: 'SPO', bg: 'linear-gradient(145deg,#15803d,#0f291e)', cmd: 'MEDIA_CONTROL', val: 'SPOTIFY_NEXT', desc: 'Spotify: Siguiente pista exclusiva' },
+        { emoji: '🔊', label: 'Aplausos', sub: 'Soundboard', badge: 'MP3', bg: 'linear-gradient(145deg,#7c3aed,#2e1654)', cmd: 'SOUNDBOARD_PLAY', val: 'aplausos.mp3|85|overlap', desc: 'Soundboard Nativo: Reproduciendo efecto «aplausos.mp3» al 85%' },
+        { emoji: '🎛️', label: 'VAIO → A1', sub: 'Voicemeeter', badge: 'VM', bg: 'linear-gradient(145deg,#0d9488,#112c2b)', cmd: 'VOICEMEETER_TOGGLE', val: 'Strip[3].A1', desc: 'Voicemeeter Banana: Enrutamiento Strip[3] → A1 conmutado' },
+        { emoji: '🌐', label: 'Chat YouTube', sub: 'Abrir URL', badge: 'URL', bg: 'linear-gradient(145deg,#0284c7,#0f2942)', cmd: 'OPEN_URL', val: 'https://studio.youtube.com', desc: 'Abrir URL: Lanzando YouTube Studio en navegador predeterminado' },
+        { emoji: '⌨️', label: 'Mute Discord', sub: '104 Atajos', badge: 'KEY', bg: 'linear-gradient(145deg,#4f46e5,#1e1b4b)', cmd: 'KEYBOARD_HOTKEY', val: 'CTRL+SHIFT+M', desc: 'Atajo enviado: CTRL + SHIFT + M (Catálogo Windows)' },
+        { emoji: '💾', label: 'Clip Replay', sub: 'OBS Replay', badge: 'REC', bg: 'linear-gradient(145deg,#059669,#0b2b22)', cmd: 'OBS_SCENE_SWITCH', val: 'SAVE_REPLAY', desc: 'OBS Studio: Búfer de repetición guardado' },
+        { emoji: '🖥️', label: 'Escritorio', sub: 'Win + D', badge: 'WIN', bg: 'linear-gradient(145deg,#334155,#182030)', cmd: 'SYSTEM_COMMAND', val: 'SHOW_DESKTOP', desc: 'Windows: Mostrar Escritorio (Win + D)' }
+      ],
+      gaming: [
+        { emoji: '🪂', label: 'Fortnite', sub: '2x: Silenciar • Largo: Cerrar', badge: 'EPIC', bg: 'linear-gradient(145deg,#2563eb,#131f42)', cmd: 'LAUNCH_APP', val: 'Fortnite.url', desc: 'Abrir Fortnite.url • Secundaria resuelta → FortniteClient-Win64-Shipping.exe (Anti-Cheat EAC seguro)', dbl: 'APP_MUTE:FortniteClient-Win64-Shipping.exe → Audio de Fortnite silenciado vía WASAPI' },
+        { emoji: '🪖', label: 'Warzone', sub: '2x: Al frente • Largo: Reiniciar', badge: 'XBOX', bg: 'linear-gradient(145deg,#15803d,#0d291a)', cmd: 'LAUNCH_APP', val: 'gamelauncher.exe', desc: 'Abrir gamelauncher.exe • Secundaria resuelta → cod.exe (Nivel 2 por carpeta + Ricochet seguro)', dbl: 'WIN_FOCUS:cod.exe → Call of Duty traído al frente sin afectar el navegador' },
+        { emoji: '🎯', label: 'Valorant', sub: '2x: Silenciar • Largo: Cerrar', badge: 'RIOT', bg: 'linear-gradient(145deg,#e11d48,#3d0e1d)', cmd: 'LAUNCH_APP', val: 'RiotClientServices.exe', desc: 'Abrir vía Riot Client • Secundaria resuelta → VALORANT-Win64-Shipping.exe (Vanguard seguro)', dbl: 'APP_MUTE:VALORANT-Win64-Shipping.exe → Audio de Valorant silenciado' },
+        { emoji: '🎥', label: 'OBS Studio', sub: '2x: Al frente • Largo: Grabar', badge: 'PRO', bg: 'linear-gradient(145deg,#4f46e5,#1c1845)', cmd: 'LAUNCH_APP', val: 'obs64.exe', desc: 'OBS Studio abierto • Acciones secundarias nativas de OBS vinculadas automáticamente', dbl: 'WIN_FOCUS:obs64.exe → OBS Studio restaurado y traído al frente' },
+        { emoji: '💬', label: 'Discord', sub: '2x: Minimizar • Largo: Cerrar', badge: 'APP', bg: 'linear-gradient(145deg,#6366f1,#232459)', cmd: 'LAUNCH_APP', val: 'Discord.exe', desc: 'Abrir Discord • Aislado por proceso (nunca toca otras ventanas si no está abierto)', dbl: 'WIN_MINIMIZE:Discord.exe → Discord minimizado limpiamente' },
+        { emoji: '🎮', label: 'Steam', sub: 'App + Ventana', badge: 'STEAM', bg: 'linear-gradient(145deg,#0284c7,#0e243d)', cmd: 'LAUNCH_APP', val: 'steam.exe', desc: 'Steam: Resolución automática de libraryfolders.vdf y appmanifest_*.acf', dbl: 'WIN_FOCUS:steam.exe → Steam traído al frente' },
+        { emoji: '🎵', label: 'Spotify', sub: '2x: Play • Largo: Silenciar', badge: 'SPO', bg: 'linear-gradient(145deg,#1db954,#0e2c1b)', cmd: 'LAUNCH_APP', val: 'Spotify.exe', desc: 'Spotify: Controles nativos + WASAPI vinculados directamente al botón', dbl: 'MEDIA_CONTROL:SPOTIFY_PLAY_PAUSE → Reproducción de Spotify alternada' },
+        { emoji: '📸', label: 'Captura Win', sub: 'Win+Shift+S', badge: 'KEY', bg: 'linear-gradient(145deg,#d97706,#3b2009)', cmd: 'KEYBOARD_HOTKEY', val: 'WIN+SHIFT+S', desc: 'Atajo Windows #18: Herramienta de recortes (Win + Shift + S)' },
+        { emoji: '🪟', label: 'Deck Flotante', sub: 'Ctrl+Alt+Space', badge: 'HUD', bg: 'linear-gradient(145deg,#7c3aed,#2b154d)', cmd: 'SYSTEM_COMMAND', val: 'VIRTUAL_DECK', desc: 'Deck Flotante Virtual invocado encima del juego con Ctrl+Alt+Space' },
+        { emoji: '📊', label: 'Monitor PC', sub: 'CPU/GPU/RAM', badge: 'LIVE', bg: 'linear-gradient(145deg,#0d9488,#0f2b2a)', cmd: 'SYSTEM_MONITOR', val: 'GET_STATS', desc: 'Monitor PC: Telemetría NVIDIA/AMD/Intel con gráficas en tiempo real' },
+        { emoji: '🔒', label: 'Bloquear PC', sub: 'Mantener 1,2 s', badge: 'SAFE', bg: 'linear-gradient(145deg,#be123c,#3b0a18)', cmd: 'SYSTEM_COMMAND', val: 'LOCK_PC', desc: 'Seguridad activa: requiere mantener pulsado 1,2 s antes de bloquear Windows' },
+        { emoji: '🌐', label: 'Web Deck', sub: 'PIN 6 dígitos', badge: 'LAN', bg: 'linear-gradient(145deg,#334155,#182030)', cmd: 'WEB_DECK', val: 'WEB-DEVICE-MAIN', desc: 'Web Deck LAN: Sincronizado en vivo con tu teléfono/tablet sin instalar nada' }
+      ]
+    };
+
+    function renderDemoProfile(profileKey) {
+      const items = demoProfiles[profileKey] || demoProfiles.stream;
+      deckGrid.innerHTML = '';
+      items.forEach((it) => {
+        const tile = document.createElement('div');
+        tile.className = 'deck-tile';
+        tile.style.background = it.bg;
+        tile.innerHTML = `
+          <span class="tile-badge">${it.badge}</span>
+          <span class="tile-emoji">${it.emoji}</span>
+          <span class="tile-label">${it.label}</span>
+          <span class="tile-sub">${it.sub}</span>
+        `;
+        tile.addEventListener('click', () => {
+          output.innerHTML = `🚀 <strong>[${it.cmd}]</strong> <code>${it.val}</code> &rarr; ${it.desc}`;
+        });
+        if (it.dbl) {
+          tile.addEventListener('dblclick', (e) => {
+            e.preventDefault();
+            output.innerHTML = `⚡ <strong>[DOBLE TOQUE PRO]</strong> ${it.dbl}`;
+          });
+        }
+        deckGrid.appendChild(tile);
+      });
+    }
+
+    function switchDemoProfile(key) {
+      document.getElementById('tabStream').classList.toggle('active', key === 'stream');
+      document.getElementById('tabGaming').classList.toggle('active', key === 'gaming');
+      renderDemoProfile(key);
+      output.innerHTML = key === 'gaming'
+        ? `🎮 Perfil <strong>Juegos Pro</strong> cargado &mdash; Haz clic o <strong>doble clic</strong> en Fortnite, Warzone o Valorant para ver el motor de 4 niveles.`
+        : `🎬 Perfil <strong>Streaming</strong> cargado &mdash; Prueba OBS, TikTok LIVE, Soundboard y las 3 barras de volumen.`;
     }
 
     function toggleFader(which) {
-      const col = document.getElementById(which === 'pc' ? 'faderColPc' : 'faderColSpo');
-      if (!col) return;
+      const map = {
+        pc: { col: 'faderColPc', pill: 'pillPc', name: 'Volumen PC' },
+        spo: { col: 'faderColSpo', pill: 'pillSpo', name: 'Spotify' },
+        vm: { col: 'faderColVm', pill: 'pillVm', name: 'Voicemeeter' }
+      };
+      const cfg = map[which];
+      const col = document.getElementById(cfg.col);
+      const pill = document.getElementById(cfg.pill);
+      if (!col || !pill) return;
       const hidden = col.style.display === 'none';
       col.style.display = hidden ? 'flex' : 'none';
+      pill.classList.toggle('muted-off', !hidden);
       output.innerHTML = hidden
-        ? `🎚️ Barra vertical de <strong>${which === 'pc' ? 'Volumen PC' : 'Spotify'}</strong> agregada al espacio del perfil.`
-        : `🎚️ Barra vertical de <strong>${which === 'pc' ? 'Volumen PC' : 'Spotify'}</strong> ocultada del perfil.`;
+        ? `🎚️ Barra vertical de <strong>${cfg.name}</strong> activada (las 3 barras pueden convivir simultáneamente).`
+        : `🎚️ Barra vertical de <strong>${cfg.name}</strong> ocultada del perfil.`;
+    }
+
+    function cycleVmChannel() {
+      vmChanIdx = (vmChanIdx + 1) % vmChannels.length;
+      const chan = vmChannels[vmChanIdx];
+      document.getElementById('vmChanBtn').textContent = `${chan} ▾`;
+      output.innerHTML = `🎛️ <strong>[VOICEMEETER]</strong> Canal activo cambiado a <code>${chan}</code> (sincronizado con Editor PC, Android y Web Deck).`;
     }
 
     function muteDemo(which) {
       if (which === 'pc') {
         setFaderLevel('pc', 0);
         output.innerHTML = `🔇 <strong>[MEDIA_CONTROL]</strong> <code>VOLUME_MUTE</code> &rarr; Volumen Maestro de Windows silenciado (0%)`;
-      } else {
+      } else if (which === 'spo') {
         setFaderLevel('spo', 0);
         output.innerHTML = `🔇 <strong>[MEDIA_CONTROL]</strong> <code>SPOTIFY_MUTE</code> &rarr; Solo Spotify silenciado (0%) sin afectar juegos`;
+      } else {
+        setFaderLevel('vm', 0);
+        output.innerHTML = `🔇 <strong>[VOICEMEETER]</strong> Canal <code>${vmChannels[vmChanIdx]}</code> silenciado instantáneamente`;
       }
     }
 
@@ -1146,13 +1347,15 @@
       if (which === 'pc') {
         document.getElementById('pcFill').style.height = clamped + '%';
         document.getElementById('pcPctLabel').textContent = clamped + '%';
-        document.getElementById('tilePcPct').textContent = clamped + '%';
-        output.innerHTML = `🎚️ <strong>[MEDIA_CONTROL]</strong> <code>VOLUME_SET:${clamped}</code> &rarr; Volumen Maestro PC ajustado al ${clamped}%`;
-      } else {
+        output.innerHTML = `🎚️ <strong>[AUDIO PC]</strong> <code>VOLUME_SET:${clamped}</code> &rarr; Volumen Maestro de Windows al ${clamped}%`;
+      } else if (which === 'spo') {
         document.getElementById('spoFill').style.height = clamped + '%';
         document.getElementById('spoPctLabel').textContent = clamped + '%';
-        document.getElementById('tileSpoPct').textContent = clamped + '%';
-        output.innerHTML = `🎚️ <strong>[MEDIA_CONTROL]</strong> <code>SPOTIFY_SET_VOL:${clamped}</code> &rarr; Volumen Exclusivo de Spotify ajustado al ${clamped}%`;
+        output.innerHTML = `🎚️ <strong>[SPOTIFY]</strong> <code>SPOTIFY_SET_VOL:${clamped}</code> &rarr; Volumen Exclusivo de Spotify al ${clamped}%`;
+      } else {
+        document.getElementById('vmFill').style.height = clamped + '%';
+        document.getElementById('vmPctLabel').textContent = clamped + '%';
+        output.innerHTML = `🎛️ <strong>[VOICEMEETER]</strong> <code>${vmChannels[vmChanIdx]}</code> ajustado al ${clamped}% en tiempo real`;
       }
     }
 
@@ -1160,32 +1363,36 @@
       const track = document.getElementById(trackId);
       if (!track) return;
       let dragging = false;
-
       const updateFromEvent = (clientY) => {
         const rect = track.getBoundingClientRect();
-        const relY = clientY - rect.top;
-        const pct = ((rect.height - relY) / rect.height) * 100;
+        const pct = ((rect.height - (clientY - rect.top)) / rect.height) * 100;
         setFaderLevel(which, pct);
       };
-
       track.addEventListener('pointerdown', (e) => {
         dragging = true;
         track.setPointerCapture(e.pointerId);
         updateFromEvent(e.clientY);
       });
-
-      track.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        updateFromEvent(e.clientY);
-      });
-
-      track.addEventListener('pointerup', () => {
-        dragging = false;
-      });
+      track.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e.clientY); });
+      track.addEventListener('pointerup', () => { dragging = false; });
     }
 
+    function openLightbox(src, alt) {
+      const lb = document.getElementById('lightbox');
+      const img = document.getElementById('lightboxImg');
+      img.src = src;
+      img.alt = alt;
+      lb.classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+    renderDemoProfile('stream');
     attachVerticalFader('pcTrack', 'pc');
     attachVerticalFader('spoTrack', 'spo');
+    attachVerticalFader('vmTrack', 'vm');
   </script>
 </body>
 </html>

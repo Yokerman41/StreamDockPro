@@ -51,6 +51,19 @@ object MessageTypes {
 
     // Localization
     const val SET_LANGUAGE = "set_language"
+
+    // v3.0 Per-App Audio Mixer, Live State & Pairing
+    const val GET_AUDIO_MIXER = "get_audio_mixer"
+    const val AUDIO_MIXER_STATE = "audio_mixer_state"
+    const val SET_APP_VOLUME = "set_app_volume"
+    const val TOGGLE_APP_MUTE = "toggle_app_mute"
+    const val TOGGLE_MIC_MUTE = "toggle_mic_mute"
+    const val SET_MIC_VOLUME = "set_mic_volume"
+    const val SET_AUDIO_OUTPUT = "set_audio_output"
+    const val CYCLE_AUDIO_OUTPUT = "cycle_audio_output"
+    const val GET_LIVE_STATE = "get_live_state"
+    const val LIVE_STATE = "live_state"
+    const val PAIRING_PENDING = "pairing_pending"
 }
 
 data class ActionResultEvent(
@@ -135,7 +148,10 @@ data class VoicemeeterBus(
     val mute: Boolean = false,
     val mono: Boolean = false,
     val eq: Boolean = false,
-)
+) {
+    /** Convierte ganancia dB de Voicemeeter (-60..0 dB) a porcentaje 0..100%. */
+    fun gainPercent(): Int = ((gainDb + 60f) / 60f * 100f).roundToInt().coerceIn(0, 100)
+}
 
 data class VoicemeeterState(
     val available: Boolean = false,
@@ -235,3 +251,89 @@ data class SystemMetricsState(
     @SerializedName("timestamp_ms")
     val timestampMs: Long = 0,
 )
+
+data class AudioSessionItem(
+    val pid: Long = 0,
+    @SerializedName("process_name")
+    val processName: String = "",
+    @SerializedName("display_name")
+    val displayName: String = "",
+    @SerializedName("volume_percent")
+    val volumePercent: Int = 100,
+    val muted: Boolean = false,
+    @SerializedName("peak_level")
+    val peakLevel: Float = 0f,
+)
+
+data class AudioOutputDevice(
+    val id: String = "",
+    val name: String = "",
+    @SerializedName("is_default")
+    val isDefault: Boolean = false,
+)
+
+data class AudioMixerState(
+    @SerializedName("master_volume_percent")
+    val masterVolumePercent: Int = 80,
+    @SerializedName("master_muted")
+    val masterMuted: Boolean = false,
+    @SerializedName("mic_volume_percent")
+    val micVolumePercent: Int = 100,
+    @SerializedName("mic_muted")
+    val micMuted: Boolean = false,
+    @SerializedName("default_output_name")
+    val defaultOutputName: String = "",
+    val outputs: List<AudioOutputDevice> = emptyList(),
+    val sessions: List<AudioSessionItem> = emptyList(),
+)
+
+data class ObsLiveStatus(
+    val connected: Boolean = false,
+    val streaming: Boolean = false,
+    val recording: Boolean = false,
+    @SerializedName("record_paused")
+    val recordPaused: Boolean = false,
+    @SerializedName("stream_duration_sec")
+    val streamDurationSec: Long = 0,
+    @SerializedName("record_duration_sec")
+    val recordDurationSec: Long = 0,
+    @SerializedName("current_scene")
+    val currentScene: String = "",
+    val fps: Double = 0.0,
+    @SerializedName("dropped_frames")
+    val droppedFrames: Long = 0,
+)
+
+data class NowPlayingInfo(
+    val title: String = "",
+    val artist: String = "",
+    @SerializedName("source_app")
+    val sourceApp: String = "",
+    @SerializedName("is_playing")
+    val isPlaying: Boolean = false,
+)
+
+data class LiveStateSnapshot(
+    @SerializedName("local_time")
+    val localTime: String = "",
+    val obs: ObsLiveStatus = ObsLiveStatus(),
+    @SerializedName("now_playing")
+    val nowPlaying: NowPlayingInfo = NowPlayingInfo(),
+    @SerializedName("master_volume_percent")
+    val masterVolumePercent: Int = 80,
+    @SerializedName("master_muted")
+    val masterMuted: Boolean = false,
+    @SerializedName("mic_volume_percent")
+    val micVolumePercent: Int = 100,
+    @SerializedName("mic_muted")
+    val micMuted: Boolean = false,
+    @SerializedName("default_output_name")
+    val defaultOutputName: String = "",
+    @SerializedName("cpu_percent")
+    val cpuPercent: Float = 0f,
+    @SerializedName("ram_percent")
+    val ramPercent: Float = 0f,
+    @SerializedName("gpu_percent")
+    val gpuPercent: Float = 0f,
+)
+

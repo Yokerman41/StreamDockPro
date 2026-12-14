@@ -16,8 +16,12 @@ import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.ActionTriggerPayload
+import com.streamdock.pro.network.dto.AudioMixerState
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.LiveStateSnapshot
 import com.streamdock.pro.network.dto.MessageTypes
+import com.streamdock.pro.network.dto.NowPlayingInfo
+import com.streamdock.pro.network.dto.ObsLiveStatus
 import com.streamdock.pro.network.dto.ProcessItem
 import com.streamdock.pro.network.dto.SystemMetricsState
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
@@ -83,6 +87,12 @@ class StreamDockRepository(
     private val _systemMetricsHistory = MutableStateFlow<List<SystemMetricsState>>(emptyList())
     val systemMetricsHistory: StateFlow<List<SystemMetricsState>> = _systemMetricsHistory.asStateFlow()
 
+    private val _audioMixerState = MutableStateFlow<AudioMixerState?>(null)
+    val audioMixerState: StateFlow<AudioMixerState?> = _audioMixerState.asStateFlow()
+
+    private val _liveState = MutableStateFlow<LiveStateSnapshot?>(null)
+    val liveState: StateFlow<LiveStateSnapshot?> = _liveState.asStateFlow()
+
     private val _actionResult = MutableSharedFlow<ActionResultEvent>(extraBufferCapacity = 24)
     val actionResult: SharedFlow<ActionResultEvent> = _actionResult.asSharedFlow()
 
@@ -139,6 +149,11 @@ class StreamDockRepository(
                 gridCols = p.profile.gridCols.takeIf { it > 0 } ?: wsCols,
                 showPcVolumeDock = p.profile.showPcVolumeDock,
                 showSpotifyVolumeDock = p.profile.showSpotifyVolumeDock,
+                showVoicemeeterVolumeDock = p.profile.showVoicemeeterVolumeDock,
+                voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.profile.voicemeeterDockTarget),
+                pinnedRowEnabled = p.profile.pinnedRowEnabled,
+                autoReturnSeconds = p.profile.autoReturnSeconds,
+                autoReturnProfileId = p.profile.autoReturnProfileId,
             )
         }
         val buttons = full.profiles.flatMap { p ->
@@ -159,6 +174,17 @@ class StreamDockRepository(
                     isPushToTalk = b.isPushToTalk,
                     longPressActionType = b.longPressActionType,
                     longPressActionValue = b.longPressActionValue,
+                    doubleTapActionType = b.doubleTapActionType,
+                    doubleTapActionValue = b.doubleTapActionValue,
+                    toggleStateEnabled = b.toggleStateEnabled,
+                    toggleLabel = b.toggleLabel,
+                    toggleColor = b.toggleColor,
+                    toggleIcon = b.toggleIcon,
+                    toggleActionValue = b.toggleActionValue,
+                    colSpan = b.colSpan.coerceIn(1, 4),
+                    rowSpan = b.rowSpan.coerceIn(1, 4),
+                    liveWidget = b.liveWidget,
+                    folderAutoReturnSec = b.folderAutoReturnSec,
                     macroSteps = decodeMacroSteps(b.macroStepsJson),
                 )
             }
@@ -200,6 +226,11 @@ class StreamDockRepository(
                     gridCols = p.gridCols,
                     showPcVolumeDock = p.showPcVolumeDock,
                     showSpotifyVolumeDock = p.showSpotifyVolumeDock,
+                    showVoicemeeterVolumeDock = p.showVoicemeeterVolumeDock,
+                    voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.voicemeeterDockTarget),
+                    pinnedRowEnabled = p.pinnedRowEnabled,
+                    autoReturnSeconds = p.autoReturnSeconds,
+                    autoReturnProfileId = p.autoReturnProfileId,
                 )
             }
             // Filtrar botones huérfanos para no violar la FOREIGN KEY de Room.
@@ -291,6 +322,61 @@ class StreamDockRepository(
                 buttons = updatedButtons,
             ),
         )
+    }
+
+    /**
+     * Activa o desactiva la barra vertical de volumen de Voicemeeter en el dock lateral del Perfil.
+     */
+    fun toggleProfileVoicemeeterDock(profileId: String) {
+        val current = _workspace.value ?: return
+        val targetProfile = current.profiles.find { it.id == profileId } ?: return
+        val nextVisible = !targetProfile.showVoicemeeterVolumeDock
+
+        val updatedProfiles = current.profiles.map { p ->
+            if (p.id == profileId) {
+                p.copy(
+                    showVoicemeeterVolumeDock = nextVisible,
+                    voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.voicemeeterDockTarget),
+                )
+            } else {
+                p
+            }
+        }
+        updateWorkspace(
+            current.copy(
+                version = current.version + 1,
+                profiles = updatedProfiles,
+            ),
+        )
+        if (nextVisible) {
+            requestVoicemeeterState()
+        }
+    }
+
+    /**
+     * Cambia el canal (Mic / VAIO / AUX / A1 / A2 / B1) controlado por el fader vertical de Voicemeeter.
+     */
+    fun cycleProfileVoicemeeterDockTarget(profileId: String) {
+        val current = _workspace.value ?: return
+        val targetProfile = current.profiles.find { it.id == profileId } ?: return
+        val currentTarget = normalizeVoicemeeterDockTarget(targetProfile.voicemeeterDockTarget)
+        val idx = VM_DOCK_TARGETS.indexOf(currentTarget).coerceAtLeast(0)
+        val nextTarget = VM_DOCK_TARGETS[(idx + 1) % VM_DOCK_TARGETS.size]
+
+        val updatedProfiles = current.profiles.map { p ->
+            if (p.id == profileId) {
+                p.copy(voicemeeterDockTarget = nextTarget)
+            } else {
+                p
+            }
+        }
+        updateWorkspace(
+            current.copy(
+                version = current.version + 1,
+                profiles = updatedProfiles,
+            ),
+        )
+        requestVoicemeeterState()
     }
 
     fun duplicateButton(profileId: String, fromPosition: Int): Boolean {
@@ -477,6 +563,17 @@ class StreamDockRepository(
         isPushToTalk = isPushToTalk,
         longPressActionType = longPressActionType,
         longPressActionValue = longPressActionValue,
+        doubleTapActionType = doubleTapActionType,
+        doubleTapActionValue = doubleTapActionValue,
+        toggleStateEnabled = toggleStateEnabled,
+        toggleLabel = toggleLabel,
+        toggleColor = toggleColor,
+        toggleIcon = toggleIcon,
+        toggleActionValue = toggleActionValue,
+        colSpan = colSpan.coerceIn(1, 4),
+        rowSpan = rowSpan.coerceIn(1, 4),
+        liveWidget = liveWidget,
+        folderAutoReturnSec = folderAutoReturnSec,
         macroStepsJson = if (macroSteps.isEmpty()) null else gson.toJson(macroSteps),
     )
 
@@ -575,8 +672,8 @@ class StreamDockRepository(
             when (type) {
                 MessageTypes.REGISTER_ACK -> {
                     val wsJson = if (payload.has("workspace")) payload.get("workspace") else payload
-                    val incoming = parseWorkspace(wsJson) ?: return
                     val current = _workspace.value
+                    val incoming = parseWorkspace(wsJson, previous = current) ?: return
 
                     // El servidor Rust guarda en RAM/disco: si el servidor no tiene datos previos
                     // ("Default Profile", version=1, buttons=[]) y nosotros ya tenemos datos en
@@ -624,8 +721,8 @@ class StreamDockRepository(
                     when {
                         // Caso 1: Workspace completo (enviado por WinUI o retransmitido por Rust)
                         payload.has("workspace") -> {
-                            val incoming = parseWorkspace(payload.get("workspace")) ?: return
                             val current = _workspace.value
+                            val incoming = parseWorkspace(payload.get("workspace"), previous = current) ?: return
                             // Si es exactamente el eco de nuestro propio envío, no hace falta reescribir la DB.
                             if (current != null && incoming == current) return
 
@@ -763,6 +860,29 @@ class StreamDockRepository(
                         _systemMetricsHistory.value = nextHistory
                     }
                 }
+
+                MessageTypes.AUDIO_MIXER_STATE -> {
+                    val parsed = gson.fromJson(payload, AudioMixerState::class.java)
+                    if (parsed != null) {
+                        _audioMixerState.value = parsed.copy(
+                            defaultOutputName = parsed.defaultOutputName.asNullable().orEmpty(),
+                            outputs = parsed.outputs.asNullable().orEmpty(),
+                            sessions = parsed.sessions.asNullable().orEmpty(),
+                        )
+                    }
+                }
+
+                MessageTypes.LIVE_STATE -> {
+                    val parsed = gson.fromJson(payload, LiveStateSnapshot::class.java)
+                    if (parsed != null) {
+                        _liveState.value = parsed.copy(
+                            localTime = parsed.localTime.asNullable().orEmpty(),
+                            obs = parsed.obs.asNullable() ?: ObsLiveStatus(),
+                            nowPlaying = parsed.nowPlaying.asNullable() ?: NowPlayingInfo(),
+                            defaultOutputName = parsed.defaultOutputName.asNullable().orEmpty(),
+                        )
+                    }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error procesando mensaje '$type'", e)
@@ -772,45 +892,36 @@ class StreamDockRepository(
     /**
      * Si el workspace remoto eliminó perfiles que existían localmente, los borra también de Room
      * (de lo contrario `insertProfiles` con REPLACE dejaría los perfiles viejos en la base de datos).
-     * Además conserva las dimensiones de cuadrícula de cada perfil si el servidor no las envía
-     * (en Rust `Profile` no tiene `grid_rows`/`grid_cols`).
      */
     private fun pruneReplacedProfiles(previous: Workspace, incoming: Workspace): Workspace {
         val incomingIds = incoming.profiles.map { it.id }.toSet()
         previous.profiles.forEach { old ->
             if (old.id !in incomingIds) deleteProfile(old.id)
         }
-        val previousById = previous.profiles.associateBy { it.id }
-        val mergedProfiles = incoming.profiles.map { p ->
-            val prev = previousById[p.id]
-            if (prev != null) {
-                p.copy(gridRows = prev.gridRows, gridCols = prev.gridCols)
-            } else {
-                p
-            }
-        }
-        return incoming.copy(profiles = mergedProfiles)
+        return incoming
     }
 
-    private fun parseWorkspace(json: JsonElement?): Workspace? {
+    private fun parseWorkspace(json: JsonElement?, previous: Workspace? = null): Workspace? {
         if (json == null || !json.isJsonObject) return null
         val obj = json.asJsonObject
         val raw = gson.fromJson(obj, Workspace::class.java) ?: return null
 
-        // En Rust `Profile` no incluye `grid_rows`/`grid_cols`, por lo que al deserializar con Gson
-        // quedan con el valor del constructor por defecto o 0. Si el JSON del perfil no los trae,
-        // heredan las dimensiones del Workspace (`grid_rows = 4, grid_cols = 5` en el servidor).
+        // Cada perfil puede incluir sus propias dimensiones `grid_rows`/`grid_cols` desde el servidor
+        // (Rust / WPF / Web). Si un servidor antiguo los omite, preservamos los valores previos de Room
+        // (si el perfil ya existía) o heredamos las dimensiones del Workspace.
         val wsRows = raw.gridRows.takeIf { it > 0 } ?: DEFAULT_ROWS
         val wsCols = raw.gridCols.takeIf { it > 0 } ?: DEFAULT_COLS
         val profilesJson = obj.getAsJsonArray("profiles")
+        val previousById = previous?.profiles?.associateBy { it.id }.orEmpty()
 
         val fixedProfiles = raw.profiles.asNullable().orEmpty().mapIndexedNotNull { index, p ->
             val pObj = profilesJson?.getOrNull(index)?.takeIf { it.isJsonObject }?.asJsonObject
-            val hasRows = pObj?.has("grid_rows") == true
-            val hasCols = pObj?.has("grid_cols") == true
+            val hasRows = pObj?.has("grid_rows") == true && p.gridRows > 0
+            val hasCols = pObj?.has("grid_cols") == true && p.gridCols > 0
+            val prev = p.asNullable()?.id?.let { previousById[it] }
             p.asNullable()?.copy(
-                gridRows = if (hasRows) p.gridRows else wsRows,
-                gridCols = if (hasCols) p.gridCols else wsCols,
+                gridRows = if (hasRows) p.gridRows else (prev?.gridRows ?: wsRows),
+                gridCols = if (hasCols) p.gridCols else (prev?.gridCols ?: wsCols),
             )
         }
         return sanitize(raw.copy(gridRows = wsRows, gridCols = wsCols, profiles = fixedProfiles))
@@ -843,6 +954,11 @@ class StreamDockRepository(
                 gridCols = p.gridCols.takeIf { it > 0 } ?: wsCols,
                 showPcVolumeDock = p.showPcVolumeDock,
                 showSpotifyVolumeDock = p.showSpotifyVolumeDock,
+                showVoicemeeterVolumeDock = p.showVoicemeeterVolumeDock,
+                voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.voicemeeterDockTarget.asNullable()),
+                pinnedRowEnabled = p.pinnedRowEnabled,
+                autoReturnSeconds = p.autoReturnSeconds.coerceAtLeast(0),
+                autoReturnProfileId = p.autoReturnProfileId.asNullable()?.takeIf { it.isNotBlank() },
             )
         }
         val profileIds = profiles.map { it.id }.toSet()
@@ -905,6 +1021,17 @@ class StreamDockRepository(
             isPushToTalk = b.isPushToTalk,
             longPressActionType = b.longPressActionType.asNullable()?.takeIf { it.isNotBlank() },
             longPressActionValue = b.longPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
+            doubleTapActionType = b.doubleTapActionType.asNullable()?.takeIf { it.isNotBlank() },
+            doubleTapActionValue = b.doubleTapActionValue.asNullable()?.takeIf { it.isNotBlank() },
+            toggleStateEnabled = b.toggleStateEnabled,
+            toggleLabel = b.toggleLabel.asNullable()?.takeIf { it.isNotBlank() },
+            toggleColor = b.toggleColor.asNullable()?.takeIf { it.isNotBlank() },
+            toggleIcon = b.toggleIcon.asNullable()?.takeIf { it.isNotBlank() },
+            toggleActionValue = b.toggleActionValue.asNullable()?.takeIf { it.isNotBlank() },
+            colSpan = b.colSpan.coerceIn(1, 4),
+            rowSpan = b.rowSpan.coerceIn(1, 4),
+            liveWidget = b.liveWidget.asNullable()?.takeIf { it.isNotBlank() },
+            folderAutoReturnSec = b.folderAutoReturnSec.coerceAtLeast(0),
             macroSteps = safeSteps,
         )
     }
@@ -1005,6 +1132,103 @@ class StreamDockRepository(
             payload = JsonObject(),
         )
         webSocketClient?.sendEnvelope(envelope)
+    }
+
+    fun requestAudioMixer() {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.GET_AUDIO_MIXER,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject(),
+            ),
+        )
+    }
+
+    fun setAppVolume(processName: String, volumePercent: Int) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.SET_APP_VOLUME,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("process_name", processName)
+                    addProperty("volume", volumePercent.coerceIn(0, 100))
+                },
+            ),
+        )
+    }
+
+    fun toggleAppMute(processName: String) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.TOGGLE_APP_MUTE,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("process_name", processName)
+                },
+            ),
+        )
+    }
+
+    fun toggleMicMute() {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.TOGGLE_MIC_MUTE,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject(),
+            ),
+        )
+    }
+
+    fun setMicVolume(volumePercent: Int) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.SET_MIC_VOLUME,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("volume", volumePercent.coerceIn(0, 100))
+                },
+            ),
+        )
+    }
+
+    fun setAudioOutput(deviceId: String) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.SET_AUDIO_OUTPUT,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("device_id", deviceId)
+                },
+            ),
+        )
+    }
+
+    fun cycleAudioOutput() {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.CYCLE_AUDIO_OUTPUT,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject(),
+            ),
+        )
+    }
+
+    fun requestLiveState() {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.GET_LIVE_STATE,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject(),
+            ),
+        )
     }
 
     fun sendLanguage(langCode: String) {
@@ -1158,8 +1382,14 @@ class StreamDockRepository(
         const val DEFAULT_ROWS = 5
         const val DEFAULT_COLS = 4
         const val DEFAULT_PROFILE_BG = "#1A1B26"
+        val VM_DOCK_TARGETS = listOf("STRIP0", "STRIP3", "STRIP4", "BUSA1", "BUSA2", "BUSB1")
         private const val INITIAL_RECONNECT_DELAY_MS = 1_500L
         private const val MAX_RECONNECT_DELAY_MS = 10_000L
         private const val MAX_METRICS_HISTORY = 40
+
+        fun normalizeVoicemeeterDockTarget(raw: String?): String {
+            val norm = raw?.trim()?.uppercase()
+            return if (norm in VM_DOCK_TARGETS) norm!! else "STRIP0"
+        }
     }
 }

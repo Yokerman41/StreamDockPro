@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#161618" id="themeColorMeta" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Stream Dock Pro</title>
+  <link rel="stylesheet" href="/styles.css?v=6" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Bar (CommandHeader — 1:1 estilo App Android, sin opciones de edición) -->
+    <header class="command-header">
+      <div class="header-left">
+        <span class="status-dot" id="connDot" aria-hidden="true"></span>
+        <div class="header-titles">
+          <div class="header-brand">Stream Dock Pro</div>
+          <div class="header-sub" id="serverSubtitle">Conectando...</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="live-chip live-on hidden" id="obsLiveChip">● EN VIVO</span>
+        <span class="live-chip rec-on hidden" id="obsRecChip">● REC</span>
+
+        <nav class="header-nav" aria-label="Navegación principal">
+          <button class="nav-item active" data-tab="panel" id="navPanelBtn" type="button" title="Panel">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            <span>Panel</span>
+          </button>
+          <button class="nav-item" data-tab="monitor" id="navMonitorBtn" type="button" title="Monitor PC">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+            <span>Monitor PC</span>
+          </button>
+        </nav>
+
+        <button class="icon-btn" id="layoutToggleBtn" type="button" title="Cambiar posición (Vertical / Horizontal)" aria-label="Cambiar posición">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9c-2.5 0-4.8-1-6.4-2.7L3 16"/><path d="M3 12a9 9 0 0 1 9-9c2.5 0 4.8 1 6.4 2.7L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>
+        </button>
+
+        <button class="icon-btn" id="themeToggleBtn" type="button" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <button class="icon-btn" id="fullscreenBtn" type="button" title="Pantalla completa" aria-label="Pantalla completa">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="viewport">
+      <!-- TAB 1: PANEL DOCK (Solo visualización y ejecución) -->
+      <section class="tab-view active" id="panelView" aria-label="Panel Dock">
+        <div class="profile-bar" id="profileBar"></div>
+        <div class="deck-well" id="deckWell">
+          <div class="deck-grid-wrap" id="deckGridWrap">
+            <div class="deck-grid" id="deckGrid"></div>
+          </div>
+          <aside class="volume-docks hidden" id="volumeDocks" aria-label="Controles de volumen del perfil"></aside>
+        </div>
+      </section>
+
+      <!-- TAB 2: MONITOR PC (1:1 SystemMonitorScreen) -->
+      <section class="tab-view" id="monitorView" aria-label="Monitor PC">
+        <div class="monitor-scroll">
+          <div class="monitor-toolbar">
+            <div>
+              <div class="monitor-title">Monitor PC</div>
+              <div class="monitor-subtitle" id="monitorSubtitle">Telemetría en tiempo real</div>
+            </div>
+            <div class="monitor-actions">
+              <button class="pill-btn active" id="monitorLiveToggle" type="button">
+                <span class="mini-dot"></span> En vivo
+              </button>
+              <button class="icon-btn" id="monitorRefreshBtn" type="button" title="Actualizar ahora" aria-label="Actualizar métricas">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="monitor-content" id="monitorContent">
+            <div class="empty-state">
+              <div class="spinner"></div>
+              <p>Esperando métricas del PC...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Security / Confirmation Overlay (Obligatorio en red local) -->
+  <div class="overlay show" id="securityOverlay">
+    <div class="security-card">
+      <div class="security-icon" id="securityIcon">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h1 class="security-title" id="securityTitle">Conectando al servidor...</h1>
+      <p class="security-desc" id="securityDesc">Estableciendo conexión segura por red local con Stream Dock Pro PC.</p>
+
+      <!-- Estado: Esperando confirmación en PC con código de 6 dígitos -->
+      <div class="verify-box hidden" id="verifyBox">
+        <div class="verify-label">Código de verificación</div>
+        <div class="verify-code" id="verifyCode">000 · 000</div>
+        <div class="verify-hint">Verifica que este código coincida con la alerta en <strong>Stream Dock Pro PC</strong> y pulsa <strong>Permitir</strong>.</div>
+      </div>
+
+      <!-- Estado: PIN requerido -->
+      <form class="pin-form hidden" id="pinForm">
+        <input id="pinInput" class="pin-input" type="tel" inputmode="numeric" maxlength="12" autocomplete="one-time-code" aria-label="PIN de seguridad" placeholder="000000" />
+        <div class="pin-error hidden" id="pinError">PIN incorrecto. Verifica el código en Stream Dock Pro PC.</div>
+        <button class="primary-btn" type="submit">Verificar PIN</button>
+      </form>
+
+      <!-- Estado: Reintentar tras rechazo/revocación -->
+      <button class="primary-btn hidden" id="retryAuthBtn" type="button">Solicitar acceso de nuevo</button>
+
+      <div class="security-footer">
+        <span class="readonly-badge">🔒 Solo control · Sin edición</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal para acciones críticas -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card">
+      <div class="modal-title" id="confirmTitle">Confirmar acción</div>
+      <p class="modal-body" id="confirmBody">¿Deseas ejecutar esta acción en el PC?</p>
+      <div class="modal-actions">
+        <button class="secondary-btn" id="confirmCancelBtn" type="button">Cancelar</button>
+        <button class="danger-btn" id="confirmOkBtn" type="button">Ejecutar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js?v=6"></script>
+</body>
+</html>

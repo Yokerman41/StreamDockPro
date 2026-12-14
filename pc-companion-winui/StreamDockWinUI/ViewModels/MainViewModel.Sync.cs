@@ -17,6 +17,7 @@ namespace StreamDockWinUI.ViewModels
     {
         private async Task RequestWorkspaceAsync()
         {
+            if (string.IsNullOrWhiteSpace(SelectedClientUuid)) return;
             try
             {
                 await _webSocketService.SendMessageAsync(new
@@ -69,7 +70,7 @@ namespace StreamDockWinUI.ViewModels
 
         private async Task SyncActiveProfileOnlyAsync(string profileId)
         {
-            if (string.IsNullOrWhiteSpace(profileId)) return;
+            if (string.IsNullOrWhiteSpace(profileId) || string.IsNullOrWhiteSpace(SelectedClientUuid)) return;
             await _webSocketService.SendMessageAsync(new
             {
                 type = "set_active_profile",
@@ -96,6 +97,11 @@ namespace StreamDockWinUI.ViewModels
             {
                 await SyncObsConfigToServerAsync();
                 await RequestClientListAsync();
+                await RequestVoicemeeterStateAsync();
+                await RefreshAudioMixerAsync();
+                await _webSocketService.SendMessageAsync(new { type = "get_ai_config" });
+                await _webSocketService.SendMessageAsync(new { type = "get_twitch_config" });
+                await RequestWebAccessInfoAsync();
                 if (!string.IsNullOrWhiteSpace(SelectedClientUuid))
                 {
                     await RequestWorkspaceAsync();
@@ -103,8 +109,25 @@ namespace StreamDockWinUI.ViewModels
             });
         }
 
+        private async Task RequestVoicemeeterStateAsync()
+        {
+            try
+            {
+                await _webSocketService.SendMessageAsync(new
+                {
+                    type = "voicemeeter_get_state",
+                    uuid = SelectedClientUuid
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error requesting Voicemeeter state: {ex.Message}");
+            }
+        }
+
         private async Task SyncFullWorkspace()
         {
+            if (string.IsNullOrWhiteSpace(SelectedClientUuid)) return;
             _workspaceVersion++;
             var syncPayload = new
             {
@@ -118,8 +141,8 @@ namespace StreamDockWinUI.ViewModels
                         client_uuid = SelectedClientUuid,
                         version = _workspaceVersion,
                         active_profile_id = ActiveProfileId,
-                        grid_rows = 5,
-                        grid_cols = 4,
+                        grid_rows = ActiveGridRows,
+                        grid_cols = ActiveGridCols,
                         profiles = Profiles.Select(p => new
                         {
                             id = p.Id,
@@ -128,8 +151,21 @@ namespace StreamDockWinUI.ViewModels
                             is_default = p.IsDefault,
                             icon_name = p.IconName,
                             background_color = p.BackgroundColor,
-                            show_pc_volume_dock = p.ShowPcVolumeDock,
-                            show_spotify_volume_dock = p.ShowSpotifyVolumeDock
+                            grid_rows = p.SafeGridRows,
+                            grid_cols = p.SafeGridCols,
+                            show_pc_volume_dock = p.ShowPcVolumeDock || _allButtons.Any(b =>
+                                b.ProfileId == p.Id &&
+                                b.ActionType == "MEDIA_CONTROL" &&
+                                string.Equals(b.ActionValue, "VOLUME_SLIDER_PC", StringComparison.OrdinalIgnoreCase)),
+                            show_spotify_volume_dock = p.ShowSpotifyVolumeDock || _allButtons.Any(b =>
+                                b.ProfileId == p.Id &&
+                                b.ActionType == "MEDIA_CONTROL" &&
+                                string.Equals(b.ActionValue, "VOLUME_SLIDER_SPOTIFY", StringComparison.OrdinalIgnoreCase)),
+                            show_voicemeeter_volume_dock = p.ShowVoicemeeterVolumeDock,
+                            voicemeeter_dock_target = NormalizeVoicemeeterDockTarget(p.VoicemeeterDockTarget),
+                            pinned_row_enabled = p.PinnedRowEnabled,
+                            auto_return_seconds = p.AutoReturnSeconds,
+                            auto_return_profile_id = p.AutoReturnProfileId
                         }),
                         buttons = _allButtons.Select(b => new
                         {
@@ -145,6 +181,17 @@ namespace StreamDockWinUI.ViewModels
                             is_push_to_talk = b.IsPushToTalk,
                             long_press_action_type = b.LongPressActionType,
                             long_press_action_value = b.LongPressActionValue,
+                            double_tap_action_type = b.DoubleTapActionType,
+                            double_tap_action_value = b.DoubleTapActionValue,
+                            toggle_state_enabled = b.ToggleStateEnabled,
+                            toggle_label = b.ToggleLabel,
+                            toggle_color = b.ToggleColor,
+                            toggle_icon = b.ToggleIcon,
+                            toggle_action_value = b.ToggleActionValue,
+                            col_span = Math.Max(1, b.ColSpan),
+                            row_span = Math.Max(1, b.RowSpan),
+                            live_widget = b.LiveWidget,
+                            folder_auto_return_sec = b.FolderAutoReturnSec,
                             macro_steps = b.MacroSteps.Select(s => new
                             {
                                 action_type = s.ActionType,
@@ -157,6 +204,7 @@ namespace StreamDockWinUI.ViewModels
             };
 
             await _webSocketService.SendMessageAsync(syncPayload);
+            ClearAllUnsavedFlags();
         }
 
         [RelayCommand]
@@ -189,6 +237,8 @@ namespace StreamDockWinUI.ViewModels
                 var env = JObject.Parse(json);
                 var type = env["type"]?.ToString();
 
+                if (HandleProV3WebSocketMessage(type, env)) return;
+
                 if (type == "client_list")
                 {
                     var payload = env["payload"] as JArray;
@@ -196,27 +246,42 @@ namespace StreamDockWinUI.ViewModels
                     {
                         Application.Current?.Dispatcher?.Invoke(() =>
                         {
+                            var onlineUuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                             foreach (var item in payload)
                             {
                                 var uuid = item["uuid"]?.ToString();
-                                var name = item["display_name"]?.ToString() ?? "Android Client";
-                                var status = item["status"]?.ToString() ?? "Online";
+                                var name = item["display_name"]?.ToString() ?? "Dispositivo Android";
+                                var status = item["status"]?.ToString() ?? "Offline";
 
-                                if (!string.IsNullOrEmpty(uuid))
+                                if (string.IsNullOrWhiteSpace(uuid)) continue;
+                                if (!string.Equals(status, "Online", StringComparison.OrdinalIgnoreCase)) continue;
+
+                                onlineUuids.Add(uuid);
+
+                                var existing = ConnectedClients.FirstOrDefault(c =>
+                                    string.Equals(c.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
+                                if (existing != null)
                                 {
-                                    var existing = ConnectedClients.FirstOrDefault(c => c.Uuid == uuid);
-                                    if (existing != null)
-                                    {
-                                        existing.DisplayName = name;
-                                        existing.Status = status;
-                                    }
-                                    else
-                                    {
-                                        var newClient = new ClientDeviceItem(uuid, name, status);
-                                        ConnectedClients.Add(newClient);
-                                    }
+                                    existing.DisplayName = name;
+                                    existing.Status = "Online";
+                                }
+                                else
+                                {
+                                    ConnectedClients.Add(new ClientDeviceItem(uuid, name, "Online"));
                                 }
                             }
+
+                            // Eliminar del selector cualquier dispositivo que se haya desconectado
+                            for (int i = ConnectedClients.Count - 1; i >= 0; i--)
+                            {
+                                if (!onlineUuids.Contains(ConnectedClients[i].Uuid))
+                                {
+                                    ConnectedClients.RemoveAt(i);
+                                }
+                            }
+
+                            OnPropertyChanged(nameof(HasConnectedClients));
 
                             if (SelectedClient == null || !ConnectedClients.Contains(SelectedClient))
                             {
@@ -316,6 +381,77 @@ namespace StreamDockWinUI.ViewModels
 
                             OnPropertyChanged(nameof(HasTikTokScenes));
                             OnPropertyChanged(nameof(HasTikTokSources));
+                            SyncProActionPickersFromSelectedButton();
+                        });
+                    }
+                }
+                else if (type == "voicemeeter_state")
+                {
+                    var payload = env["payload"] as JObject;
+                    if (payload != null && (payload["connected"]?.Value<bool>() ?? false))
+                    {
+                        Application.Current?.Dispatcher?.Invoke(() =>
+                        {
+                            var stripsArr = payload["strips"] as JArray;
+                            if (stripsArr != null)
+                            {
+                                foreach (var sObj in stripsArr)
+                                {
+                                    int idx = sObj["index"]?.Value<int>() ?? -1;
+                                    double gainDb = sObj["gain_db"]?.Value<double>() ?? 0.0;
+                                    bool mute = sObj["mute"]?.Value<bool>() ?? false;
+                                    int pct = Math.Clamp((int)Math.Round((gainDb + 60.0) / 60.0 * 100.0), 0, 100);
+                                    if (idx >= 0)
+                                    {
+                                        string key = $"STRIP{idx}";
+                                        _vmTargetLevels[key] = pct;
+                                        _vmTargetMutes[key] = mute;
+                                    }
+                                }
+                            }
+
+                            var busesArr = payload["buses"] as JArray;
+                            if (busesArr != null)
+                            {
+                                foreach (var bObj in busesArr)
+                                {
+                                    int idx = bObj["index"]?.Value<int>() ?? -1;
+                                    double gainDb = bObj["gain_db"]?.Value<double>() ?? 0.0;
+                                    bool mute = bObj["mute"]?.Value<bool>() ?? false;
+                                    int pct = Math.Clamp((int)Math.Round((gainDb + 60.0) / 60.0 * 100.0), 0, 100);
+                                    string? key = idx switch
+                                    {
+                                        0 => "BUSA1",
+                                        1 => "BUSA2",
+                                        2 => "BUSA3",
+                                        3 => "BUSB1",
+                                        4 => "BUSB2",
+                                        _ => null
+                                    };
+                                    if (key != null)
+                                    {
+                                        _vmTargetLevels[key] = pct;
+                                        _vmTargetMutes[key] = mute;
+                                    }
+                                }
+                            }
+
+                            var activeTarget = NormalizeVoicemeeterDockTarget(VoicemeeterDockTarget);
+                            if ((DateTime.UtcNow - _lastVmSliderSendUtc).TotalMilliseconds > 400)
+                            {
+                                _isRefreshingVolumeSliders = true;
+                                try
+                                {
+                                    if (_vmTargetLevels.TryGetValue(activeTarget, out int livePct))
+                                        VoicemeeterVolumeLevel = livePct;
+                                    if (_vmTargetMutes.TryGetValue(activeTarget, out bool liveMute))
+                                        IsVoicemeeterTargetMuted = liveMute;
+                                }
+                                finally
+                                {
+                                    _isRefreshingVolumeSliders = false;
+                                }
+                            }
                         });
                     }
                 }
@@ -356,21 +492,32 @@ namespace StreamDockWinUI.ViewModels
                                     _workspaceVersion = incomingVersion.Value;
                                 }
 
-                                // Cargar Perfiles
+                                // Cargar Perfiles (con sus filas y columnas propias)
+                                var wsRows = Math.Clamp(ws["grid_rows"]?.Value<int>() ?? 4, 1, 8);
+                                var wsCols = Math.Clamp(ws["grid_cols"]?.Value<int>() ?? 5, 1, 8);
                                 var profilesJson = ws["profiles"] as JArray;
                                 if (profilesJson != null)
                                 {
                                     Profiles.Clear();
                                     foreach (var pJson in profilesJson)
                                     {
+                                        var pRows = Math.Clamp(pJson["grid_rows"]?.Value<int>() ?? wsRows, 1, 8);
+                                        var pCols = Math.Clamp(pJson["grid_cols"]?.Value<int>() ?? wsCols, 1, 8);
                                         var p = new ProfileModel(pJson["id"]?.ToString() ?? "", pJson["name"]?.ToString() ?? "")
                                         {
                                             AutoSwitchProcess = pJson["auto_switch_process"]?.ToString(),
                                             IsDefault = pJson["is_default"]?.Value<bool>() ?? false,
                                             IconName = pJson["icon_name"]?.ToString() ?? "home",
                                             BackgroundColor = pJson["background_color"]?.ToString() ?? "#1E1E2E",
+                                            GridRows = pRows,
+                                            GridCols = pCols,
                                             ShowPcVolumeDock = pJson["show_pc_volume_dock"]?.Value<bool>() ?? false,
-                                            ShowSpotifyVolumeDock = pJson["show_spotify_volume_dock"]?.Value<bool>() ?? false
+                                            ShowSpotifyVolumeDock = pJson["show_spotify_volume_dock"]?.Value<bool>() ?? false,
+                                            ShowVoicemeeterVolumeDock = pJson["show_voicemeeter_volume_dock"]?.Value<bool>() ?? false,
+                                            VoicemeeterDockTarget = NormalizeVoicemeeterDockTarget(pJson["voicemeeter_dock_target"]?.ToString()),
+                                            PinnedRowEnabled = pJson["pinned_row_enabled"]?.Value<bool>() ?? false,
+                                            AutoReturnSeconds = pJson["auto_return_seconds"]?.Value<int>() ?? 0,
+                                            AutoReturnProfileId = pJson["auto_return_profile_id"]?.ToString()
                                         };
                                         Profiles.Add(p);
                                     }
@@ -380,8 +527,10 @@ namespace StreamDockWinUI.ViewModels
                                 ActiveProfileId = ws["active_profile_id"]?.ToString() ?? string.Empty;
                                 SelectedProfile = Profiles.FirstOrDefault(p => p.Id == ActiveProfileId) ?? Profiles.FirstOrDefault();
                                 EditingProfileName = SelectedProfile?.Name ?? string.Empty;
+                                EditingProfileRows = SelectedProfile?.SafeGridRows ?? 4;
+                                EditingProfileCols = SelectedProfile?.SafeGridCols ?? 5;
 
-                                // Cargar Todos los Botones (garantizando las 20 celdas por perfil)
+                                // Cargar Todos los Botones (garantizando las celdas de cada perfil según GridRows × GridCols)
                                 var buttonsJson = ws["buttons"] as JArray;
                                 _allButtons.Clear();
                                 var incomingButtons = new List<ButtonModel>();
@@ -402,7 +551,18 @@ namespace StreamDockWinUI.ViewModels
                                             RequireConfirmation = btnJson["require_confirmation"]?.Value<bool>() ?? false,
                                             IsPushToTalk = btnJson["is_push_to_talk"]?.Value<bool>() ?? false,
                                             LongPressActionType = btnJson["long_press_action_type"]?.ToString(),
-                                            LongPressActionValue = btnJson["long_press_action_value"]?.ToString()
+                                            LongPressActionValue = btnJson["long_press_action_value"]?.ToString(),
+                                            DoubleTapActionType = btnJson["double_tap_action_type"]?.ToString(),
+                                            DoubleTapActionValue = btnJson["double_tap_action_value"]?.ToString(),
+                                            ToggleStateEnabled = btnJson["toggle_state_enabled"]?.Value<bool>() ?? false,
+                                            ToggleLabel = btnJson["toggle_label"]?.ToString(),
+                                            ToggleColor = btnJson["toggle_color"]?.ToString(),
+                                            ToggleIcon = btnJson["toggle_icon"]?.ToString(),
+                                            ToggleActionValue = btnJson["toggle_action_value"]?.ToString(),
+                                            ColSpan = Math.Max(1, btnJson["col_span"]?.Value<int>() ?? 1),
+                                            RowSpan = Math.Max(1, btnJson["row_span"]?.Value<int>() ?? 1),
+                                            LiveWidget = btnJson["live_widget"]?.ToString(),
+                                            FolderAutoReturnSec = btnJson["folder_auto_return_sec"]?.Value<int>() ?? 0
                                         };
                                         if (btnJson["macro_steps"] is JArray stepsArr)
                                         {
@@ -427,7 +587,8 @@ namespace StreamDockWinUI.ViewModels
 
                                 foreach (var prof in Profiles)
                                 {
-                                    for (int pos = 0; pos < 20; pos++)
+                                    int profSlots = prof.TotalSlots;
+                                    for (int pos = 0; pos < profSlots; pos++)
                                     {
                                         var match = incomingButtons.FirstOrDefault(b => b.ProfileId == prof.Id && b.Position == pos);
                                         if (match != null)
@@ -448,7 +609,9 @@ namespace StreamDockWinUI.ViewModels
                                         }
                                     }
                                 }
+                                NotifyActiveGridDimensionsChanged();
                                 UpdateVisibleButtons();
+                                ClearAllUnsavedFlags();
                                 if (anyIconUpgraded)
                                 {
                                     _ = SyncFullWorkspace();
@@ -476,6 +639,17 @@ namespace StreamDockWinUI.ViewModels
                                         existing.IsPushToTalk = btnJson["is_push_to_talk"]?.Value<bool>() ?? false;
                                         existing.LongPressActionType = btnJson["long_press_action_type"]?.ToString();
                                         existing.LongPressActionValue = btnJson["long_press_action_value"]?.ToString();
+                                        existing.DoubleTapActionType = btnJson["double_tap_action_type"]?.ToString();
+                                        existing.DoubleTapActionValue = btnJson["double_tap_action_value"]?.ToString();
+                                        existing.ToggleStateEnabled = btnJson["toggle_state_enabled"]?.Value<bool>() ?? false;
+                                        existing.ToggleLabel = btnJson["toggle_label"]?.ToString();
+                                        existing.ToggleColor = btnJson["toggle_color"]?.ToString();
+                                        existing.ToggleIcon = btnJson["toggle_icon"]?.ToString();
+                                        existing.ToggleActionValue = btnJson["toggle_action_value"]?.ToString();
+                                        existing.ColSpan = Math.Max(1, btnJson["col_span"]?.Value<int>() ?? 1);
+                                        existing.RowSpan = Math.Max(1, btnJson["row_span"]?.Value<int>() ?? 1);
+                                        existing.LiveWidget = btnJson["live_widget"]?.ToString();
+                                        existing.FolderAutoReturnSec = btnJson["folder_auto_return_sec"]?.Value<int>() ?? 0;
                                         existing.MacroSteps.Clear();
                                         if (btnJson["macro_steps"] is JArray singleSteps)
                                         {
@@ -497,6 +671,13 @@ namespace StreamDockWinUI.ViewModels
                                             existing.IsPushToTalk = false;
                                             existing.LongPressActionType = null;
                                             existing.LongPressActionValue = null;
+                                            existing.DoubleTapActionType = null;
+                                            existing.DoubleTapActionValue = null;
+                                            existing.ToggleStateEnabled = false;
+                                            existing.ToggleLabel = null;
+                                            existing.ToggleColor = null;
+                                            existing.ColSpan = 1;
+                                            existing.RowSpan = 1;
                                             existing.MacroSteps.Clear();
                                         }
                                         else
@@ -508,6 +689,7 @@ namespace StreamDockWinUI.ViewModels
                                     if (profId == ActiveProfileId)
                                     {
                                         UpdateVisibleButtons();
+                                        SyncProActionPickersFromSelectedButton();
                                     }
                                 }
                             }

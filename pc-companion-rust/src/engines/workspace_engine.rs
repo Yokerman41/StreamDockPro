@@ -8,8 +8,16 @@ fn default_grid_cols() -> u8 {
     4
 }
 
+fn default_span() -> u8 {
+    1
+}
+
 fn default_macro_delay_ms() -> u64 {
     150
+}
+
+pub fn default_voicemeeter_dock_target() -> String {
+    "STRIP0".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -49,6 +57,28 @@ pub struct Button {
     #[serde(default)]
     pub long_press_action_value: Option<String>,
     #[serde(default)]
+    pub double_tap_action_type: Option<String>,
+    #[serde(default)]
+    pub double_tap_action_value: Option<String>,
+    #[serde(default)]
+    pub toggle_state_enabled: bool,
+    #[serde(default)]
+    pub toggle_label: Option<String>,
+    #[serde(default)]
+    pub toggle_color: Option<String>,
+    #[serde(default)]
+    pub toggle_icon: Option<String>,
+    #[serde(default)]
+    pub toggle_action_value: Option<String>,
+    #[serde(default = "default_span")]
+    pub col_span: u8,
+    #[serde(default = "default_span")]
+    pub row_span: u8,
+    #[serde(default)]
+    pub live_widget: Option<String>,
+    #[serde(default)]
+    pub folder_auto_return_sec: u16,
+    #[serde(default)]
     pub macro_steps: Vec<MacroStep>,
 }
 
@@ -72,6 +102,16 @@ pub struct Profile {
     pub show_pc_volume_dock: bool,
     #[serde(default)]
     pub show_spotify_volume_dock: bool,
+    #[serde(default)]
+    pub show_voicemeeter_volume_dock: bool,
+    #[serde(default = "default_voicemeeter_dock_target")]
+    pub voicemeeter_dock_target: String,
+    #[serde(default)]
+    pub pinned_row_enabled: bool,
+    #[serde(default)]
+    pub auto_return_seconds: u16,
+    #[serde(default)]
+    pub auto_return_profile_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -101,6 +141,11 @@ impl Workspace {
             grid_cols: default_grid_cols(),
             show_pc_volume_dock: false,
             show_spotify_volume_dock: false,
+            show_voicemeeter_volume_dock: false,
+            voicemeeter_dock_target: default_voicemeeter_dock_target(),
+            pinned_row_enabled: false,
+            auto_return_seconds: 0,
+            auto_return_profile_id: None,
         };
 
         Self {
@@ -158,6 +203,8 @@ mod tests {
         assert_eq!(ws.profiles[0].grid_cols, 4);
         assert!(!ws.profiles[0].show_pc_volume_dock);
         assert!(!ws.profiles[0].show_spotify_volume_dock);
+        assert!(!ws.profiles[0].show_voicemeeter_volume_dock);
+        assert_eq!(ws.profiles[0].voicemeeter_dock_target, "STRIP0");
         assert_eq!(ws.buttons.len(), 1);
         assert_eq!(ws.buttons[0].action_value, "PLAY_PAUSE");
         assert!(!ws.buttons[0].require_confirmation);
@@ -176,7 +223,9 @@ mod tests {
                     "id": "prof-1",
                     "name": "Stream",
                     "show_pc_volume_dock": true,
-                    "show_spotify_volume_dock": true
+                    "show_spotify_volume_dock": true,
+                    "show_voicemeeter_volume_dock": true,
+                    "voicemeeter_dock_target": "BUSA1"
                 }
             ],
             "buttons": [
@@ -201,10 +250,50 @@ mod tests {
         let ws: Workspace = serde_json::from_str(json).expect("Valid pro workspace JSON");
         assert!(ws.profiles[0].show_pc_volume_dock);
         assert!(ws.profiles[0].show_spotify_volume_dock);
+        assert!(ws.profiles[0].show_voicemeeter_volume_dock);
+        assert_eq!(ws.profiles[0].voicemeeter_dock_target, "BUSA1");
         assert!(ws.buttons[0].require_confirmation);
         assert_eq!(ws.buttons[0].long_press_action_type.as_deref(), Some("MEDIA_CONTROL"));
         assert_eq!(ws.buttons[0].macro_steps.len(), 2);
         assert_eq!(ws.buttons[0].macro_steps[0].delay_ms, 250);
+    }
+
+    #[test]
+    fn custom_profile_grid_dimensions_roundtrip() {
+        let json = r##"{
+            "client_uuid": "WEB-DEVICE-MAIN",
+            "version": 8,
+            "active_profile_id": "prof-compact",
+            "grid_rows": 4,
+            "grid_cols": 5,
+            "profiles": [
+                {
+                    "id": "prof-compact",
+                    "name": "Atajos 3x3",
+                    "grid_rows": 3,
+                    "grid_cols": 3
+                },
+                {
+                    "id": "prof-wide",
+                    "name": "Estudio 5x6",
+                    "grid_rows": 5,
+                    "grid_cols": 6
+                }
+            ],
+            "buttons": []
+        }"##;
+        let ws: Workspace = serde_json::from_str(json).expect("Valid custom grid workspace JSON");
+        assert_eq!(ws.profiles[0].grid_rows, 3);
+        assert_eq!(ws.profiles[0].grid_cols, 3);
+        assert_eq!(ws.profiles[1].grid_rows, 5);
+        assert_eq!(ws.profiles[1].grid_cols, 6);
+
+        let reserialized = serde_json::to_string(&ws).expect("serialize");
+        let reparsed: Workspace = serde_json::from_str(&reserialized).expect("reparse");
+        assert_eq!(reparsed.profiles[0].grid_rows, 3);
+        assert_eq!(reparsed.profiles[0].grid_cols, 3);
+        assert_eq!(reparsed.profiles[1].grid_rows, 5);
+        assert_eq!(reparsed.profiles[1].grid_cols, 6);
     }
 }
 

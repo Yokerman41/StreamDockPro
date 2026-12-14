@@ -40,11 +40,43 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         info!("LAN Pairing PIN protection: DISABLED (set STREAMDOCK_PAIRING_PIN or security.json to enable)");
     }
-    let state = Arc::new(ServerState::with_pairing_pin(context_manager, pairing_pin));
+
+    let web_device_config = SecurityEngine::load_web_device_config();
+    if web_device_config.registered {
+        context_manager
+            .ensure_permanent_web_workspace(&web_device_config.device_name)
+            .await;
+        info!(
+            "Permanent Web Device registered: '{}' (UUID={})",
+            web_device_config.device_name,
+            core::context_manager::PERMANENT_WEB_DEVICE_UUID
+        );
+    } else {
+        info!("Permanent Web Device: not registered yet (configure PIN in 'Web' dialog)");
+    }
+
+    let state = Arc::new(ServerState::with_security(
+        context_manager,
+        pairing_pin,
+        web_device_config,
+    ));
+
+    // Lightweight live-state broadcaster for OBS tally, timers, Now Playing, CPU/RAM/GPU & mic status
+    let live_state_ref = state.clone();
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_millis(2500));
+        loop {
+            interval.tick().await;
+            if live_state_ref.has_authenticated_clients() {
+                let snap = plugins::live_state::LiveStatePlugin::collect().await;
+                live_state_ref.broadcast_live_state(&snap);
+            }
+        }
+    });
 
     let app = create_router(state);
     let addr = SocketAddr::from(([0, 0, 0, 0], 8081));
-    info!("Server listening on ws://{}", addr);
+    info!("Server listening on http://{} (WebSocket: /ws, Web PWA: /, MCP: /mcp)", addr);
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(

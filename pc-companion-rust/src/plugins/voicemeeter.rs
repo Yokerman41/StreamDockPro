@@ -560,6 +560,30 @@ impl VoicemeeterPlugin {
             }
         }
 
+        if let Some(val_str) = norm.strip_prefix("VOLUME_SLIDER_VM_BUSA3:")
+            .or_else(|| norm.strip_prefix("VM_SET_BUSA3:"))
+        {
+            if let Ok(pct) = val_str.trim().parse::<f32>() {
+                return Self::set_bus_gain_percent(2, pct);
+            }
+        }
+
+        if let Some(val_str) = norm.strip_prefix("VOLUME_SLIDER_VM_BUSB1:")
+            .or_else(|| norm.strip_prefix("VM_SET_BUSB1:"))
+        {
+            if let Ok(pct) = val_str.trim().parse::<f32>() {
+                return Self::set_bus_gain_percent(3, pct);
+            }
+        }
+
+        if let Some(val_str) = norm.strip_prefix("VOLUME_SLIDER_VM_BUSB2:")
+            .or_else(|| norm.strip_prefix("VM_SET_BUSB2:"))
+        {
+            if let Ok(pct) = val_str.trim().parse::<f32>() {
+                return Self::set_bus_gain_percent(4, pct);
+            }
+        }
+
         // Generic: VOICEMEETER_SET_VOL:Strip[0]:80
         if let Some(rest) = norm.strip_prefix("VOICEMEETER_SET_VOL:")
             .or_else(|| norm.strip_prefix("VM_SET_VOL:"))

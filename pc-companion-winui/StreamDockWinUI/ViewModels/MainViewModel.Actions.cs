@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using Newtonsoft.Json;
 using StreamDockWinUI.Models;
@@ -125,6 +126,12 @@ namespace StreamDockWinUI.ViewModels
                 }
             }
 
+            SelectButtonInternal(button, inferCategory: true);
+            StatusMessage = $"Configurando Botón #{button.Position + 1}";
+        }
+
+        private void SelectButtonInternal(ButtonModel button, bool inferCategory)
+        {
             foreach (var b in GridButtons)
             {
                 b.IsSelected = false;
@@ -132,8 +139,76 @@ namespace StreamDockWinUI.ViewModels
 
             button.IsSelected = true;
             SelectedButton = button;
-            SelectedCategoryTab = InferCategoryTab(button);
-            StatusMessage = $"Configurando Botón #{button.Position + 1}";
+            if (inferCategory)
+            {
+                SelectedCategoryTab = InferCategoryTab(button);
+            }
+        }
+
+        public bool IsAssignableActionCommand(ICommand? command)
+        {
+            if (command == null) return false;
+            return ReferenceEquals(command, SelectActionPresetCommand)
+                || ReferenceEquals(command, ApplyProV3PresetCommand)
+                || ReferenceEquals(command, SelectObsItemCommand)
+                || ReferenceEquals(command, SelectTikTokItemCommand)
+                || ReferenceEquals(command, ApplyWindowsHotkeyCommand)
+                || ReferenceEquals(command, SelectAppPanelCommand)
+                || ReferenceEquals(command, SelectNavigateProfileCommand)
+                || ReferenceEquals(command, BrowseFileCommand)
+                || ReferenceEquals(command, BrowseSoundboardFileCommand)
+                || ReferenceEquals(command, BrowseSoundboardFolderCommand)
+                || ReferenceEquals(command, ApplyTypedUrlCommand);
+        }
+
+        public void AssignDraggedActionToButton(ButtonModel target, ICommand command, object? parameter)
+        {
+            if (target == null || command == null) return;
+
+            var activeCategory = SelectedCategoryTab;
+            var typedUrl = ReferenceEquals(command, ApplyTypedUrlCommand)
+                ? SelectedButton?.ActionValue
+                : null;
+
+            SelectButtonInternal(target, inferCategory: false);
+
+            var prevType = target.ActionType;
+            var prevVal = target.ActionValue;
+            var prevLabel = target.Label;
+            var prevIcon = target.IconName;
+
+            if (ReferenceEquals(command, ApplyTypedUrlCommand))
+            {
+                if (!string.IsNullOrWhiteSpace(typedUrl))
+                {
+                    target.ActionValue = typedUrl;
+                }
+                ApplyTypedUrl();
+            }
+            else if (command.CanExecute(parameter))
+            {
+                command.Execute(parameter);
+            }
+
+            // Mantener la categoría abierta para permitir arrastrar varias opciones seguidas
+            SelectedCategoryTab = activeCategory;
+
+            bool changed = target.ActionType != prevType
+                || target.ActionValue != prevVal
+                || target.Label != prevLabel
+                || target.IconName != prevIcon
+                || target.HasUnsavedChanges;
+
+            if (changed)
+            {
+                MarkButtonUnsaved(target);
+                RefreshProfileVolumeBarsState();
+                var label = string.IsNullOrWhiteSpace(target.Label) ? $"Botón #{target.Position + 1}" : target.Label;
+                var pending = PendingUnsavedCount;
+                StatusMessage = pending > 1
+                    ? $"✨ '{label}' asignado en posición #{target.Position + 1} • {pending} botones pendientes (pulsa Guardar)"
+                    : $"✨ '{label}' asignado en posición #{target.Position + 1} • Pulsa Guardar para sincronizar";
+            }
         }
 
         [RelayCommand]
@@ -157,7 +232,7 @@ namespace StreamDockWinUI.ViewModels
             }
 
             // Si el botón aún está vacío (NONE), asignamos el ActionType base sin sobrescribir etiquetas existentes
-            if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType) || categoryTab == "MULTI_ACTION"))
+            if (SelectedButton != null && (SelectedButton.ActionType == "NONE" || string.IsNullOrWhiteSpace(SelectedButton.ActionType) || categoryTab == "MULTI_ACTION" || categoryTab == "OPEN_URL"))
             {
                 SelectedButton.ActionType = categoryTab switch
                 {
@@ -165,6 +240,14 @@ namespace StreamDockWinUI.ViewModels
                     "WINDOWS" => "LAUNCH_APP",
                     _ => categoryTab
                 };
+                if (categoryTab == "OPEN_URL")
+                {
+                    if (string.IsNullOrWhiteSpace(SelectedButton.IconName) || SelectedButton.IconName == "none")
+                        SelectedButton.IconName = "🌐";
+                    if (string.IsNullOrWhiteSpace(SelectedButton.Label))
+                        SelectedButton.Label = "Abrir Web";
+                    HasUnsavedChanges = true;
+                }
             }
 
             StatusMessage = $"Categoría abierta: {categoryTab}";
@@ -253,15 +336,6 @@ namespace StreamDockWinUI.ViewModels
             }
             SyncMacroStepsToActionValue();
             StatusMessage = $"⚡ Plantilla Multi-Acción '{SelectedButton.Label}' cargada ({SelectedButton.MacroSteps.Count} pasos)";
-        }
-
-        [RelayCommand]
-        public void ClearLongPressAction()
-        {
-            if (SelectedButton == null) return;
-            SelectedButton.LongPressActionType = null;
-            SelectedButton.LongPressActionValue = null;
-            StatusMessage = "✓ Acción secundaria eliminada";
         }
 
         [RelayCommand]
@@ -363,6 +437,7 @@ namespace StreamDockWinUI.ViewModels
 
                         OnPropertyChanged(nameof(HasObsScenes));
                         OnPropertyChanged(nameof(HasObsSources));
+                        SyncProActionPickersFromSelectedButton();
 
                         ObsScanStatus = scanResult.Message;
                         StatusMessage = scanResult.Message;
@@ -503,7 +578,7 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.ActionType = "TIKTOK_LIVE_STUDIO";
                 SelectedButton.IconImage = null;
             }
-            else if (presetValue is "Escena Principal" or "START_RECORD" or "START_STREAM" or "TOGGLE_MUTE")
+            else if (presetValue is "Escena Principal" or "START_RECORD" or "PAUSE_RECORD" or "START_STREAM" or "SAVE_REPLAY" or "TOGGLE_MUTE")
             {
                 SelectedButton.ActionType = "OBS_SCENE_SWITCH";
                 SelectedButton.IconImage = null;
@@ -536,31 +611,31 @@ namespace StreamDockWinUI.ViewModels
                     "VOICEMEETER_OUTPUT_B1" or "VOICEMEETER_TOGGLE:Bus[3].Mute" => "Salida B1",
                     "VOICEMEETER_OUTPUT_B2" or "VOICEMEETER_TOGGLE:Bus[4].Mute" => "Salida B2",
 
-                    "VOICEMEETER_TOGGLE:Strip[0].Mute" => "Mute Mic",
-                    "VOICEMEETER_TOGGLE:Strip[0].A1" => "Mic -> A1",
-                    "VOICEMEETER_TOGGLE:Strip[0].A2" => "Mic -> A2",
-                    "VOICEMEETER_TOGGLE:Strip[0].A3" => "Mic -> A3",
-                    "VOICEMEETER_TOGGLE:Strip[0].B1" => "Mic -> B1",
-                    "VOICEMEETER_TOGGLE:Strip[0].B2" => "Mic -> B2",
+                    "VOICEMEETER_TOGGLE:Strip[0].Mute" => "Silenciar mic.",
+                    "VOICEMEETER_TOGGLE:Strip[0].A1" => "Mic → A1",
+                    "VOICEMEETER_TOGGLE:Strip[0].A2" => "Mic → A2",
+                    "VOICEMEETER_TOGGLE:Strip[0].A3" => "Mic → A3",
+                    "VOICEMEETER_TOGGLE:Strip[0].B1" => "Mic → B1",
+                    "VOICEMEETER_TOGGLE:Strip[0].B2" => "Mic → B2",
                     "VOLUME_SLIDER_VM_STRIP0" => "Fader Mic",
 
-                    "VOICEMEETER_TOGGLE:Strip[3].Mute" => "Mute VAIO",
-                    "VOICEMEETER_TOGGLE:Strip[3].A1" => "VAIO -> A1",
-                    "VOICEMEETER_TOGGLE:Strip[3].A2" => "VAIO -> A2",
-                    "VOICEMEETER_TOGGLE:Strip[3].A3" => "VAIO -> A3",
-                    "VOICEMEETER_TOGGLE:Strip[3].B1" => "VAIO -> B1",
-                    "VOICEMEETER_TOGGLE:Strip[3].B2" => "VAIO -> B2",
+                    "VOICEMEETER_TOGGLE:Strip[3].Mute" => "Silenciar VAIO",
+                    "VOICEMEETER_TOGGLE:Strip[3].A1" => "VAIO → A1",
+                    "VOICEMEETER_TOGGLE:Strip[3].A2" => "VAIO → A2",
+                    "VOICEMEETER_TOGGLE:Strip[3].A3" => "VAIO → A3",
+                    "VOICEMEETER_TOGGLE:Strip[3].B1" => "VAIO → B1",
+                    "VOICEMEETER_TOGGLE:Strip[3].B2" => "VAIO → B2",
                     "VOLUME_SLIDER_VM_STRIP3" => "Fader VAIO",
 
-                    "VOICEMEETER_TOGGLE:Strip[4].Mute" => "Mute AUX",
-                    "VOICEMEETER_TOGGLE:Strip[4].A1" => "AUX -> A1",
-                    "VOICEMEETER_TOGGLE:Strip[4].A2" => "AUX -> A2",
-                    "VOICEMEETER_TOGGLE:Strip[4].A3" => "AUX -> A3",
-                    "VOICEMEETER_TOGGLE:Strip[4].B1" => "AUX -> B1",
-                    "VOICEMEETER_TOGGLE:Strip[4].B2" => "AUX -> B2",
+                    "VOICEMEETER_TOGGLE:Strip[4].Mute" => "Silenciar AUX",
+                    "VOICEMEETER_TOGGLE:Strip[4].A1" => "AUX → A1",
+                    "VOICEMEETER_TOGGLE:Strip[4].A2" => "AUX → A2",
+                    "VOICEMEETER_TOGGLE:Strip[4].A3" => "AUX → A3",
+                    "VOICEMEETER_TOGGLE:Strip[4].B1" => "AUX → B1",
+                    "VOICEMEETER_TOGGLE:Strip[4].B2" => "AUX → B2",
                     "VOLUME_SLIDER_VM_STRIP4" => "Fader AUX",
 
-                    "VOICEMEETER_RESTART" => "Reiniciar Audio",
+                    "VOICEMEETER_RESTART" => "Reiniciar audio",
                     "VOICEMEETER_SHOW" => "Voicemeeter",
                     _ => presetValue
                 };
@@ -569,6 +644,11 @@ namespace StreamDockWinUI.ViewModels
                     "VOICEMEETER_TOGGLE:Strip[0].Mute" => "mic_off",
                     "VOICEMEETER_TOGGLE:Strip[0].A1" or "VOICEMEETER_TOGGLE:Strip[0].A2" or "VOICEMEETER_TOGGLE:Strip[0].A3" => "mic",
                     "VOICEMEETER_TOGGLE:Strip[0].B1" or "VOICEMEETER_TOGGLE:Strip[0].B2" => "stream",
+                    "VOICEMEETER_TOGGLE:Strip[3].B1" or "VOICEMEETER_TOGGLE:Strip[3].B2" => "stream",
+                    "VOICEMEETER_TOGGLE:Strip[4].B1" or "VOICEMEETER_TOGGLE:Strip[4].B2" => "stream",
+                    "VOICEMEETER_OUTPUT_B1" or "VOICEMEETER_OUTPUT_B2" => "stream",
+                    "VOICEMEETER_TOGGLE:Strip[3].A1" or "VOICEMEETER_TOGGLE:Strip[3].A2" or "VOICEMEETER_TOGGLE:Strip[3].A3" => "vol_up",
+                    "VOICEMEETER_TOGGLE:Strip[4].A1" or "VOICEMEETER_TOGGLE:Strip[4].A2" or "VOICEMEETER_TOGGLE:Strip[4].A3" => "vol_up",
                     "VOLUME_SLIDER_VM_STRIP0" or "VOLUME_SLIDER_VM_STRIP3" or "VOLUME_SLIDER_VM_STRIP4" => "vol_up",
                     var s when s.StartsWith("VOICEMEETER_OUTPUT") => "vol_up",
                     var s when s.Contains("Mute") => "mute",
@@ -579,9 +659,18 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.BackgroundColor = presetValue switch
                 {
                     var s when s.Contains("Mute") => "#E74C3C",
-                    var s when s.StartsWith("VOICEMEETER_OUTPUT") => "#2ECC71",
+                    "VOICEMEETER_OUTPUT_A1" => "#2ECC71",
+                    "VOICEMEETER_OUTPUT_A2" => "#3498DB",
+                    "VOICEMEETER_OUTPUT_A3" => "#9B59B6",
+                    "VOICEMEETER_OUTPUT_B1" or "VOICEMEETER_OUTPUT_B2" => "#E67E22",
+                    var s when s.EndsWith(".A1") => "#9B59B6",
+                    var s when s.EndsWith(".A2") => "#3498DB",
+                    var s when s.EndsWith(".A3") => "#CBA6F7",
+                    var s when s.EndsWith(".B1") => "#2ECC71",
+                    var s when s.EndsWith(".B2") => "#A6E3A1",
                     var s when s.StartsWith("VOLUME_SLIDER") => "#FFB86C",
                     "VOICEMEETER_RESTART" => "#E67E22",
+                    "VOICEMEETER_SHOW" => "#3498DB",
                     _ => "#2A2A3C"
                 };
             }
@@ -592,17 +681,17 @@ namespace StreamDockWinUI.ViewModels
                     "PLAY_PAUSE" => "Play / Pausa",
                     "PREV_TRACK" => "Anterior",
                     "NEXT_TRACK" => "Siguiente",
-                    "VOLUME_UP" => "Subir Vol.",
-                    "VOLUME_DOWN" => "Bajar Vol.",
-                    "VOLUME_MUTE" => "Silenciar Audio",
-                    "VOLUME_SLIDER_PC" => "Barra Vol. PC",
+                    "VOLUME_UP" => "Subir vol.",
+                    "VOLUME_DOWN" => "Bajar vol.",
+                    "VOLUME_MUTE" => "Silenciar PC",
+                    "VOLUME_SLIDER_PC" => "Barra vol. PC",
                     "VOLUME_SLIDER_SPOTIFY" => "Barra Spotify",
                     "SPOTIFY_PLAY_PAUSE" => "Spotify Play",
-                    "SPOTIFY_NEXT" => "Spotify Sig.",
-                    "SPOTIFY_PREV" => "Spotify Ant.",
-                    "SPOTIFY_VOL_UP" => "Spotify Vol+",
-                    "SPOTIFY_VOL_DOWN" => "Spotify Vol-",
-                    "SPOTIFY_MUTE" => "Spotify Mute",
+                    "SPOTIFY_NEXT" => "Spotify sig.",
+                    "SPOTIFY_PREV" => "Spotify ant.",
+                    "SPOTIFY_VOL_UP" => "Spotify vol. +",
+                    "SPOTIFY_VOL_DOWN" => "Spotify vol. −",
+                    "SPOTIFY_MUTE" => "Silenciar Spotify",
                     "SPOTIFY_OPEN" => "Spotify",
                     _ => presetValue
                 };
@@ -660,12 +749,12 @@ namespace StreamDockWinUI.ViewModels
             {
                 SelectedButton.Label = presetValue switch
                 {
-                    "CTRL+SHIFT+M" => "Mute Mic",
+                    "CTRL+SHIFT+M" => "Silenciar mic.",
                     "WIN+SHIFT+S" => "Captura",
-                    "ALT+F4" => "Cerrar App",
+                    "ALT+F4" => "Cerrar app",
                     "CTRL+C" => "Copiar",
                     "CTRL+V" => "Pegar",
-                    "ALT+TAB" => "Cambiar App",
+                    "ALT+TAB" => "Cambiar app",
                     _ => presetValue
                 };
                 SelectedButton.IconName = presetValue switch
@@ -684,26 +773,26 @@ namespace StreamDockWinUI.ViewModels
                     "LIVE_START_END" => "TikTok LIVE",
                     "LIVE_PAUSE_RESUME" => "Pausar LIVE",
                     "TOGGLE_RECORD" => "Grabar TikTok",
-                    "TOGGLE_MIC" => "Mute Mic",
-                    "TOGGLE_AUDIO" => "Mute Audio",
+                    "TOGGLE_MIC" => "Silenciar mic.",
+                    "TOGGLE_AUDIO" => "Silenciar audio",
                     "HIGHLIGHT" => "Destacado",
                     "RECORDING_GALLERY" => "Galería",
                     "CO_HOST" => "Co-Host",
                     "MULTI_GUEST" => "Multi-Guest",
                     "TREASURE_BOX" => "Cofre",
-                    "GOODY_BAG" => "Bolsa Regalo",
+                    "GOODY_BAG" => "Bolsa regalo",
                     "LIVE_GOAL" => "Meta LIVE",
                     "VOTE" => "Encuesta",
                     "SAY_HI" => "Saludar",
                     "GUESS_GAME" => "Adivinanza",
-                    "PLAY_TOGETHER" => "Jugar Juntos",
+                    "PLAY_TOGETHER" => "Jugar juntos",
                     "TEAM" => "Equipo",
                     "GAME_REWARDS" => "Recompensas",
                     "PROMOTE" => "Promocionar",
                     "VIEWER_WISHES" => "Deseos",
-                    "SOUND_EFFECT" => "Efecto Sonido",
-                    "AUDIO_FILTER" => "Filtro Audio",
-                    "CAMERA_EFFECTS" => "Efectos Cám.",
+                    "SOUND_EFFECT" => "Efecto sonido",
+                    "AUDIO_FILTER" => "Filtro audio",
+                    "CAMERA_EFFECTS" => "Efectos cám.",
                     _ => presetValue.StartsWith("SCENE:", StringComparison.OrdinalIgnoreCase)
                         ? presetValue.Substring("SCENE:".Length)
                         : presetValue
@@ -737,21 +826,27 @@ namespace StreamDockWinUI.ViewModels
                 {
                     "Escena Principal" => "OBS",
                     "START_RECORD" => "Grabar",
-                    "START_STREAM" => "Stream",
-                    "TOGGLE_MUTE" => "Mute Mic",
+                    "PAUSE_RECORD" => "Pausar rec.",
+                    "START_STREAM" => "Directo",
+                    "SAVE_REPLAY" => "Replay",
+                    "TOGGLE_MUTE" => "Silenciar mic.",
                     _ => presetValue
                 };
                 SelectedButton.IconName = presetValue switch
                 {
                     "START_RECORD" => "record",
+                    "PAUSE_RECORD" => "play",
                     "START_STREAM" => "stream",
+                    "SAVE_REPLAY" => "tv",
                     "TOGGLE_MUTE" => "mic_off",
                     _ => "tv"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
                     "START_RECORD" => "#F38BA8",
+                    "PAUSE_RECORD" => "#F59E0B",
                     "START_STREAM" => "#A6E3A1",
+                    "SAVE_REPLAY" => "#8B5CF6",
                     "TOGGLE_MUTE" => "#FAB387",
                     _ => "#3498DB"
                 };
@@ -763,7 +858,7 @@ namespace StreamDockWinUI.ViewModels
                 {
                     "WIN_MINIMIZE" => "Minimizar",
                     "WIN_MAXIMIZE" => "Maximizar",
-                    "WIN_CLOSE" => "Cerrar Ventana",
+                    "WIN_CLOSE" => "Cerrar ventana",
                     _ => presetValue
                 };
                 SelectedButton.IconName = presetValue switch
@@ -784,15 +879,24 @@ namespace StreamDockWinUI.ViewModels
 
             SelectedButton.RequireConfirmation = ButtonModel.IsDestructiveAction(SelectedButton.ActionType, SelectedButton.ActionValue);
 
+            if (presetValue == "VOLUME_SLIDER_PC" && SelectedProfile != null)
+            {
+                SelectedProfile.ShowPcVolumeDock = true;
+            }
+            else if (presetValue == "VOLUME_SLIDER_SPOTIFY" && SelectedProfile != null)
+            {
+                SelectedProfile.ShowSpotifyVolumeDock = true;
+            }
+
             RefreshProfileVolumeBarsState();
             if (presetValue is "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY")
             {
-                _ = SaveButtonConfiguration();
-                StatusMessage = $"🎚️ Barra deslizante '{SelectedButton.Label}' agregada al espacio de volumen del perfil";
+                _ = SyncFullWorkspace();
+                StatusMessage = $"🎚️ Barra deslizante «{SelectedButton.Label}» agregada al panel de volumen del perfil";
             }
             else if (SelectedButton.RequireConfirmation)
             {
-                StatusMessage = $"🔒 Acción sensible seleccionada: {SelectedButton.Label} (protección 1.2s activada)";
+                StatusMessage = $"🔒 Acción sensible seleccionada: {SelectedButton.Label} (mantener pulsado 1,2 s activado)";
             }
             else
             {
@@ -866,6 +970,12 @@ namespace StreamDockWinUI.ViewModels
                 {
                     var (ok, msg) = WindowController.ExecuteWindowAction(SelectedButton.ActionValue);
                     StatusMessage = ok ? $"▶ Ventana: {msg}" : $"⚠️ Ventana: {msg}";
+                    return;
+                }
+
+                if (SelectedButton.ActionType == "OPEN_URL")
+                {
+                    TestOpenUrl();
                     return;
                 }
 
@@ -976,7 +1086,56 @@ namespace StreamDockWinUI.ViewModels
         [RelayCommand]
         public async Task SaveButtonConfiguration()
         {
-            if (SelectedButton == null) return;
+            var dirtyButtons = _allButtons.Where(b => b.HasUnsavedChanges).ToList();
+            if (dirtyButtons.Count == 0 && SelectedButton == null) return;
+
+            if (SelectedButton != null && SelectedCategoryTab == "OPEN_URL" && !string.IsNullOrWhiteSpace(SelectedButton.ActionValue))
+            {
+                SelectedButton.ActionType = "OPEN_URL";
+            }
+
+            var buttonsToNormalize = dirtyButtons.Count > 0
+                ? dirtyButtons
+                : (SelectedButton != null ? new System.Collections.Generic.List<ButtonModel> { SelectedButton } : new System.Collections.Generic.List<ButtonModel>());
+
+            foreach (var btn in buttonsToNormalize)
+            {
+                if (string.Equals(btn.ActionType, "OPEN_URL", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(btn.ActionValue))
+                {
+                    var trimmed = btn.ActionValue.Trim();
+                    if (!trimmed.Contains('|') &&
+                        !trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                        !trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        btn.ActionValue = "https://" + trimmed;
+                    }
+                }
+            }
+
+            // Si hay varios botones modificados (o botones distintos al seleccionado), sincronizamos
+            // el Workspace completo de una sola vez para guardar todos en sus posiciones asignadas.
+            bool saveBatch = dirtyButtons.Count > 1 ||
+                             (dirtyButtons.Count == 1 && SelectedButton != null && !ReferenceEquals(dirtyButtons[0], SelectedButton));
+
+            if (saveBatch)
+            {
+                int savedCount = dirtyButtons.Count;
+                try
+                {
+                    RefreshProfileVolumeBarsState();
+                    await SyncFullWorkspace();
+                    StatusMessage = $"✓ {savedCount} botones guardados y sincronizados en sus posiciones";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"Error al sincronizar lote de botones: {ex.Message}";
+                }
+                return;
+            }
+
+            var single = dirtyButtons.FirstOrDefault() ?? SelectedButton;
+            if (single == null) return;
 
             var syncPayload = new
             {
@@ -988,19 +1147,30 @@ namespace StreamDockWinUI.ViewModels
                     action = "update_button",
                     button = new
                     {
-                        id = SelectedButton.Id,
-                        profile_id = SelectedButton.ProfileId,
-                        position = SelectedButton.Position,
-                        label = SelectedButton.Label,
-                        action_type = SelectedButton.ActionType,
-                        action_value = SelectedButton.ActionValue,
-                        background_color = SelectedButton.BackgroundColor,
-                        icon_name = SelectedButton.IconName,
-                        require_confirmation = SelectedButton.RequireConfirmation,
-                        is_push_to_talk = SelectedButton.IsPushToTalk,
-                        long_press_action_type = SelectedButton.LongPressActionType,
-                        long_press_action_value = SelectedButton.LongPressActionValue,
-                        macro_steps = SelectedButton.MacroSteps.Select(s => new
+                        id = single.Id,
+                        profile_id = single.ProfileId,
+                        position = single.Position,
+                        label = single.Label,
+                        action_type = single.ActionType,
+                        action_value = single.ActionValue,
+                        background_color = single.BackgroundColor,
+                        icon_name = single.IconName,
+                        require_confirmation = single.RequireConfirmation,
+                        is_push_to_talk = single.IsPushToTalk,
+                        long_press_action_type = single.LongPressActionType,
+                        long_press_action_value = single.LongPressActionValue,
+                        double_tap_action_type = single.DoubleTapActionType,
+                        double_tap_action_value = single.DoubleTapActionValue,
+                        toggle_state_enabled = single.ToggleStateEnabled,
+                        toggle_label = single.ToggleLabel,
+                        toggle_color = single.ToggleColor,
+                        toggle_icon = single.ToggleIcon,
+                        toggle_action_value = single.ToggleActionValue,
+                        col_span = Math.Max(1, single.ColSpan),
+                        row_span = Math.Max(1, single.RowSpan),
+                        live_widget = single.LiveWidget,
+                        folder_auto_return_sec = single.FolderAutoReturnSec,
+                        macro_steps = single.MacroSteps.Select(s => new
                         {
                             action_type = s.ActionType,
                             action_value = s.ActionValue,
@@ -1014,8 +1184,9 @@ namespace StreamDockWinUI.ViewModels
             {
                 RefreshProfileVolumeBarsState();
                 await _webSocketService.SendMessageAsync(syncPayload);
-                HasUnsavedChanges = false;
-                StatusMessage = $"✓ Botón #{SelectedButton.Position + 1} guardado y sincronizado";
+                single.HasUnsavedChanges = false;
+                RefreshUnsavedState();
+                StatusMessage = $"✓ Botón #{single.Position + 1} guardado y sincronizado";
             }
             catch (Exception ex)
             {
@@ -1044,6 +1215,17 @@ namespace StreamDockWinUI.ViewModels
                 IsPushToTalk = src.IsPushToTalk,
                 LongPressActionType = src.LongPressActionType,
                 LongPressActionValue = src.LongPressActionValue,
+                DoubleTapActionType = src.DoubleTapActionType,
+                DoubleTapActionValue = src.DoubleTapActionValue,
+                ToggleStateEnabled = src.ToggleStateEnabled,
+                ToggleLabel = src.ToggleLabel,
+                ToggleColor = src.ToggleColor,
+                ToggleIcon = src.ToggleIcon,
+                ToggleActionValue = src.ToggleActionValue,
+                ColSpan = src.ColSpan,
+                RowSpan = src.RowSpan,
+                LiveWidget = src.LiveWidget,
+                FolderAutoReturnSec = src.FolderAutoReturnSec,
             };
             foreach (var st in src.MacroSteps)
             {
@@ -1079,6 +1261,17 @@ namespace StreamDockWinUI.ViewModels
             dest.IsPushToTalk = _clipboardButton.IsPushToTalk;
             dest.LongPressActionType = _clipboardButton.LongPressActionType;
             dest.LongPressActionValue = _clipboardButton.LongPressActionValue;
+            dest.DoubleTapActionType = _clipboardButton.DoubleTapActionType;
+            dest.DoubleTapActionValue = _clipboardButton.DoubleTapActionValue;
+            dest.ToggleStateEnabled = _clipboardButton.ToggleStateEnabled;
+            dest.ToggleLabel = _clipboardButton.ToggleLabel;
+            dest.ToggleColor = _clipboardButton.ToggleColor;
+            dest.ToggleIcon = _clipboardButton.ToggleIcon;
+            dest.ToggleActionValue = _clipboardButton.ToggleActionValue;
+            dest.ColSpan = _clipboardButton.ColSpan;
+            dest.RowSpan = _clipboardButton.RowSpan;
+            dest.LiveWidget = _clipboardButton.LiveWidget;
+            dest.FolderAutoReturnSec = _clipboardButton.FolderAutoReturnSec;
             dest.MacroSteps.Clear();
             foreach (var st in _clipboardButton.MacroSteps)
             {
@@ -1090,6 +1283,7 @@ namespace StreamDockWinUI.ViewModels
                 });
             }
             SelectedCategoryTab = InferCategoryTab(dest);
+            SyncProActionPickersFromSelectedButton();
             await SaveButtonConfiguration();
             StatusMessage = $"📥 Tecla pegada en posición #{dest.Position + 1}";
         }
@@ -1167,7 +1361,8 @@ namespace StreamDockWinUI.ViewModels
 
             // Borrado no destructivo: vacía solo esta ranura manteniendo intactas las posiciones de los demás botones
             ClearButtonInPlace(target);
-            HasUnsavedChanges = false;
+            target.HasUnsavedChanges = false;
+            RefreshUnsavedState();
             RefreshProfileVolumeBarsState();
 
             var syncPayload = new

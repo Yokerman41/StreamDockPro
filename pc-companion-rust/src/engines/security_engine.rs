@@ -2,10 +2,35 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub const DEFAULT_WEB_DEVICE_NAME: &str = "🌐 Dispositivo Web";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebDeviceConfig {
+    pub registered: bool,
+    pub pin: Option<String>,
+    pub device_name: String,
+}
+
+impl Default for WebDeviceConfig {
+    fn default() -> Self {
+        Self {
+            registered: false,
+            pin: None,
+            device_name: DEFAULT_WEB_DEVICE_NAME.to_string(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct SecurityConfigFile {
     #[serde(default)]
     pairing_pin: Option<String>,
+    #[serde(default)]
+    web_registered: bool,
+    #[serde(default)]
+    web_pin: Option<String>,
+    #[serde(default)]
+    web_device_name: Option<String>,
 }
 
 pub struct SecurityEngine;
@@ -20,6 +45,12 @@ impl SecurityEngine {
         root.join("StreamDockPro").join("security.json")
     }
 
+    /// Valida que el PIN de registro del Dispositivo Web tenga exactamente 6 dígitos numéricos.
+    pub fn is_valid_six_digit_pin(pin: &str) -> bool {
+        let trimmed = pin.trim();
+        trimmed.len() == 6 && trimmed.chars().all(|c| c.is_ascii_digit())
+    }
+
     /// Comparación en tiempo constante para evitar fugas de información por temporización.
     pub fn verify_pairing_pin(input_pin: &str, expected_pin: &str) -> bool {
         let a = input_pin.trim().as_bytes();
@@ -32,6 +63,28 @@ impl SecurityEngine {
             diff |= x ^ y;
         }
         diff == 0
+    }
+
+    fn read_config_file(path: &Path) -> SecurityConfigFile {
+        fs::read_to_string(path)
+            .ok()
+            .and_then(|c| serde_json::from_str::<SecurityConfigFile>(&c).ok())
+            .unwrap_or_default()
+    }
+
+    fn write_config_file(path: &Path, cfg: &SecurityConfigFile) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let payload = serde_json::to_string_pretty(cfg)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, payload)?;
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+        fs::rename(tmp, path)
     }
 
     /// Carga el PIN opcional de emparejamiento LAN:
@@ -49,8 +102,7 @@ impl SecurityEngine {
     }
 
     pub fn load_pairing_pin_from_path(path: &Path) -> Option<String> {
-        let content = fs::read_to_string(path).ok()?;
-        let parsed: SecurityConfigFile = serde_json::from_str(&content).ok()?;
+        let parsed = Self::read_config_file(path);
         parsed
             .pairing_pin
             .map(|p| p.trim().to_string())
@@ -62,23 +114,62 @@ impl SecurityEngine {
     }
 
     pub fn save_pairing_pin_to_path(path: &Path, pin: Option<&str>) -> std::io::Result<()> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let normalized = pin
+        let mut current = Self::read_config_file(path);
+        current.pairing_pin = pin
             .map(|p| p.trim().to_string())
             .filter(|p| !p.is_empty());
-        let payload = serde_json::to_string_pretty(&SecurityConfigFile {
-            pairing_pin: normalized,
-        })
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        Self::write_config_file(path, &current)
+    }
 
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, payload)?;
-        if path.exists() {
-            let _ = fs::remove_file(path);
+    /// Carga la configuración permanente del Dispositivo Web desde `%LOCALAPPDATA%\StreamDockPro\security.json`.
+    pub fn load_web_device_config() -> WebDeviceConfig {
+        Self::load_web_device_config_from_path(&Self::config_path())
+    }
+
+    pub fn load_web_device_config_from_path(path: &Path) -> WebDeviceConfig {
+        let parsed = Self::read_config_file(path);
+        let pin = parsed
+            .web_pin
+            .map(|p| p.trim().to_string())
+            .filter(|p| Self::is_valid_six_digit_pin(p));
+        let registered = parsed.web_registered && pin.is_some();
+        let device_name = parsed
+            .web_device_name
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| DEFAULT_WEB_DEVICE_NAME.to_string());
+
+        WebDeviceConfig {
+            registered,
+            pin,
+            device_name,
         }
-        fs::rename(tmp, path)
+    }
+
+    /// Guarda de forma atómica el registro y PIN permanente de 6 dígitos del Dispositivo Web.
+    pub fn save_web_device_config(config: &WebDeviceConfig) -> std::io::Result<()> {
+        Self::save_web_device_config_to_path(&Self::config_path(), config)
+    }
+
+    pub fn save_web_device_config_to_path(
+        path: &Path,
+        config: &WebDeviceConfig,
+    ) -> std::io::Result<()> {
+        let mut current = Self::read_config_file(path);
+        let valid_pin = config
+            .pin
+            .as_deref()
+            .map(|p| p.trim().to_string())
+            .filter(|p| Self::is_valid_six_digit_pin(p));
+        current.web_registered = config.registered && valid_pin.is_some();
+        current.web_pin = valid_pin;
+        let name = config.device_name.trim();
+        current.web_device_name = Some(if name.is_empty() {
+            DEFAULT_WEB_DEVICE_NAME.to_string()
+        } else {
+            name.to_string()
+        });
+        Self::write_config_file(path, &current)
     }
 }
 
@@ -96,6 +187,16 @@ mod tests {
     }
 
     #[test]
+    fn validates_six_digit_pin_strictly() {
+        assert!(SecurityEngine::is_valid_six_digit_pin("123456"));
+        assert!(SecurityEngine::is_valid_six_digit_pin(" 000999 "));
+        assert!(!SecurityEngine::is_valid_six_digit_pin("12345"));
+        assert!(!SecurityEngine::is_valid_six_digit_pin("1234567"));
+        assert!(!SecurityEngine::is_valid_six_digit_pin("12345a"));
+        assert!(!SecurityEngine::is_valid_six_digit_pin(""));
+    }
+
+    #[test]
     fn saves_and_loads_pin_config() {
         let tmp = std::env::temp_dir().join(format!("streamdock_sec_{}.json", uuid::Uuid::new_v4()));
         SecurityEngine::save_pairing_pin_to_path(&tmp, Some("7391")).unwrap();
@@ -103,6 +204,33 @@ mod tests {
 
         SecurityEngine::save_pairing_pin_to_path(&tmp, None).unwrap();
         assert_eq!(SecurityEngine::load_pairing_pin_from_path(&tmp), None);
+        let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn saves_and_loads_web_device_config_without_clobbering_pairing_pin() {
+        let tmp = std::env::temp_dir().join(format!("streamdock_websec_{}.json", uuid::Uuid::new_v4()));
+        SecurityEngine::save_pairing_pin_to_path(&tmp, Some("9988")).unwrap();
+
+        let web_cfg = WebDeviceConfig {
+            registered: true,
+            pin: Some("654321".to_string()),
+            device_name: "🌐 Dispositivo Web".to_string(),
+        };
+        SecurityEngine::save_web_device_config_to_path(&tmp, &web_cfg).unwrap();
+
+        assert_eq!(SecurityEngine::load_pairing_pin_from_path(&tmp).as_deref(), Some("9988"));
+        let loaded = SecurityEngine::load_web_device_config_from_path(&tmp);
+        assert!(loaded.registered);
+        assert_eq!(loaded.pin.as_deref(), Some("654321"));
+        assert_eq!(loaded.device_name, "🌐 Dispositivo Web");
+
+        // Changing pairing_pin must preserve permanent web registration
+        SecurityEngine::save_pairing_pin_to_path(&tmp, None).unwrap();
+        let reloaded = SecurityEngine::load_web_device_config_from_path(&tmp);
+        assert!(reloaded.registered);
+        assert_eq!(reloaded.pin.as_deref(), Some("654321"));
+
         let _ = fs::remove_file(&tmp);
     }
 }

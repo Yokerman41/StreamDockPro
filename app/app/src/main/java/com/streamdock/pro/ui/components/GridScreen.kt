@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +80,7 @@ import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.LiveStateSnapshot
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.websocket.WebSocketClient
@@ -98,11 +100,57 @@ private data class TileLiveTally(
     val isLive: Boolean = false,
 )
 
+private fun formatDurationSec(totalSec: Long): String {
+    val s = totalSec.coerceAtLeast(0L)
+    val h = s / 3600L
+    val m = (s % 3600L) / 60L
+    val sec = s % 60L
+    return if (h > 0L) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+private fun resolveLiveWidgetPair(
+    button: ButtonModel?,
+    liveState: LiveStateSnapshot?,
+): Pair<String, String>? {
+    val w = button?.liveWidget?.trim()?.uppercase().orEmpty()
+    if (w.isEmpty()) return null
+    return when (w) {
+        "CLOCK" -> (liveState?.localTime?.ifBlank { "--:--" } ?: "--:--") to "Hora PC"
+        "STREAM_TIMER" -> when {
+            liveState?.obs?.streaming == true -> "🔴 ${formatDurationSec(liveState.obs.streamDurationSec)}" to "EN DIRECTO"
+            liveState?.obs?.recording == true -> "⏺ ${formatDurationSec(liveState.obs.recordDurationSec)}" to "GRABANDO"
+            else -> "00:00" to "Offline"
+        }
+        "NOW_PLAYING" -> {
+            val np = liveState?.nowPlaying
+            val title = np?.title?.ifBlank { "Sin música" } ?: "Sin música"
+            val artist = np?.artist?.ifBlank { np.sourceApp.ifBlank { "Media" } } ?: "Media"
+            "🎵 $title" to artist
+        }
+        "CPU_GPU" -> {
+            val cpu = liveState?.cpuPercent?.roundToInt() ?: 0
+            val ram = liveState?.ramPercent?.roundToInt() ?: 0
+            val gpu = liveState?.gpuPercent?.roundToInt() ?: 0
+            "CPU $cpu%" to "RAM $ram% · GPU $gpu%"
+        }
+        "OBS_STATS" -> {
+            val scene = liveState?.obs?.currentScene?.ifBlank { "OBS Offline" } ?: "OBS Offline"
+            val fps = liveState?.obs?.fps?.roundToInt() ?: 0
+            val drop = liveState?.obs?.droppedFrames ?: 0L
+            scene to "$fps FPS · Drop $drop"
+        }
+        "DIAL_VOLUME" -> "🎛️ ${liveState?.masterVolumePercent ?: 80}%" to "Dial Volumen"
+        "DIAL_SCRUB" -> "🎞️ Dial" to "Timeline"
+        else -> null
+    }
+}
+
 private fun resolveLiveTally(
     button: ButtonModel?,
     audioState: AudioState?,
     voicemeeterState: VoicemeeterState?,
     tiktokState: TikTokLiveStudioState?,
+    liveState: LiveStateSnapshot? = null,
 ): TileLiveTally {
     if (button == null || button.actionType.isBlank() || button.actionType == "NONE") {
         return TileLiveTally()
@@ -110,6 +158,25 @@ private fun resolveLiveTally(
     val type = button.actionType.uppercase()
     val value = button.actionValue.trim()
     val upperVal = value.uppercase()
+
+    // 0. Live OBS & Windows Mic Tally (v3.0)
+    if ((type == "OBS_SCENE_SWITCH" || type == "OBS_CONTROL") && liveState?.obs?.connected == true) {
+        if (upperVal.contains("STREAM") && liveState.obs.streaming) {
+            return TileLiveTally(isLive = true)
+        }
+        if (upperVal.contains("RECORD") && liveState.obs.recording) {
+            return TileLiveTally(isLive = true)
+        }
+        if (upperVal.startsWith("SWITCH_SCENE:")) {
+            val sceneName = value.substringAfter(":").trim()
+            if (sceneName.equals(liveState.obs.currentScene, ignoreCase = true)) {
+                return TileLiveTally(isActive = true)
+            }
+        }
+    }
+    if (type == "AUDIO_MIXER" && upperVal == "TOGGLE_MIC_MUTE" && liveState?.micMuted == true) {
+        return TileLiveTally(isMuted = true)
+    }
 
     // 1. Audio PC & Spotify
     if (type == "MEDIA_CONTROL") {
@@ -201,25 +268,34 @@ fun GridScreen(
     isConsoleMode: Boolean = false,
     audioState: AudioState? = null,
     voicemeeterState: VoicemeeterState? = null,
+    onFetchVoicemeeterState: () -> Unit = {},
     obsScenes: List<String> = emptyList(),
     onFetchObsScenes: () -> Unit = {},
     tiktokState: TikTokLiveStudioState? = null,
     onFetchTikTokState: () -> Unit = {},
+    liveState: LiveStateSnapshot? = null,
+    toggleStates: Map<String, Boolean> = emptyMap(),
     actionResultFlow: SharedFlow<ActionResultEvent>? = null,
-    onButtonPress: (position: Int) -> Unit,
-    onButtonPushToTalk: (position: Int, isDown: Boolean) -> Unit = { _, _ -> },
-    onButtonLongPressAction: (position: Int) -> Unit = {},
+    onButtonPress: (profileId: String, position: Int) -> Unit,
+    onButtonToggleOrAction: (ButtonModel) -> Unit = { btn -> onButtonPress(btn.profileId, btn.position) },
+    onButtonDoubleTap: (ButtonModel) -> Unit = {},
+    onButtonPushToTalk: (profileId: String, position: Int, isDown: Boolean) -> Unit = { _, _, _ -> },
+    onButtonLongPressAction: (profileId: String, position: Int) -> Unit = { _, _ -> },
+    onSetMicVolume: (Int) -> Unit = {},
     onCreatePage: (String, Int, Int) -> Unit,
     onSelectPage: (String) -> Unit,
     onUpdateButton: (profileId: String, position: Int, label: String, icon: String, color: String, type: String, value: String) -> Unit,
     onUpdateButtonModel: (ButtonModel) -> Unit = {},
     onToggleProfileVolumeDock: (profileId: String, isPc: Boolean) -> Unit = { _, _ -> },
+    onToggleProfileVoicemeeterDock: (profileId: String) -> Unit = {},
+    onCycleProfileVoicemeeterDockTarget: (profileId: String) -> Unit = {},
     onDeleteButton: (profileId: String, position: Int) -> Unit,
     onMoveButton: (profileId: String, fromPosition: Int, toPosition: Int) -> Unit,
     onDuplicateButton: (profileId: String, fromPosition: Int) -> Unit = { _, _ -> },
     onQuickAction: (actionType: String, actionValue: String) -> Unit = { _, _ -> },
 ) {
     var showNamingDialog by remember { mutableStateOf(value = false) }
+    var rotaryDialMode by remember { mutableStateOf<RotaryDialMode?>(null) }
     var selectedButtonForConfig by remember { mutableStateOf<ButtonModel?>(null) }
     var quickMenuButton by remember { mutableStateOf<ButtonModel?>(null) }
     var movingFromPosition by remember(workspace?.activeProfileId) { mutableStateOf<Int?>(null) }
@@ -228,11 +304,14 @@ fun GridScreen(
     var feedbackBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val isOffline = connectionState != WebSocketClient.ConnectionState.CONNECTED
     val s = LocalAppStrings.current
+    val latestActiveProfileId by rememberUpdatedState(workspace?.activeProfileId)
 
     LaunchedEffect(actionResultFlow) {
         actionResultFlow?.collect { event ->
             val pos = event.position
-            if (pos != null) {
+            val matchesVisibleProfile = event.profileId.isNullOrBlank() ||
+                event.profileId == latestActiveProfileId
+            if (pos != null && matchesVisibleProfile) {
                 tileFeedbackByPos[pos] = if (event.ok) TileFeedback.SUCCESS else TileFeedback.ERROR
                 coroutineScope.launch {
                     delay(550L)
@@ -270,7 +349,7 @@ fun GridScreen(
         }
     }
 
-    // Sincronizar faders Voicemeeter con las ganancias reales de cada Strip
+    // Sincronizar faders Voicemeeter con las ganancias reales de cada Strip y Bus
     LaunchedEffect(voicemeeterState) {
         val state = voicemeeterState ?: return@LaunchedEffect
         if (!state.connected) return@LaunchedEffect
@@ -280,6 +359,21 @@ fun GridScreen(
             val lastSent = lastVmSendTimes[key] ?: 0L
             if (now - lastSent > SLIDER_REMOTE_SYNC_GRACE_MS) {
                 vmSliderPercents[key] = strip.gainPercent()
+            }
+        }
+        state.buses.forEach { bus ->
+            val targetSuffix = when (bus.index) {
+                0 -> "BUSA1"
+                1 -> "BUSA2"
+                2 -> "BUSA3"
+                3 -> "BUSB1"
+                4 -> "BUSB2"
+                else -> null
+            } ?: return@forEach
+            val key = "VOLUME_SLIDER_VM_$targetSuffix"
+            val lastSent = lastVmSendTimes[key] ?: 0L
+            if (now - lastSent > SLIDER_REMOTE_SYNC_GRACE_MS) {
+                vmSliderPercents[key] = bus.gainPercent()
             }
         }
     }
@@ -322,6 +416,21 @@ fun GridScreen(
                 onCreatePage(name, rows, cols)
                 showNamingDialog = false
             },
+        )
+    }
+
+    rotaryDialMode?.let { activeDialMode ->
+        RotaryDialOverlay(
+            initialMode = activeDialMode,
+            initialVolumePercent = if (activeDialMode == RotaryDialMode.MIC) {
+                liveState?.micVolumePercent ?: 80
+            } else {
+                pcVolumePercent
+            },
+            onSetMasterVolume = { vol -> updatePcVolume(vol, false) },
+            onSetMicVolume = onSetMicVolume,
+            onSendHotkey = { hk -> onQuickAction("KEYBOARD_HOTKEY", hk) },
+            onDismiss = { rotaryDialMode = null },
         )
     }
 
@@ -385,7 +494,7 @@ fun GridScreen(
                         tint = Color(0xFF00E676),
                         onClick = {
                             quickMenuButton = null
-                            onButtonPress(btn.position)
+                            onButtonPress(btn.profileId, btn.position)
                         },
                     )
                     QuickMenuActionRow(
@@ -440,22 +549,29 @@ fun GridScreen(
                 pageCount = { profiles.size },
             )
 
+            val currentProfiles by rememberUpdatedState(profiles)
+            val currentActiveProfileId by rememberUpdatedState(workspace.activeProfileId)
+            val currentOnSelectPage by rememberUpdatedState(onSelectPage)
+
             // Sync external activeProfileId changes (e.g., PC auto-switch or GOTO_PAGE) into pagerState
             LaunchedEffect(activeIndex, profiles.size) {
-                if (pagerState.currentPage != activeIndex && activeIndex in profiles.indices) {
+                if (!pagerState.isScrollInProgress &&
+                    pagerState.currentPage != activeIndex &&
+                    activeIndex in profiles.indices
+                ) {
                     pagerState.animateScrollToPage(activeIndex)
                 }
             }
 
-            // Sync user swipe on HorizontalPager back to activeProfileId
-            LaunchedEffect(pagerState, profiles) {
+            // Sync user swipe on HorizontalPager back to activeProfileId (using rememberUpdatedState to avoid stale capture!)
+            LaunchedEffect(pagerState) {
                 snapshotFlow { pagerState.settledPage }
                     .distinctUntilChanged()
                     .collect { pageIdx ->
-                        val targetProfile = profiles.getOrNull(pageIdx)
-                        if (targetProfile != null && targetProfile.id != workspace.activeProfileId) {
+                        val targetProfile = currentProfiles.getOrNull(pageIdx)
+                        if (targetProfile != null && targetProfile.id != currentActiveProfileId) {
                             movingFromPosition = null
-                            onSelectPage(targetProfile.id)
+                            currentOnSelectPage(targetProfile.id)
                         }
                     }
             }
@@ -483,6 +599,13 @@ fun GridScreen(
 
                 val hasPcDock = currentProfile.showPcVolumeDock || activePcSliderBtn != null
                 val hasSpotifyDock = currentProfile.showSpotifyVolumeDock || activeSpotifySliderBtn != null
+                val hasVoicemeeterDock = currentProfile.showVoicemeeterVolumeDock
+
+                LaunchedEffect(currentProfile.id, hasVoicemeeterDock, connectionState) {
+                    if (hasVoicemeeterDock && connectionState == WebSocketClient.ConnectionState.CONNECTED) {
+                        onFetchVoicemeeterState()
+                    }
+                }
 
                 PageSelector(
                     profiles = profiles,
@@ -490,6 +613,7 @@ fun GridScreen(
                     compact = isLandscape,
                     hasPcVolumeBar = hasPcDock,
                     hasSpotifyVolumeBar = hasSpotifyDock,
+                    hasVoicemeeterVolumeBar = hasVoicemeeterDock,
                     onSelectPage = { profileId ->
                         movingFromPosition = null
                         val idx = profiles.indexOfFirst { it.id == profileId }
@@ -504,6 +628,9 @@ fun GridScreen(
                     },
                     onToggleSpotifyVolumeBar = {
                         onToggleProfileVolumeDock(currentProfile.id, false)
+                    },
+                    onToggleVoicemeeterVolumeBar = {
+                        onToggleProfileVoicemeeterDock(currentProfile.id)
                     },
                 )
             }
@@ -626,7 +753,11 @@ fun GridScreen(
                 }
                 val showPcDock = pageProfile.showPcVolumeDock || pcVolumeSliderButton != null
                 val showSpotifyDock = pageProfile.showSpotifyVolumeDock || spotifyVolumeSliderButton != null
-                val hasVolumeBarSpace = showPcDock || showSpotifyDock
+                val showVoicemeeterDock = pageProfile.showVoicemeeterVolumeDock
+                val vmDockTarget = com.streamdock.pro.data.repository.StreamDockRepository
+                    .normalizeVoicemeeterDockTarget(pageProfile.voicemeeterDockTarget)
+                val vmDockActionKey = "VOLUME_SLIDER_VM_$vmDockTarget"
+                val hasVolumeBarSpace = showPcDock || showSpotifyDock || showVoicemeeterDock
 
                 val rawRows = pageProfile.gridRows.coerceAtLeast(1)
                 val rawCols = pageProfile.gridCols.coerceAtLeast(1)
@@ -664,6 +795,10 @@ fun GridScreen(
                             items(
                                 count = totalCells,
                                 key = { index -> "${pageProfile.id}:$index" },
+                                span = { index ->
+                                    val spanCols = (pageButtonsByPos[index]?.colSpan ?: 1).coerceIn(1, displayCols)
+                                    androidx.compose.foundation.lazy.grid.GridItemSpan(spanCols)
+                                },
                             ) { index ->
                                 val button = pageButtonsByPos[index]
                                 val isBeingMoved = movingFromPosition == index
@@ -672,7 +807,27 @@ fun GridScreen(
                                 val isSpotifySliderTile = button?.actionValue.equals("VOLUME_SLIDER_SPOTIFY", ignoreCase = true)
                                 val isVmSliderTile = button?.actionValue?.startsWith("VOLUME_SLIDER_VM_", ignoreCase = true) == true
                                 val vmActionKey = button?.actionValue.orEmpty()
-                                val liveTally = resolveLiveTally(button, audioState, voicemeeterState, tiktokState)
+                                val liveTally = resolveLiveTally(button, audioState, voicemeeterState, tiktokState, liveState)
+                                val widgetPair = resolveLiveWidgetPair(button, liveState)
+                                val toggleKey = "${pageProfile.id}:$index"
+                                val isToggledOn = button?.toggleStateEnabled == true && (toggleStates[toggleKey] == true)
+                                val effectiveLabel = if (isToggledOn && !button?.toggleLabel.isNullOrBlank()) {
+                                    button!!.toggleLabel!!
+                                } else {
+                                    button?.label.orEmpty()
+                                }
+                                val effectiveBg = if (isToggledOn && !button?.toggleColor.isNullOrBlank()) {
+                                    button!!.toggleColor
+                                } else {
+                                    button?.backgroundColor
+                                }
+                                val effectiveIcon = if (isToggledOn && !button?.toggleIcon.isNullOrBlank()) {
+                                    button!!.toggleIcon
+                                } else {
+                                    button?.iconName
+                                }
+                                val hasDoubleTap = !button?.doubleTapActionType.isNullOrBlank() &&
+                                    button?.doubleTapActionType != "NONE"
 
                                 val hasSecondaryAction = !button?.longPressActionType.isNullOrBlank() &&
                                     button?.longPressActionType != "NONE" &&
@@ -681,14 +836,14 @@ fun GridScreen(
 
                                 ButtonTile(
                                     position = index,
-                                    label = button?.label.orEmpty(),
-                                    iconName = button?.iconName,
+                                    label = effectiveLabel,
+                                    iconName = effectiveIcon,
                                     iconTint = button?.iconTint,
-                                    backgroundColor = button?.backgroundColor,
+                                    backgroundColor = effectiveBg,
                                     fontSize = button?.fontSize,
                                     actionType = button?.actionType,
                                     actionValue = button?.actionValue,
-                                    isActive = liveTally.isActive,
+                                    isActive = liveTally.isActive || isToggledOn,
                                     isMutedState = liveTally.isMuted,
                                     isLiveState = liveTally.isLive,
                                     requireConfirmation = button?.requireConfirmation == true,
@@ -701,6 +856,18 @@ fun GridScreen(
                                     isMovingSource = isBeingMoved,
                                     isMoveDestinationCandidate = isMoveTarget,
                                     tileHeight = tileHeight,
+                                    liveWidgetPrimary = widgetPair?.first,
+                                    liveWidgetSecondary = widgetPair?.second,
+                                    toggleBadgeText = if (button?.toggleStateEnabled == true) {
+                                        if (isToggledOn) "ON" else "OFF"
+                                    } else {
+                                        null
+                                    },
+                                    onDoubleClick = if (hasDoubleTap && button != null) {
+                                        { onButtonDoubleTap(button) }
+                                    } else {
+                                        null
+                                    },
                                     sliderVolumePercent = when {
                                         isPcSliderTile -> pcVolumePercent
                                         isSpotifySliderTile -> spotifyVolumePercent
@@ -714,7 +881,7 @@ fun GridScreen(
                                         else -> null
                                     },
                                     onPushToTalkChange = if (button?.isPushToTalk == true) {
-                                        { isDown -> onButtonPushToTalk(index, isDown) }
+                                        { isDown -> onButtonPushToTalk(pageProfile.id, index, isDown) }
                                     } else {
                                         null
                                     },
@@ -746,8 +913,14 @@ fun GridScreen(
                                                 actionType = "NONE",
                                                 actionValue = "",
                                             )
+                                        } else if (button?.liveWidget.equals("DIAL_VOLUME", ignoreCase = true)) {
+                                            rotaryDialMode = RotaryDialMode.MASTER
+                                        } else if (button?.liveWidget.equals("DIAL_SCRUB", ignoreCase = true)) {
+                                            rotaryDialMode = RotaryDialMode.SCRUB
+                                        } else if (button != null && button.toggleStateEnabled) {
+                                            onButtonToggleOrAction(button)
                                         } else {
-                                            onButtonPress(index)
+                                            onButtonPress(pageProfile.id, index)
                                         }
                                     },
                                     onLongClick = {
@@ -756,7 +929,7 @@ fun GridScreen(
                                         } else if (isEditMode) {
                                             movingFromPosition = index
                                         } else if (hasSecondaryAction) {
-                                            onButtonLongPressAction(index)
+                                            onButtonLongPressAction(pageProfile.id, index)
                                         } else {
                                             quickMenuButton = button ?: ButtonModel(
                                                 id = "btn-${pageProfile.id}-$index",
@@ -776,19 +949,59 @@ fun GridScreen(
 
                     // ESPACIO DEDICADO DE BARRAS DE VOLUMEN DENTRO DEL PERFIL (DESACOPLADO DE LA CUADRÍCULA)
                     if (hasVolumeBarSpace) {
+                        val vmDockMuted = remember(voicemeeterState, vmDockTarget) {
+                            val st = voicemeeterState ?: return@remember false
+                            if (!st.connected) return@remember false
+                            when (vmDockTarget) {
+                                "STRIP0" -> st.strips.firstOrNull { it.index == 0 }?.mute == true
+                                "STRIP3" -> st.strips.firstOrNull { it.index == 3 }?.mute == true
+                                "STRIP4" -> st.strips.firstOrNull { it.index == 4 }?.mute == true
+                                "BUSA1" -> st.buses.firstOrNull { it.index == 0 }?.mute == true
+                                "BUSA2" -> st.buses.firstOrNull { it.index == 1 }?.mute == true
+                                "BUSB1" -> st.buses.firstOrNull { it.index == 3 }?.mute == true
+                                else -> false
+                            }
+                        }
+                        val vmMuteAction = when (vmDockTarget) {
+                            "STRIP0" -> "VOICEMEETER_TOGGLE:Strip[0].Mute"
+                            "STRIP3" -> "VOICEMEETER_TOGGLE:Strip[3].Mute"
+                            "STRIP4" -> "VOICEMEETER_TOGGLE:Strip[4].Mute"
+                            "BUSA1" -> "VOICEMEETER_OUTPUT_A1"
+                            "BUSA2" -> "VOICEMEETER_OUTPUT_A2"
+                            "BUSB1" -> "VOICEMEETER_OUTPUT_B1"
+                            else -> "VOICEMEETER_TOGGLE:Strip[0].Mute"
+                        }
+                        val vmChannelLabel = when (vmDockTarget) {
+                            "STRIP0" -> "MIC"
+                            "STRIP3" -> "VAIO"
+                            "STRIP4" -> "AUX"
+                            "BUSA1" -> "A1"
+                            "BUSA2" -> "A2"
+                            "BUSB1" -> "B1"
+                            else -> "MIC"
+                        }
+
                         ProfileVolumeFaderDock(
                             showPcDock = showPcDock,
                             showSpotifyDock = showSpotifyDock,
+                            showVoicemeeterDock = showVoicemeeterDock,
                             pcVolumePercent = pcVolumePercent,
                             spotifyVolumePercent = spotifyVolumePercent,
+                            voicemeeterVolumePercent = vmSliderPercents[vmDockActionKey] ?: 80,
+                            voicemeeterChannelLabel = vmChannelLabel,
+                            voicemeeterMuted = vmDockMuted,
                             isCompact = !isLandscape,
                             isEditMode = isEditMode,
                             onPcVolumeChange = updatePcVolume,
                             onSpotifyVolumeChange = updateSpotifyVolume,
+                            onVoicemeeterVolumeChange = { pct, final -> updateVmVolume(vmDockActionKey, pct, final) },
+                            onCycleVoicemeeterChannel = { onCycleProfileVoicemeeterDockTarget(pageProfile.id) },
                             onMutePc = { onQuickAction("MEDIA_CONTROL", "VOLUME_MUTE") },
                             onMuteSpotify = { onQuickAction("MEDIA_CONTROL", "SPOTIFY_MUTE") },
+                            onMuteVoicemeeter = { onQuickAction("VOICEMEETER", vmMuteAction) },
                             onClosePcDock = { onToggleProfileVolumeDock(pageProfile.id, true) },
                             onCloseSpotifyDock = { onToggleProfileVolumeDock(pageProfile.id, false) },
+                            onCloseVoicemeeterDock = { onToggleProfileVoicemeeterDock(pageProfile.id) },
                         )
                     }
                 }
@@ -803,18 +1016,32 @@ fun GridScreen(
 private fun ProfileVolumeFaderDock(
     showPcDock: Boolean,
     showSpotifyDock: Boolean,
+    showVoicemeeterDock: Boolean,
     pcVolumePercent: Int,
     spotifyVolumePercent: Int,
+    voicemeeterVolumePercent: Int,
+    voicemeeterChannelLabel: String,
+    voicemeeterMuted: Boolean,
     isCompact: Boolean,
     isEditMode: Boolean,
     onPcVolumeChange: (Int, Boolean) -> Unit,
     onSpotifyVolumeChange: (Int, Boolean) -> Unit,
+    onVoicemeeterVolumeChange: (Int, Boolean) -> Unit,
+    onCycleVoicemeeterChannel: () -> Unit,
     onMutePc: () -> Unit,
     onMuteSpotify: () -> Unit,
+    onMuteVoicemeeter: () -> Unit,
     onClosePcDock: () -> Unit,
     onCloseSpotifyDock: () -> Unit,
+    onCloseVoicemeeterDock: () -> Unit,
 ) {
     val cDock = LocalStreamDockColors.current
+    val activeBarCount = listOf(showPcDock, showSpotifyDock, showVoicemeeterDock).count { it }
+    val barWidth = when {
+        isCompact && activeBarCount >= 3 -> 44.dp
+        isCompact -> 50.dp
+        else -> 56.dp
+    }
     Surface(
         color = cDock.sidebarBg,
         shape = RoundedCornerShape(14.dp),
@@ -824,7 +1051,7 @@ private fun ProfileVolumeFaderDock(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 8.dp),
+                .padding(horizontal = if (isCompact) 5.dp else 8.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val s = LocalAppStrings.current
@@ -838,7 +1065,7 @@ private fun ProfileVolumeFaderDock(
 
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp),
             ) {
                 if (showPcDock) {
                     VerticalVolumeFaderBar(
@@ -846,7 +1073,7 @@ private fun ProfileVolumeFaderDock(
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         accentColor = Color(0xFFA855F7),
                         volumePercent = pcVolumePercent,
-                        barWidth = if (isCompact) 50.dp else 56.dp,
+                        barWidth = barWidth,
                         isEditMode = isEditMode,
                         onVolumeChange = onPcVolumeChange,
                         onMuteClick = onMutePc,
@@ -860,11 +1087,28 @@ private fun ProfileVolumeFaderDock(
                         icon = Icons.Default.MusicNote,
                         accentColor = Color(0xFF1DB954),
                         volumePercent = spotifyVolumePercent,
-                        barWidth = if (isCompact) 50.dp else 56.dp,
+                        barWidth = barWidth,
                         isEditMode = isEditMode,
                         onVolumeChange = onSpotifyVolumeChange,
                         onMuteClick = onMuteSpotify,
                         onEditClick = onCloseSpotifyDock,
+                    )
+                }
+
+                if (showVoicemeeterDock) {
+                    VerticalVolumeFaderBar(
+                        title = "VM",
+                        icon = Icons.Default.Tune,
+                        accentColor = Color(0xFFFF9F0A),
+                        volumePercent = voicemeeterVolumePercent,
+                        barWidth = barWidth,
+                        isEditMode = isEditMode,
+                        channelLabel = voicemeeterChannelLabel,
+                        isMuted = voicemeeterMuted,
+                        onChannelClick = onCycleVoicemeeterChannel,
+                        onVolumeChange = onVoicemeeterVolumeChange,
+                        onMuteClick = onMuteVoicemeeter,
+                        onEditClick = onCloseVoicemeeterDock,
                     )
                 }
             }
@@ -880,6 +1124,9 @@ private fun VerticalVolumeFaderBar(
     volumePercent: Int,
     barWidth: androidx.compose.ui.unit.Dp,
     isEditMode: Boolean,
+    channelLabel: String? = null,
+    isMuted: Boolean = false,
+    onChannelClick: (() -> Unit)? = null,
     onVolumeChange: (Int, Boolean) -> Unit,
     onMuteClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -926,6 +1173,28 @@ private fun VerticalVolumeFaderBar(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
+        }
+
+        // Optional Channel Selector Pill (e.g. Voicemeeter MIC / VAIO / AUX / A1 / A2 / B1)
+        if (channelLabel != null && onChannelClick != null) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Surface(
+                onClick = onChannelClick,
+                color = accentColor.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "$channelLabel ▾",
+                    color = accentColor,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                )
+            }
         }
 
         // Percentage readout
@@ -1034,8 +1303,9 @@ private fun VerticalVolumeFaderBar(
         // Bottom Quick Mute Button
         Surface(
             onClick = onMuteClick,
-            color = Color(0xFF23283B),
+            color = if (isMuted) Color(0xFFF43F5E).copy(alpha = 0.25f) else Color(0xFF23283B),
             shape = RoundedCornerShape(8.dp),
+            border = if (isMuted) BorderStroke(1.dp, Color(0xFFF43F5E)) else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp),
@@ -1059,10 +1329,12 @@ fun PageSelector(
     compact: Boolean = false,
     hasPcVolumeBar: Boolean = false,
     hasSpotifyVolumeBar: Boolean = false,
+    hasVoicemeeterVolumeBar: Boolean = false,
     onSelectPage: (String) -> Unit,
     onAddClick: () -> Unit,
     onTogglePcVolumeBar: () -> Unit = {},
     onToggleSpotifyVolumeBar: () -> Unit = {},
+    onToggleVoicemeeterVolumeBar: () -> Unit = {},
 ) {
     val c = LocalStreamDockColors.current
     Row(
@@ -1178,7 +1450,9 @@ fun PageSelector(
 
         // Botón rápido para mostrar/ocultar Barra Vertical de Volumen Spotify en el Perfil
         Surface(
-            modifier = Modifier.clickable(onClick = onToggleSpotifyVolumeBar),
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .clickable(onClick = onToggleSpotifyVolumeBar),
             color = if (hasSpotifyVolumeBar) Color(0xFF1DB954).copy(alpha = 0.16f) else c.cardBg,
             shape = RoundedCornerShape(10.dp),
             border = BorderStroke(
@@ -1196,6 +1470,32 @@ fun PageSelector(
                 Text(
                     text = if (hasSpotifyVolumeBar) "🟢 Vol Spotify ✓" else "🟢 +Spotify",
                     color = if (hasSpotifyVolumeBar) Color(0xFF1DB954) else c.textSecondary,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
+        // Botón rápido para mostrar/ocultar Barra Vertical de Volumen Voicemeeter en el Perfil
+        Surface(
+            modifier = Modifier.clickable(onClick = onToggleVoicemeeterVolumeBar),
+            color = if (hasVoicemeeterVolumeBar) Color(0xFFFF9F0A).copy(alpha = 0.16f) else c.cardBg,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(
+                width = if (hasVoicemeeterVolumeBar) 1.dp else 0.75.dp,
+                color = if (hasVoicemeeterVolumeBar) Color(0xFFFF9F0A) else c.subtleBorder,
+            ),
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = if (compact) 9.dp else 11.dp,
+                    vertical = if (compact) 5.dp else 7.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (hasVoicemeeterVolumeBar) "🎛️ VM ✓" else "🎛️ +VM",
+                    color = if (hasVoicemeeterVolumeBar) Color(0xFFFF9F0A) else c.textSecondary,
                     fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                 )

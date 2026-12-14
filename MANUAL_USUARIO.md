@@ -1,8 +1,8 @@
-# 📖 Manual de Usuario — Stream Dock Pro `v2.1.0`
+# 📖 Manual de Usuario — Stream Dock Pro `v3.0.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro**, tu consola táctil profesional para Windows y Android. Esta guía te explica paso a paso cómo instalar, conectar, personalizar botones, crear macros, controlar OBS Studio / TikTok LIVE Studio / Voicemeeter / Spotify, monitorear tu PC y personalizar la apariencia de la aplicación.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.0.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar arrastrar y soltar con guardado en lote, configurar **Acciones Secundarias y Doble Toque universales para apps y juegos con launchers**, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard** y monitorear tu PC en vivo.
 
-> 💡 **¿Prefieres la versión web con buscador e índice lateral?** Abre [`manual.html`](./manual.html) en tu navegador (o consúltalo en GitHub Pages).
+> 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
 ---
 
@@ -10,17 +10,19 @@ Bienvenido a la guía oficial de **Stream Dock Pro**, tu consola táctil profesi
 
 1. [Requisitos del Sistema](#1-requisitos-del-sistema)
 2. [Instalación (Windows y Android)](#2-instalación-windows-y-android)
-3. [Conexión entre Android y PC (Wi-Fi o Cable USB)](#3-conexión-entre-android-y-pc-wi-fi-o-cable-usb)
-4. [Editor de Escritorio (PC Desktop Studio)](#4-editor-de-escritorio-pc-desktop-studio)
-5. [La Aplicación Android: Estilos, Temas e Interfaz](#5-la-aplicación-android-estilos-temas-e-interfaz)
-6. [Perfiles, Cuadrículas y Cambio Automático (Auto-Perfil)](#6-perfiles-cuadrículas-y-cambio-automático-auto-perfil)
-7. [Configurar Botones, Macros y Disparadores Pro](#7-configurar-botones-macros-y-disparadores-pro)
-8. [Barras Verticales de Volumen (PC y Spotify)](#8-barras-verticales-de-volumen-pc-y-spotify)
-9. [Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify)](#9-integraciones-nativas-obs-tiktok-live-voicemeeter-spotify)
-10. [Monitor PC en Tiempo Real](#10-monitor-pc-en-tiempo-real)
-11. [Administrador de Tareas Remoto](#11-administrador-de-tareas-remoto)
-12. [Multi-Idioma y Seguridad por PIN](#12-multi-idioma-y-seguridad-por-pin)
-13. [Solución de Problemas (FAQ)](#13-solución-de-problemas-faq)
+3. [Conexión Android ↔ PC (Wi-Fi o Cable USB)](#3-conexión-android--pc-wi-fi-o-cable-usb)
+4. [Web Deck LAN Permanente (Cero Instalación)](#4-web-deck-lan-permanente-cero-instalación)
+5. [Editor de Escritorio (PC Desktop Studio) y Deck Flotante](#5-editor-de-escritorio-pc-desktop-studio-y-deck-flotante)
+6. [La Aplicación Android: Estilos, Temas, Live Tally y Dial Rotatorio](#6-la-aplicación-android-estilos-temas-live-tally-y-dial-rotatorio)
+7. [Perfiles, Cuadrículas 1×1 a 8×8, Exportar `.sdprofile` y Auto-Perfil](#7-perfiles-cuadrículas-11-a-88-exportar-sdprofile-y-auto-perfil)
+8. [Las 12 Categorías, Drag & Drop, Guardado en Lote y Comportamiento](#8-las-12-categorías-drag--drop-guardado-en-lote-y-comportamiento)
+9. [Acciones Secundarias y Doble Toque en `Abrir app` (Juegos, Launchers y Anti-Cheat)](#9-acciones-secundarias-y-doble-toque-en-abrir-app-juegos-launchers-y-anti-cheat)
+10. [3 Barras Verticales de Volumen Simultáneas (PC, Spotify y Voicemeeter)](#10-3-barras-verticales-de-volumen-simultáneas-pc-spotify-y-voicemeeter)
+11. [Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify, Soundboard y MCP)](#11-integraciones-nativas-obs-tiktok-live-voicemeeter-spotify-soundboard-y-mcp)
+12. [Monitor PC en Tiempo Real (App Android y Web Deck)](#12-monitor-pc-en-tiempo-real-app-android-y-web-deck)
+13. [Administrador de Tareas Remoto](#13-administrador-de-tareas-remoto)
+14. [Multi-Idioma y Seguridad por PIN](#14-multi-idioma-y-seguridad-por-pin)
+15. [Solución de Problemas (FAQ)](#15-solución-de-problemas-faq)
 
 ---
 
@@ -28,71 +30,76 @@ Bienvenido a la guía oficial de **Stream Dock Pro**, tu consola táctil profesi
 
 | Componente | Requisito mínimo | Recomendado |
 | :--- | :--- | :--- |
-| **PC (Servidor + Editor)** | Windows 10 (64-bit) | Windows 11 (64-bit) |
-| **Dispositivo Móvil / Tablet** | Android 8.0 (API 26) | Android 11+ (teléfono o tablet en horizontal) |
+| **PC (Servidor Rust + Editor)** | Windows 10 (64-bit) | Windows 11 (64-bit) |
+| **App Android** | Android 7.0 (API 24) | Android 11+ (teléfono o tablet) |
+| **Web Deck LAN (Sin instalar)** | Cualquier navegador moderno (Chrome, Safari, Edge, Firefox) | iPhone, iPad, Android o tablet en horizontal |
 | **Conexión** | Red Wi-Fi local (LAN) o Cable USB | Cable USB (latencia 0 ms) o Wi-Fi 5 GHz |
-| **Puertos locales (solo Wi-Fi)** | TCP `8081` (WebSocket) y UDP `8082` (Auto-descubrimiento) | Permitidos en Firewall de Windows (red privada) |
+| **Puertos locales (Wi-Fi)** | TCP `8081` (WebSocket + Web Deck) y UDP `8082` (Auto-descubrimiento) | Permitidos en Firewall de Windows (red privada) |
 
 ---
 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Puedes elegir entre el instalador completo o la versión portable (ambos incluyen el **Servidor Rust** y el **Editor gráfico** integrados en un solo flujo):
+Tanto el instalador como la versión portable incluyen el **Servidor Rust v3.0.0** (silencioso, sin ventana CMD) y el **Web Deck LAN** embebidos en un solo flujo:
 
-1. **Instalador todo-en-uno (Recomendado)**:
-   - Ejecuta `StreamDockPro_Instalador.exe` (en `dist/` o en la sección Releases de GitHub).
-   - Instala el Editor, el Servidor silencioso y las herramientas `ADB` para conexión USB automática.
-   - Crea accesos directos en el Menú Inicio y Escritorio.
-2. **Versión Portable**:
-   - Ejecuta directamente `StreamDockPro.exe` desde cualquier carpeta.
+1. **Instalador todo-en-uno (`StreamDockPro_Instalador.exe`, Recomendado)**:
+   - Ejecuta `StreamDockPro_Instalador.exe` (en `dist/` o Releases de GitHub).
+   - Instala el Editor PC, el Servidor Rust silencioso y el paquete `ADB USB` (`adb.exe` + DLLs) para conexión automática por cable.
+   - Crea accesos directos en el Escritorio y Menú Inicio.
+2. **Versión Portable (`StreamDockPro.exe`)**:
+   - Ejecuta directamente `StreamDockPro.exe` desde cualquier carpeta o memoria USB.
 3. **Inicio automático y Bandeja del sistema**:
-   - En la barra superior del Editor de PC puedes activar **Inicio Windows** para que Stream Dock Pro arranque al encender tu PC.
-   - Usa el botón **Bandeja** (o minimiza a la bandeja del sistema) para dejar el servidor corriendo en segundo plano sin ocupar espacio en la barra de tareas.
+   - En la barra superior del Editor activa **Inicio con Windows** para arrancar automáticamente.
+   - Usa el botón **Bandeja** para dejar el servidor trabajando en segundo plano sin ocupar la barra de tareas.
 
 ### En Android (Teléfono o Tablet)
-1. Copia `StreamDockPro.apk` (de `dist/Android/` o Releases) a tu teléfono/tablet y ábrelo para instalarlo (habilita *Instalar apps desconocidas* si Android lo solicita).
-2. También puedes instalarlo desde PC conectando tu teléfono por USB con **Depuración USB** activada y ejecutando `instalar_app.bat`.
+1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.61 MB`) a tu teléfono/tablet y ábrelo para instalarlo.
+2. O conéctalo por USB con **Depuración USB** activada y ejecuta `instalar_app.bat`.
 
 ---
 
-## 3. Conexión entre Android y PC (Wi-Fi o Cable USB)
+## 3. Conexión Android ↔ PC (Wi-Fi o Cable USB)
 
-Al abrir **Stream Dock Pro** en Windows, la barra superior muestra en verde tu dirección IP y puerto (por ejemplo `192.168.100.7:8081`) junto a un botón **Copiar**.
+Al abrir **Stream Dock Pro** en Windows, la barra superior muestra en verde tu IP local y puerto (ej. `192.168.100.7:8081`) con el botón **Copiar**.
 
-### Opción A — Conexión por Wi-Fi (Sin cables)
-1. Asegúrate de que el PC y el teléfono estén en la **misma red Wi-Fi / LAN**.
-2. En la app Android, entra en la pestaña **Conexión**.
-3. Selecciona **Red Wi-Fi (LAN)**.
-4. En **Servidores detectados en red**, tu PC aparecerá automáticamente gracias a mDNS y UDP Broadcast (puerto `8082`). Toca tu PC para conectarte al instante.
-5. **Conexión manual**: si tu router bloquea el autodescubrimiento, copia la IP desde el PC, escríbela o pégala en **Conexión manual por IP** (ej. `192.168.1.15:8081`) y pulsa **Conectar**.
+### Opción A — Conexión por Wi-Fi (LAN)
+1. Verifica que PC y móvil estén en la **misma red Wi-Fi**.
+2. En la app Android abre **Conexión** → **Red Wi-Fi (LAN)**.
+3. Toca tu PC en **Servidores detectados en red** (autodescubrimiento mDNS + UDP `8082`), o escribe la IP manualmente y pulsa **Conectar**.
 
 ### Opción B — Conexión por Cable USB (Latencia 0 ms)
-Ideal para sesiones largas de streaming o gaming sin depender del Wi-Fi:
+1. Habilita **Depuración USB** en *Opciones de desarrollador* de Android y conecta un cable de datos al PC.
+2. Acepta el diálogo de confianza USB en tu teléfono.
+3. En la app Android elige **Cable USB (ADB)** → **Conectar**. El servidor crea automáticamente el túnel `adb reverse tcp:8081 tcp:8081`.
 
-1. En Android, activa **Opciones de desarrollador** y habilita **Depuración USB**.
-2. Conecta el teléfono/tablet al PC con un cable USB de datos y acepta el aviso de confianza en pantalla.
-3. En la app Android ve a **Conexión** → selecciona **Cable USB (ADB)** → pulsa **Conectar**.
-4. Stream Dock Pro en PC configura automáticamente el túnel `adb reverse tcp:8081 tcp:8081` para conectar a `127.0.0.1:8081` con latencia prácticamente nula.
-
-> ℹ️ **Multi-dispositivo (`ClientContext`)**: puedes conectar **varios teléfonos o tablets al mismo PC a la vez**. Cada dispositivo mantiene su propio conjunto independiente de perfiles y botones. En la barra superior del Editor de PC puedes elegir qué dispositivo estás editando desde el selector de clientes.
+> ℹ️ **Dispositivos conectados en vivo**: el selector superior del PC muestra únicamente los teléfonos Android actualmente **en línea** (además del **`🌐 Dispositivo Web`** si lo registraste), evitando dispositivos fantasma desconectados.
 
 ---
 
-## 4. Editor de Escritorio (PC Desktop Studio)
+## 4. Web Deck LAN Permanente (Cero Instalación)
 
-El Editor de PC tiene un diseño inspirado en estudios macOS que se adapta automáticamente a la resolución y escala DPI de tu monitor (1080p, 1440p, 4K):
+Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad, tablet o navegador** en tu Wi-Fi como una consola Stream Dock de solo control **sin instalar ninguna app**.
 
-* **Barra superior**:
-  * **IP del servidor + Copiar**: dirección lista para compartir o conectar manualmente.
-  * **Auto-Perfil**: activa/desactiva el cambio automático de perfil según la aplicación activa en Windows.
-  * **Inicio Windows**: inicia el servidor junto con Windows.
-  * **Selector de Dispositivo**: cambia entre los teléfonos/tablets conectados al servidor.
-  * **Selector de Idioma (`Auto` / ES / EN / DE / PT / FR)** y botón de **Tema Claro / Oscuro**.
-  * **Bandeja**: oculta la ventana en el área de notificación manteniendo el servidor activo.
-* **Columna izquierda (Perfiles)**: crea, renombra, elimina perfiles y configura la aplicación `.exe` para auto-activación.
-* **Centro (Panel Táctil)**: vista previa interactiva de tu cuadrícula (`4×5`, `3×5`, etc.), botones rápidos `+ Vol PC` y `+ Spotify`, y soporte de **Arrastrar y Soltar (Drag & Drop)** de accesos directos (`.lnk`) o ejecutables (`.exe`) directamente desde el Escritorio de Windows sobre cualquier casilla.
-* **Columna derecha (Inspector de Tecla)**: personaliza etiqueta, color, icono HD (`256×256`), categoría de acción, seguridad Pro y botón **Probar** para ejecutar la acción desde el PC antes de guardarla.
+### Cómo activarlo por primera vez
+1. En la barra superior del Editor PC pulsa **`🌐 Web`**.
+2. Crea un **PIN permanente de 6 dígitos** (o pulsa **🎲 Sugerir**) y guarda el registro.
+3. A partir de ese momento aparecerá permanentemente **`🌐 Dispositivo Web`** (`WEB-DEVICE-MAIN`) en el selector de dispositivos del PC para que puedas diseñar sus páginas y botones cuando quieras (nunca se pierden al cerrar el navegador ni al reiniciar el PC).
+4. Abre en el navegador de tu teléfono/tablet la dirección `http://<IP-DE-TU-PC>:8081/`.
+5. Introduce tu **PIN permanente de 6 dígitos** y **aprueba la solicitud** que aparecerá en tu PC (verificando que coincida el código visual `XXX · XXX`).
+
+### Características del Web Deck LAN
+* **Solo control (100% seguro)**: el navegador solo puede pulsar teclas, ajustar las **3 barras de volumen** y ver el **Monitor PC**; el servidor bloquea cualquier edición o comando administrativo desde la web.
+* **Modo Horizontal Lateral (`↻`)**: al girar el teléfono (o pulsar el botón **`↻`**), la barra de herramientas compacta se ubica en el lateral derecho para maximizar el tamaño de los botones y las barras de volumen.
+* **Control instantáneo desde el PC**: desde **`🌐 Web`** puedes ver/copiar la URL y el PIN, **✏️ Cambiar PIN** sin perder tus botones, ver cuántos navegadores están conectados o pulsar **`🔒 Revocar Web`** en la barra superior para desconectar inmediatamente todos los navegadores.
+
+---
+
+## 5. Editor de Escritorio (PC Desktop Studio) y Deck Flotante
+
+* **Barra superior**: IP + Copiar, **`Flotante`** (abre el Deck Flotante Virtual), **`🌐 Web`**, **`🔒 Revocar Web (N)`**, interruptores **Auto-perfil** e **Inicio con Windows**, selector de dispositivo, idioma, tema Claro/Oscuro y **Bandeja**.
+* **Deck Flotante Virtual (`Ctrl+Alt+Space`)**: abre una mini consola siempre visible encima de cualquier programa o juego en tu propio monitor de Windows.
+* **Tipografía ClearType y alto contraste**: textos nítidos optimizados para pantallas 1080p, 1440p y 4K tanto en modo **Oscuro (`MacDark`)** como **Claro (`MacLight`)**.
 
 ![Editor de Escritorio PC — Modo Oscuro (MacDark)](./assets/screenshots/01_pc_server_dark.png)
 *Editor de Escritorio PC en modo Oscuro (`MacDark`)*
@@ -102,179 +109,160 @@ El Editor de PC tiene un diseño inspirado en estudios macOS que se adapta autom
 
 ---
 
-## 5. La Aplicación Android: Estilos, Temas e Interfaz
+## 6. La Aplicación Android: Estilos, Temas, Live Tally y Dial Rotatorio
 
-### Pantalla Completa Inmersiva
-La app aprovecha el **100% de la pantalla** ocultando las barras de estado y navegación de Android para darte más espacio táctil.
-* **Cómo mostrar las barras de Android**: desliza el dedo brevemente desde el borde superior o inferior hacia el centro; aparecerán de forma temporal y volverán a ocultarse solas.
-
-### Dos Estilos de Interfaz (Selector en Vivo)
-Desde **Conexión → 🎨 Apariencia y Tema** puedes alternar en tiempo real entre dos diseños pensados para distintas preferencias:
-
-| Estilo | Diseño y Enfoque | Ideal para |
-| :--- | :--- | :--- |
-| **1. `macOS Studio`** | Espejo fiel del Editor de PC: barra de título con 3 puntos macOS, indicador de conexión, barra lateral izquierda en horizontal y dock compacto en vertical. | Quienes buscan consistencia visual total con la app de escritorio. |
-| **5. `Graphite Zen`** | Minimalista extremo (negro grafito AMOLED en oscuro / papel limpio en claro) con **una sola barra superior** que integra las pestañas sin barras inferiores ni laterales. | Máxima superficie útil para botones, ideal en teléfonos compactos o escritorios minimalistas. |
-
-### Modo Oscuro, Claro y Automático
-* En **Conexión → 🎨 Apariencia y Tema** elige **Oscuro**, **Claro** o **Automático** (sigue el modo del sistema Android).
-* También tienes un **botón rápido ☀️ / 🌙** directamente en la barra superior de la app para cambiar entre Claro y Oscuro en un toque.
-
-### Navegación y Modos Rápidos
-* **Panel Deck**: tu cuadrícula principal de botones con pestañas de perfiles y deslizamiento táctil.
-* **Modo Consola (Pantalla Completa)**: toca el icono de pantalla completa en la barra superior para dejar únicamente los botones visibles (desliza ◀ ▶ para cambiar de página).
-* **Modo Edición (✏️)**: actívalo en la barra superior para editar cualquier tecla con un toque o mantener pulsado para arrastrar/mover.
+* **Pantalla completa inmersiva**: aprovecha el 100% de la pantalla ocultando las barras de Android (desliza desde el borde superior o inferior si deseas verlas).
+* **Dos estilos visuales en vivo** (*Conexión → 🎨 Apariencia y Tema*):
+  * **`macOS Studio`**: espejo 1:1 del Editor PC con barra lateral en horizontal y dock compacto en vertical.
+  * **`Graphite Zen`**: minimalista con una sola barra superior para maximizar el tamaño táctil de los botones.
+* **Live Tally en tiempo real**: tus botones reflejan estados reales en vivo (OBS `EN VIVO` / `REC` / escena activa / micrófono silenciado).
+* **Dial Rotatorio Virtual**: rueda táctil con vibración háptica para ajustar Volumen Maestro, Micrófono, Timeline o Zoom con precisión.
 
 ![App Android — Panel Deck en estilo macOS Studio (Oscuro)](./assets/screenshots/03_android_panel_mac_dark.png)
 *App Android — Estilo `macOS Studio` (Oscuro)*
 
 ![App Android — Panel Deck en estilo Graphite Zen (Oscuro)](./assets/screenshots/07_android_panel_zen_dark.png)
-*App Android — Estilo `Graphite Zen` (Oscuro, barra única superior)*
+*App Android — Estilo `Graphite Zen` (Oscuro)*
 
 ![App Android — Panel Deck en estilo Graphite Zen (Claro)](./assets/screenshots/08_android_panel_zen_light.png)
 *App Android — Estilo `Graphite Zen` (Claro)*
 
 ![App Android — Selector Visual de Apariencia y Tema en Conexión](./assets/screenshots/06_android_conexion_apariencia.png)
-*Selector en vivo de Estilo (`macOS Studio` / `Graphite Zen`) y Modo de Color (Oscuro / Claro / Automático)*
+*Selector en vivo de Estilo y Modo de Color (Oscuro / Claro / Automático)*
 
 ---
 
-## 6. Perfiles, Cuadrículas y Cambio Automático (Auto-Perfil)
+## 7. Perfiles, Cuadrículas 1×1 a 8×8, Exportar `.sdprofile` y Auto-Perfil
 
-### Crear y gestionar páginas/perfiles
-* **Desde PC**: pulsa **+ Nuevo** en la columna izquierda, elige el nombre y tamaño de cuadrícula (filas × columnas).
-* **Desde Android**: toca el botón **+** junto a las pestañas de perfiles para crear una nueva página y definir filas/columnas.
-* **Rotación inteligente**: al girar tu teléfono entre vertical y horizontal, la cuadrícula se reorganiza inteligentemente para mantener teclas cómodas y legibles.
+### Cuadrículas Personalizables (`1×1` hasta `8×8`)
+* Pulsa **`+ Nuevo`** en la columna izquierda del PC para abrir el **Creador de Perfil**: elige el nombre, ajusta **Filas (`1..8`)** y **Columnas (`1..8`)** o usa un preset rápido (`2×3`, `3×3`, `3×4`, `4×4`, `4×5`, `5×4`, `5×6`) con vista previa en vivo.
+* También puedes modificar las filas y columnas de un perfil ya creado desde **Perfil Activo** (con aviso previo si al reducir el tamaño se ocultarían teclas ya configuradas).
+* Las dimensiones exactas se sincronizan automáticamente en el **Editor PC**, **Deck Flotante**, **Web Deck** y **App Android**.
+
+### Exportar e Importar Perfiles (`.sdprofile`)
+* Usa los botones **Exportar** e **Importar** en *Perfil Activo* para guardar respaldos portables `.sdprofile` con tus botones, colores, iconos y tamaño de cuadrícula.
 
 ### Cambio Automático de Perfil (Auto-Perfil)
-Haz que tu deck cambie solo cuando abres un juego o programa (por ejemplo: *OBS Studio*, *Fortnite*, *Premiere*, *Spotify*):
-
-1. En el Editor de PC selecciona un perfil.
-2. En el panel inferior izquierdo (**Perfil Activo**), escribe o selecciona el archivo ejecutable en **Auto-activar con app (.exe)** (ej. `obs64.exe` o `FortniteClient-Win64-Shipping.exe`) y pulsa **Guardar**.
-3. Asegúrate de tener encendido el interruptor **Auto-Perfil** en la barra superior del PC.
-4. Cada vez que esa ventana pase a primer plano en Windows, tu teléfono cambiará automáticamente a ese perfil.
+1. Selecciona un perfil y asigna un ejecutable en **Auto-activar con app (.exe)** (ej. `obs64.exe`, `cod.exe`, `Spotify.exe`).
+2. Activa el interruptor **Auto-perfil** en la barra superior. Cuando esa ventana pase al frente en Windows, tu deck cambiará de página automáticamente.
 
 ---
 
-## 7. Configurar Botones, Macros y Disparadores Pro
+## 8. Las 12 Categorías, Drag & Drop, Guardado en Lote y Comportamiento
 
-Puedes editar teclas tanto desde el **Inspector del PC** como directamente en **Android** (activando Modo Edición o manteniendo pulsado un botón para abrir el menú rápido: *Editar*, *Probar*, *Mover*, *Duplicar* o *Vaciar*).
+### Arrastrar y Soltar Universal + Guardado en Lote
+* **Drag & Drop desde cualquier categoría**: puedes asignar acciones haciendo clic o **arrastrando cualquier botón de las 12 categorías** directamente sobre la casilla de la cuadrícula que quieras, sin perder la categoría abierta.
+* **Drag & Drop de accesos directos desde Windows**: arrastra cualquier `.exe`, `.lnk` o `.url` del Escritorio directo sobre una tecla para extraer su icono HD `256×256` y resolver su proceso real automáticamente.
+* **Guardado en lote (`● Guardar (N)`)**: cada tecla con cambios pendientes muestra un punto ámbar; puedes configurar varios botones seguidos y guardar todos a la vez con un solo clic en **Guardar**.
 
-### Categorías de Acciones Disponibles
-1. **🎵 Audio PC**: Subir/bajar volumen maestro, silenciar, Reproducir/Pausar, Siguiente/Anterior pista.
-2. **🟢 Spotify Exclusivo**: Control dedicado únicamente a Spotify sin tocar el volumen de juegos ni del resto de Windows.
-3. **🎥 OBS Studio**: Cambiar escenas, mostrar/ocultar fuentes, silenciar entradas de audio, iniciar/detener transmisión o grabación.
-4. **📱 TikTok LIVE Studio**: Cambiar escenas y fuentes, iniciar/detener/pausar LIVE, silenciar micrófono/audio, lanzar alertas y encuestas.
-5. **🎛️ Voicemeeter**: Mutear/desmutear canales, conmutar envíos `A1–B2`, controlar ganancia y reiniciar el motor de audio.
-6. **🚀 Abrir Aplicación**: Lanza cualquier `.exe`, `.lnk`, `.url` o carpeta. En PC puedes **arrastrar un acceso directo desde tu Escritorio directamente sobre el botón** para extraer automáticamente su icono HD `256×256` y su ruta.
-7. **🪟 Gestión de Ventanas**: Minimizar, maximizar, cambiar de ventana o cerrar la ventana activa.
-8. **⌨️ Atajo de Teclado (Hotkey)**: Grabador en vivo de combinaciones (ej. `CTRL+SHIFT+M`, `ALT+F4`, `WIN+D`).
-9. **📄 Página / Panel**: Salta a otra página del deck o abre directamente la consola integrada de OBS / TikTok LIVE.
-10. **⚙️ Sistema PC**: Bloquear PC, suspender, reiniciar, apagar o ejecutar comandos del sistema.
-11. **⚡ Multi-Acción (Macros secuenciales)**: Encadena múltiples acciones con pausas configurables en milisegundos (ej. *Cambiar escena OBS → esperar 200 ms → activar micrófono → abrir chat*).
+### Las 12 Categorías de Acción
+1. **🎵 Audio PC**: Barra vertical de volumen maestro, Play/Pausa, Silenciar, Subir/Bajar volumen, Pista anterior/siguiente.
+2. **🟢 Spotify**: Control en 2do plano exclusivo para Spotify (Play/Pausa, Siguiente, Anterior, Volumen y Barra vertical).
+3. **🎥 OBS Studio**: Auto-escaneo de escenas y fuentes (WebSocket v5), Directo, Grabar, **Pausar grabación**, **Guardar Replay** y Mute Mic.
+4. **📱 TikTok LIVE Studio**: Escaneo de escenas/fuentes, Iniciar/Detener/Pausar LIVE, audio, Co-Host, Multi-Guest, Cofre y Encuestas.
+5. **🎛️ Voicemeeter**: Matriz completa `A1–B2`, silencios de entradas/salidas, barra vertical de canal, reiniciar audio y abrir interfaz.
+6. **🚀 Abrir app**: Abre aplicaciones o juegos (`.exe`, `.lnk`, `.url`) + **Acciones Secundarias y Doble Toque** ligados a ese programa.
+7. **🪟 Ventanas**: Minimizar, Maximizar/Restaurar, Cerrar ventana activa y Mostrar Escritorio (`Win+D`).
+8. **⌨️ Atajo**: Grabador de teclas en vivo + **catálogo buscable con 104 atajos oficiales de Windows**.
+9. **📄 Página / Panel**: Navegación instantánea entre perfiles y páginas.
+10. **⚙️ Sistema**: Bloquear PC (`Win+L`), Suspender, Reiniciar y Apagar.
+11. **🔊 Soundboard**: Reproducción nativa de clips MP3/WAV/OGG/M4A con volumen, solapar/cortar, carpeta aleatoria y `STOP_ALL`.
+12. **🌐 Abrir URL**: Abre cualquier sitio web, panel de chat o herramienta directamente en tu navegador predeterminado.
 
-### Seguridad y Pulsación Pro
-Dentro del configurador de cualquier tecla puedes activar funciones avanzadas:
-* **🔒 Confirmar manteniendo pulsado (1.2 s)**: protege acciones críticas (como *Apagar PC*, *Terminar directo* o `ALT+F4`) exigiendo mantener presionado 1.2 segundos para evitar toques accidentales.
-* **🎙️ Modo Push-to-Talk**: activa la acción mientras mantienes el dedo presionado y la revierte automáticamente al soltar (perfecto para micrófono o efectos temporales).
-* **⏱️ Acción secundaria (pulsación larga 0.5 s)**: asigna una segunda función a la misma tecla al dejarla pulsada medio segundo.
-
----
-
-## 8. Barras Verticales de Volumen (PC y Spotify)
-
-Stream Dock Pro te permite añadir **faders verticales táctiles (`0% – 100%`)** al costado de cualquier perfil:
-
-* **Volumen Maestro PC** (`+ Vol PC`): sube/baja o silencia el audio principal de Windows con feedback sincronizado en tiempo real.
-* **Volumen Exclusivo de Spotify** (`+ Spotify`): ajusta el volumen individual de Spotify a través de CoreAudio (`ISimpleAudioVolume`) sin alterar Discord, juegos ni el sistema.
-
-Puedes activarlos o desactivarlos por perfil en 1 clic desde la barra superior del panel táctil en el Editor de PC.
+### Tarjeta Siempre Visible: `COMPORTAMIENTO Y APARIENCIA`
+Disponible para todas las categorías debajo del inspector de tecla:
+* **🔒 Confirmar manteniendo pulsado 1,2 s**: exige mantener pulsado para acciones críticas (Apagar PC, Terminar directo, etc.).
+* **🎙️ Push-to-Talk**: activa al pulsar y revierte al soltar.
+* **⇄ Alternar 2 estados visuales (ON / OFF)**: despliega texto de estado ON y 6 colores rápidos para teclas tipo interruptor.
+* **Ancho (Columnas) y Alto (Filas) (`1..4`)**: crea botones anchos o grandes dentro de la cuadrícula.
 
 ---
 
-## 9. Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify)
+## 9. Acciones Secundarias y Doble Toque en `Abrir app` (Juegos, Launchers y Anti-Cheat)
 
-### 🎥 OBS Studio (WebSocket v5)
-1. En OBS Studio ve a **Herramientas → Configuración del servidor WebSocket**.
-2. Marca **Habilitar servidor WebSocket** (puerto por defecto `4455`) y, si usas contraseña, anótala.
-3. En Stream Dock Pro (PC o consola OBS en Android), introduce el puerto y contraseña si aplica y pulsa **Conectar / Escanear**.
-4. Tus escenas, fuentes y entradas de audio aparecerán automáticamente listas para usar en vivo o asignarlas a teclas.
+Cuando asignas un programa o juego en **`🚀 Abrir app`**, aparece el bloque exclusivo de **Acción Secundaria (Pulsación Larga)** y **Doble Toque (Double-Tap)** ligado **estrictamente al programa de ese botón** mediante menús desplegables intuitivos (*Categoría* → *Sub-acción*):
 
-### 📱 TikTok LIVE Studio
-1. Abre **TikTok LIVE Studio** en tu PC.
-2. Stream Dock Pro detecta automáticamente el puerto local de Socket.IO (puerto principal `28189` y puertos alternativos).
-3. Podrás ver escenas, controlar fuentes, silenciar micrófono/audio, iniciar/pausar/detener la transmisión y controlar controles rápidos desde la consola **OBS / LIVE** o mediante teclas individuales.
+* **Ventana de `<app>`**: *Traer al frente*, *Minimizar*, *Maximizar / Restaurar*, *Cerrar*, *Forzar cierre* y *Reiniciar* (cierra el juego/app real y relanza el acceso directo o launcher original).
+* **Audio de `<app>`**: *Silenciar / Activar audio* exclusivo del proceso vía WASAPI sin afectar el resto del PC.
+* **Controles nativos automáticos**: si el botón abre **OBS Studio**, **Spotify**, **TikTok LIVE Studio** o **Voicemeeter**, se habilitan además sus acciones nativas en los menús desplegables.
+* **Aislamiento estricto**: si el programa del botón no está ejecutándose, el servidor muestra un aviso limpio y **nunca** toca ni cierra otra ventana activa (como tu navegador).
 
-### 🎛️ Voicemeeter (Standard / Banana / Potato)
-1. Con Voicemeeter abierto en tu PC, Stream Dock Pro se conecta automáticamente a la API nativa (`VoicemeeterRemote64.dll`).
-2. Controla tiras físicas/virtuales (`Strip`), buses (`Bus`), muteos, matriz `A1–B2`, faders de ganancia (`dB`) y reinicio del motor de audio.
+### Compatibilidad Universal con Juegos, `.url`, Launchers y Anti-Cheat
+Muchos juegos no se abren desde su `.exe` final, sino a través de accesos `.url` o launchers intermedios (por ejemplo `Fortnite.url` → `FortniteClient-Win64-Shipping.exe`, o `gamelauncher.exe` → `cod.exe` en Warzone). Stream Dock Pro `v3.0.0` resuelve esto con una arquitectura de 4 capas:
 
-### 🟢 Spotify Exclusivo
-* No requiere API keys ni inicio de sesión adicional: funciona directamente con la app de escritorio de Spotify en Windows mediante `WM_APPCOMMAND` y CoreAudio por proceso.
+1. **Resolvedor Automático de Launchers**: al arrastrar o elegir el acceso directo (`.url` o `.lnk`), detecta automáticamente el juego real en **Epic Games** (`Manifests/*.item`), **Steam** (`libraryfolders.vdf` + `appmanifest_*.acf`), **Xbox / Game Pass** (`MicrosoftGame.config` / `AppxManifest.xml`), **Battle.net**, **Riot Client**, **Rockstar**, **EA App**, **Ubisoft Connect** y wrappers genéricos.
+2. **Motor Inteligente en 4 Niveles**: busca la ventana real por `.exe` exacto → misma carpeta de instalación (ignorando helpers) → prefijo del ejecutable → título de ventana con **lista negra estricta contra navegadores** (Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Arc) y ventanas del sistema.
+3. **Tolerancia a Anti-Cheat de Kernel (EasyAntiCheat, Ricochet, Vanguard)**: si el anti-cheat bloquea `taskkill /F`, *Forzar cierre* cambia automáticamente a un cierre limpio por mensaje de ventana (`WM_CLOSE`) en lugar de fallar.
+4. **Campo `PROCESO REAL A CONTROLAR (.EXE)` + Botón en Vivo `🎯 Abierto`**:
+   - Si algún launcher exótico no puede deducirse desde su acceso directo, abre el juego, pulsa **`🎯 Abierto`** dentro de **`🚀 Abrir app`**, elige la ventana real del juego en la lista (puedes refrescar con **`↻`**) y pulsa **Guardar**. El acceso directo original para abrir y reiniciar el juego se mantiene intacto.
 
 ---
 
-## 10. Monitor PC en Tiempo Real
+## 10. 3 Barras Verticales de Volumen Simultáneas (PC, Spotify y Voicemeeter)
 
-La pestaña **Monitor PC** muestra telemetría en vivo de tu computadora con tarjetas compactas y **colores automáticos según la marca de tu hardware**:
-* 🟢 **NVIDIA** (verde)
-* 🔴 **AMD** (rojo)
-* 🔵 **Intel** (azul)
+Puedes activar al mismo tiempo hasta **3 barras verticales táctiles (`0% – 100%`)** en cada perfil desde la barra superior del Panel Táctil del PC:
 
-Métricas incluidas:
-* **CPU**: uso porcentual, núcleos/hilos, frecuencia base y temperatura.
-* **GPU**: uso porcentual, temperatura °C, VRAM usada/total, velocidad de ventiladores (`FAN`), consumo en Watts y reloj en MHz.
-* **RAM**: memoria usada, disponible y porcentaje.
-* **Red en tiempo real**: velocidad de descarga (↓) y subida (↑).
-* **Almacenamiento**: estado y espacio libre de cada disco (`C:`, `D:`, etc.).
-* Controles para **Pausar / Reanudar** la telemetría y ver tiempo de encendido (*Uptime*) y procesos activos.
+* **🔊 Vol PC**: Volumen Maestro de Windows (`IAudioEndpointVolume`) + botón de silencio.
+* **🟢 Spotify**: Volumen exclusivo de `Spotify.exe` (`ISimpleAudioVolume`) sin afectar juegos ni Discord.
+* **🎛️ Voicemeeter**: Fader vertical con selector cíclico de pista (**`Mic` / `VAIO` / `AUX` / `A1` / `A2` / `B1`**) y botón de silencio en vivo.
 
-> 🌡️ **Consejo para ver la temperatura de CPU (°C)**: Windows no expone directamente la temperatura del procesador sin permisos de driver. Para ver los °C del CPU en el Monitor PC, simplemente deja abierto en tu PC **HWiNFO64** (con *Shared Memory Support* activado) o **LibreHardwareMonitor** (con *Web Server* activado). Stream Dock Pro los detecta automáticamente.
+Las 3 barras se sincronizan simultáneamente en el **Editor PC**, la **App Android** y el **Web Deck LAN**.
+
+---
+
+## 11. Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify, Soundboard y MCP)
+
+* **🎥 OBS Studio (WebSocket v5)**: habilita el servidor WebSocket en OBS (puerto `4455`), conecta desde Stream Dock Pro y escanea escenas, fuentes, audio, Directo, Grabación, **Pausar grabación** y **Guardar Replay**.
+* **📱 TikTok LIVE Studio**: autodescubrimiento automático de Socket.IO (`28189` y alternativos) para controlar escenas, fuentes, audio y directo.
+* **🎛️ Voicemeeter (Standard / Banana / Potato)**: enlace directo con `VoicemeeterRemote64.dll` para matriz `A1–B2`, silencios, faders y reinicio de motor.
+* **🟢 Spotify Escritorio**: funciona sin API keys mediante `WM_APPCOMMAND` y CoreAudio por proceso.
+* **🔊 Soundboard Nativo**: agrega archivos MP3/WAV/OGG/M4A o carpetas aleatorias con volumen personalizado y botón global `STOP_ALL`.
+* **🤖 Servidor MCP (`POST /mcp`)**: expone 9 herramientas JSON-RPC 2.0 locales (`list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`) para automatización con agentes IA locales.
+
+---
+
+## 12. Monitor PC en Tiempo Real (App Android y Web Deck)
+
+Supervisa tu PC desde Android o desde el **Web Deck LAN** con tarjetas codificadas por color de marca (**🟢 NVIDIA**, **🔴 AMD**, **🔵 Intel**), gráficas sparkline SVG en vivo y métricas de **CPU, GPU (uso, °C, VRAM, FAN, Watts, MHz), RAM, Red (↓/↑), Discos y Uptime**.
+
+> 🌡️ **Temperatura del CPU (°C)**: deja abierto **HWiNFO64** (*Shared Memory Support*) o **LibreHardwareMonitor** (*Web Server*) en tu PC y Stream Dock Pro mostrará los °C automáticamente.
 
 ![App Android — Monitor PC en tiempo real con colores por marca](./assets/screenshots/04_android_monitor_pc.png)
-*Monitor PC en vivo con tarjetas diferenciadas por marca (AMD en rojo, NVIDIA en verde, Intel en azul)*
+*Monitor PC en vivo con tarjetas diferenciadas por marca*
 
 ---
 
-## 11. Administrador de Tareas Remoto
+## 13. Administrador de Tareas Remoto
 
-La pestaña **Tareas** te permite supervisar y cerrar programas de Windows desde tu móvil sin minimizar tu juego o transmisión:
-* **Iconos reales de Windows**: extrae automáticamente el icono nativo de cada `.exe` en tu PC para identificar programas de un vistazo.
-* **Filtros**: cambia entre **Aplicaciones** (ventanas visibles) y **Todos** (procesos del sistema) o busca por nombre en la barra de búsqueda.
-* **Cierre seguro**: muestra consumo de RAM y PID; al tocar finalizar pide confirmación antes de terminar el proceso.
+Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows sin salir de tu juego o directo:
+* **Iconos reales de Windows** extraídos de cada `.exe`.
+* Filtros de **Aplicaciones** vs **Todos los procesos**, buscador en tiempo real, RAM, PID y diálogo de confirmación antes de finalizar.
 
 ![App Android — Administrador de Tareas con iconos reales de Windows](./assets/screenshots/05_android_tareas.png)
-*Administrador de Tareas con iconos nativos extraídos de los ejecutables `.exe` de Windows*
+*Administrador de Tareas con iconos nativos de Windows*
 
 ---
 
-## 12. Multi-Idioma y Seguridad por PIN
+## 14. Multi-Idioma y Seguridad por PIN
 
-### Idiomas soportados (PC + Android)
-Tanto el Editor de PC como la App Android soportan **5 idiomas** con cambio en caliente sin reiniciar:
-* **Auto (Sistema)** — detecta automáticamente el idioma de Windows o Android.
-* **Español (`ES`)** · **English (`EN`)** · **Deutsch (`DE`)** · **Português (`PT`)** · **Français (`FR`)**.
-
-### Seguridad opcional con PIN en LAN
-Si utilizas Stream Dock Pro en una red compartida (oficina, evento, universidad):
-1. Configura un **PIN de emparejamiento** en el servidor de PC.
-2. En la app Android ve a **Conexión → Seguridad LAN (PIN opcional)**, introduce el mismo PIN y guarda.
-3. Ningún dispositivo no autorizado en tu Wi-Fi podrá enviar comandos a tu PC.
+* **Multi-Idioma en caliente**: cambia entre `Auto`, **Español, English, Deutsch, Português y Français** sin reiniciar.
+* **PIN LAN para App Android**: protege tu servidor en redes compartidas (`Conexión → Seguridad LAN`).
+* **PIN permanente de 6 dígitos para Web Deck**: registro independiente en **`🌐 Web`** + confirmación visual obligatoria en el PC + botón **`🔒 Revocar Web`**.
 
 ---
 
-## 13. Solución de Problemas (FAQ)
+## 15. Solución de Problemas (FAQ)
 
 | Problema | Causa probable | Solución |
 | :--- | :--- | :--- |
-| **No aparece mi PC en Wi-Fi** | Firewall de Windows bloqueando red o distinta subred Wi-Fi | Verifica que PC y móvil estén en la misma red, permite `StreamDockPro.exe` en el Firewall (puertos TCP `8081` y UDP `8082`) o conecta manualmente ingresando la `IP:8081` mostrada en el PC. |
-| **Cable USB no conecta** | Depuración USB desactivada o cable solo de carga | Activa *Depuración USB* en Opciones de desarrollador, usa un cable de datos y acepta el diálogo *"¿Permitir depuración USB?"* en tu teléfono. |
-| **Aparece "PIN REQ." en rojo** | El servidor de PC tiene PIN activado | Ve a **Conexión** en Android, escribe el PIN configurado en el PC y pulsa **Guardar / Conectar**. |
-| **No se muestra temperatura del CPU** | Windows bloquea lectura directa del sensor CPU | Abre **HWiNFO64** (Shared Memory) o **LibreHardwareMonitor** (Web Server) en segundo plano en tu PC. |
-| **OBS Studio no conecta** | WebSocket v5 desactivado o contraseña incorrecta | En OBS ve a *Herramientas → Configuración del servidor WebSocket*, habilítalo en puerto `4455` y verifica la contraseña. |
-| **TikTok LIVE Studio no responde** | TikTok LIVE Studio está cerrado | Abre TikTok LIVE Studio en tu PC y pulsa refrescar; Stream Dock Pro detectará el puerto automáticamente. |
-| **Spotify no cambia de volumen** | Spotify aún no ha reproducido audio en la sesión | Reproduce una canción 1 segundo en la app de escritorio de Spotify para que Windows registre su sesión de audio en CoreAudio. |
+| **No abre el Web Deck en mi teléfono** | Firewall o red Wi-Fi diferente | Verifica que ambos estén en el mismo Wi-Fi, permite `StreamDockPro.exe` (TCP `8081`) y registra primero tu PIN de 6 dígitos en **`🌐 Web`**. |
+| **Un juego dice «no está en ejecución» al usar acción secundaria** | Juego con launcher exótico o botón creado en una versión anterior | Abre el juego, selecciona su botón en **`🚀 Abrir app`**, pulsa **`🎯 Abierto`**, elige su ventana real y pulsa **Guardar**. |
+| **No aparece mi PC en Wi-Fi (Android)** | Router bloqueando mDNS/UDP `8082` | Copia la `IP:8081` de la barra superior del PC y pégala en *Conexión manual por IP*. |
+| **Cable USB no conecta** | Depuración USB desactivada o cable solo de carga | Activa *Depuración USB* en Android, usa cable de datos y acepta el aviso de confianza en pantalla. |
+| **No se muestra temperatura del CPU** | Windows bloquea lectura directa del sensor CPU | Deja abierto **HWiNFO64** (Shared Memory) o **LibreHardwareMonitor** (Web Server) en tu PC. |
+| **OBS Studio no conecta** | WebSocket v5 desactivado o contraseña incorrecta | Habilita WebSocket v5 en OBS (puerto `4455`) y verifica la contraseña. |
+| **Spotify no cambia de volumen** | Sesión de audio de Spotify sin inicializar | Reproduce 1 segundo de música en Spotify de escritorio para registrar su sesión en Windows CoreAudio. |
 
 ---
 
-*Manual generado para **Stream Dock Pro v2.1.0** — Windows (.NET 8 + Rust) & Android (Jetpack Compose).*
+*Manual oficial generado para **Stream Dock Pro v3.0.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*

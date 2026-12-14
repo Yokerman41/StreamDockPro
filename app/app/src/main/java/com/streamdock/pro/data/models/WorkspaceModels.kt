@@ -25,6 +25,17 @@ data class Button(
     val isPushToTalk: Boolean = false,
     val longPressActionType: String? = null,
     val longPressActionValue: String? = null,
+    val doubleTapActionType: String? = null,
+    val doubleTapActionValue: String? = null,
+    val toggleStateEnabled: Boolean = false,
+    val toggleLabel: String? = null,
+    val toggleColor: String? = null,
+    val toggleIcon: String? = null,
+    val toggleActionValue: String? = null,
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1,
+    val liveWidget: String? = null,
+    val folderAutoReturnSec: Int = 0,
     val macroSteps: List<MacroStep> = emptyList(),
 ) {
     companion object {
@@ -50,6 +61,11 @@ data class Profile(
     val gridCols: Int = StreamDockRepository.DEFAULT_COLS,
     val showPcVolumeDock: Boolean = false,
     val showSpotifyVolumeDock: Boolean = false,
+    val showVoicemeeterVolumeDock: Boolean = false,
+    val voicemeeterDockTarget: String = "STRIP0",
+    val pinnedRowEnabled: Boolean = false,
+    val autoReturnSeconds: Int = 0,
+    val autoReturnProfileId: String? = null,
 )
 
 data class Workspace(

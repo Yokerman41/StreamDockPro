@@ -43,7 +43,9 @@ import com.streamdock.pro.data.models.Button as ButtonModel
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.discovery.DiscoveryManager
 import com.streamdock.pro.network.dto.ActionResultEvent
+import com.streamdock.pro.network.dto.AudioMixerState
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.LiveStateSnapshot
 import com.streamdock.pro.network.dto.SystemMetricsState
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.dto.VoicemeeterState
@@ -59,14 +61,16 @@ import kotlinx.coroutines.flow.SharedFlow
 fun MainScreen(
     workspace: Workspace?,
     connectionState: WebSocketClient.ConnectionState,
-    onButtonPress: (position: Int) -> Unit,
-    onButtonPushToTalk: (position: Int, isDown: Boolean) -> Unit = { _, _ -> },
-    onButtonLongPressAction: (position: Int) -> Unit = {},
+    onButtonPress: (profileId: String, position: Int) -> Unit,
+    onButtonPushToTalk: (profileId: String, position: Int, isDown: Boolean) -> Unit = { _, _, _ -> },
+    onButtonLongPressAction: (profileId: String, position: Int) -> Unit = { _, _ -> },
     onCreatePage: (String, Int, Int) -> Unit,
     onSelectPage: (String) -> Unit,
     onUpdateButton: (profileId: String, position: Int, label: String, icon: String, color: String, type: String, value: String) -> Unit,
     onUpdateButtonModel: (ButtonModel) -> Unit = {},
     onToggleProfileVolumeDock: (profileId: String, isPc: Boolean) -> Unit = { _, _ -> },
+    onToggleProfileVoicemeeterDock: (profileId: String) -> Unit = {},
+    onCycleProfileVoicemeeterDockTarget: (profileId: String) -> Unit = {},
     onDeleteButton: (profileId: String, position: Int) -> Unit,
     onMoveButton: (profileId: String, fromPosition: Int, toPosition: Int) -> Unit,
     onDuplicateButton: (profileId: String, fromPosition: Int) -> Unit = { _, _ -> },
@@ -106,6 +110,18 @@ fun MainScreen(
     themeMode: AppThemeMode = AppThemeMode.DARK,
     onThemeModeChanged: (AppThemeMode) -> Unit = {},
     onQuickToggleTheme: () -> Unit = {},
+    audioMixerState: AudioMixerState? = null,
+    liveState: LiveStateSnapshot? = null,
+    toggleStates: Map<String, Boolean> = emptyMap(),
+    onFetchAudioMixer: () -> Unit = {},
+    onSetAppVolume: (String, Int) -> Unit = { _, _ -> },
+    onToggleAppMute: (String) -> Unit = {},
+    onToggleMicMute: () -> Unit = {},
+    onSetMicVolume: (Int) -> Unit = {},
+    onSelectAudioOutput: (String) -> Unit = {},
+    onCycleAudioOutput: () -> Unit = {},
+    onButtonToggleOrAction: (ButtonModel) -> Unit = { btn -> onButtonPress(btn.profileId, btn.position) },
+    onButtonDoubleTap: (ButtonModel) -> Unit = {},
 ) {
     val s = LocalAppStrings.current
     val c = LocalStreamDockColors.current
@@ -186,19 +202,27 @@ fun MainScreen(
                     isConsoleMode = isConsoleMode,
                     audioState = audioState,
                     voicemeeterState = voicemeeterState,
+                    onFetchVoicemeeterState = onFetchVoicemeeterState,
                     obsScenes = obsScenes,
                     onFetchObsScenes = onFetchObsScenes,
                     tiktokState = tiktokState,
                     onFetchTikTokState = onFetchTikTokState,
+                    liveState = liveState,
+                    toggleStates = toggleStates,
                     actionResultFlow = actionResultFlow,
                     onButtonPress = onButtonPress,
+                    onButtonToggleOrAction = onButtonToggleOrAction,
+                    onButtonDoubleTap = onButtonDoubleTap,
                     onButtonPushToTalk = onButtonPushToTalk,
                     onButtonLongPressAction = onButtonLongPressAction,
+                    onSetMicVolume = onSetMicVolume,
                     onCreatePage = onCreatePage,
                     onSelectPage = onSelectPage,
                     onUpdateButton = onUpdateButton,
                     onUpdateButtonModel = onUpdateButtonModel,
                     onToggleProfileVolumeDock = onToggleProfileVolumeDock,
+                    onToggleProfileVoicemeeterDock = onToggleProfileVoicemeeterDock,
+                    onCycleProfileVoicemeeterDockTarget = onCycleProfileVoicemeeterDockTarget,
                     onDeleteButton = onDeleteButton,
                     onMoveButton = onMoveButton,
                     onDuplicateButton = onDuplicateButton,
@@ -217,8 +241,15 @@ fun MainScreen(
                 ApplicationsScreen(
                     connectionState = connectionState,
                     voicemeeterState = voicemeeterState,
+                    audioMixerState = audioMixerState,
                     onFetchVoicemeeterState = onFetchVoicemeeterState,
                     onToggleVoicemeeterParam = onToggleVoicemeeterParam,
+                    onFetchAudioMixer = onFetchAudioMixer,
+                    onSetAppVolume = onSetAppVolume,
+                    onToggleAppMute = onToggleAppMute,
+                    onToggleMicMute = onToggleMicMute,
+                    onSelectAudioOutput = onSelectAudioOutput,
+                    onCycleAudioOutput = onCycleAudioOutput,
                     onQuickAction = onQuickAction,
                 )
             }
@@ -231,6 +262,7 @@ fun MainScreen(
                     tiktokState = tiktokState,
                     onFetchTikTokState = onFetchTikTokState,
                     onTikTokAction = onTikTokAction,
+                    actionResultFlow = actionResultFlow,
                     initialStudio = initialObsStudio,
                 )
             }

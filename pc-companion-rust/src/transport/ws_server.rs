@@ -17,10 +17,12 @@ use tokio::sync::{mpsc, RwLock};
 use tracing::{error, info, warn};
 
 use crate::core::client_context::ConnectionStatus;
-use crate::core::context_manager::ContextManager;
+use crate::core::context_manager::{ClientSummary, ContextManager, PERMANENT_WEB_DEVICE_UUID};
 use crate::engines::action_engine::ActionEngine;
 use crate::engines::icon_manager::IconManager;
-use crate::engines::security_engine::SecurityEngine;
+use crate::engines::security_engine::{
+    SecurityEngine, WebDeviceConfig, DEFAULT_WEB_DEVICE_NAME,
+};
 use crate::engines::workspace_engine::Button;
 
 const CLIENT_CHANNEL_CAPACITY: usize = 256;
@@ -36,11 +38,49 @@ pub struct WsEnvelope {
 struct ClientConn {
     tx: mpsc::Sender<String>,
     authenticated: Arc<AtomicBool>,
+    is_loopback: bool,
+    is_web_viewer: Arc<AtomicBool>,
+}
+
+#[derive(Clone)]
+struct PendingPairing {
+    conn_id: u64,
+    uuid: String,
+    display_name: String,
+    peer_ip: String,
+    authenticated_flag: Arc<AtomicBool>,
+    is_web_viewer: bool,
+    is_web_viewer_flag: Arc<AtomicBool>,
+    verification_code: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WebSessionInfo {
+    pub session_key: String,
+    pub client_id: String,
+    pub display_name: String,
+    pub ip: String,
+    pub approved_at_ms: u64,
+}
+
+pub fn normalize_web_device_name(raw_display_name: Option<&str>) -> String {
+    let trimmed = raw_display_name.unwrap_or("").trim();
+    if trimmed.is_empty() {
+        DEFAULT_WEB_DEVICE_NAME.to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 pub struct ServerState {
     pub context_manager: ContextManager,
     pairing_pin: RwLock<Option<String>>,
+    web_device_config: RwLock<WebDeviceConfig>,
+    require_approval: AtomicBool,
+    pending_pairings: DashMap<u64, PendingPairing>,
+    approved_uuids: DashMap<String, ()>,
+    approved_web_sessions: DashMap<String, WebSessionInfo>,
+    active_web_conns: DashMap<u64, String>,
     connections: DashMap<u64, ClientConn>,
     active_client_conns: DashMap<String, usize>,
     next_conn_id: AtomicU64,
@@ -48,38 +88,364 @@ pub struct ServerState {
 
 impl ServerState {
     pub fn new(context_manager: ContextManager) -> Self {
-        Self::with_pairing_pin(context_manager, None)
+        Self::with_security(context_manager, None, WebDeviceConfig::default())
     }
 
     pub fn with_pairing_pin(context_manager: ContextManager, pairing_pin: Option<String>) -> Self {
+        Self::with_security(context_manager, pairing_pin, WebDeviceConfig::default())
+    }
+
+    pub fn with_security(
+        context_manager: ContextManager,
+        pairing_pin: Option<String>,
+        web_device_config: WebDeviceConfig,
+    ) -> Self {
         let normalized = pairing_pin
             .map(|p| p.trim().to_string())
             .filter(|p| !p.is_empty());
         Self {
             context_manager,
             pairing_pin: RwLock::new(normalized),
+            web_device_config: RwLock::new(web_device_config),
+            require_approval: AtomicBool::new(false),
+            pending_pairings: DashMap::new(),
+            approved_uuids: DashMap::new(),
+            approved_web_sessions: DashMap::new(),
+            active_web_conns: DashMap::new(),
             connections: DashMap::new(),
             active_client_conns: DashMap::new(),
             next_conn_id: AtomicU64::new(1),
         }
     }
 
-    fn register_connection(&self, initially_authenticated: bool) -> (u64, mpsc::Receiver<String>, Arc<AtomicBool>) {
+    pub async fn get_web_device_config(&self) -> WebDeviceConfig {
+        self.web_device_config.read().await.clone()
+    }
+
+    pub async fn is_web_device_registered(&self) -> bool {
+        let cfg = self.web_device_config.read().await;
+        cfg.registered
+            && cfg
+                .pin
+                .as_deref()
+                .map(SecurityEngine::is_valid_six_digit_pin)
+                .unwrap_or(false)
+    }
+
+    pub async fn list_visible_clients(&self) -> Vec<ClientSummary> {
+        let include_web = self.is_web_device_registered().await;
+        self.context_manager.list_visible_clients(include_web).await
+    }
+
+    pub async fn register_or_update_web_device(
+        &self,
+        raw_pin: &str,
+        raw_device_name: Option<&str>,
+        persist: bool,
+    ) -> Result<WebDeviceConfig, String> {
+        let cleaned_pin: String = raw_pin
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '·' && *c != '-')
+            .collect();
+        if !SecurityEngine::is_valid_six_digit_pin(&cleaned_pin) {
+            return Err("El PIN debe tener exactamente 6 dígitos numéricos (0-9).".to_string());
+        }
+
+        let (prev_registered, prev_pin, resolved_name) = {
+            let guard = self.web_device_config.read().await;
+            let name = match raw_device_name.map(str::trim).filter(|s| !s.is_empty()) {
+                Some(custom) => custom.to_string(),
+                None if !guard.device_name.trim().is_empty() => guard.device_name.clone(),
+                None => DEFAULT_WEB_DEVICE_NAME.to_string(),
+            };
+            (guard.registered, guard.pin.clone(), name)
+        };
+
+        let new_cfg = WebDeviceConfig {
+            registered: true,
+            pin: Some(cleaned_pin.clone()),
+            device_name: normalize_web_device_name(Some(&resolved_name)),
+        };
+
+        if persist {
+            SecurityEngine::save_web_device_config(&new_cfg)
+                .map_err(|e| format!("No se pudo guardar el registro web: {e}"))?;
+        }
+
+        {
+            let mut guard = self.web_device_config.write().await;
+            *guard = new_cfg.clone();
+        }
+
+        self.context_manager
+            .ensure_permanent_web_workspace(&new_cfg.device_name)
+            .await;
+
+        if prev_registered && prev_pin.as_deref() != Some(cleaned_pin.as_str()) {
+            self.revoke_all_web_sessions().await;
+        }
+
+        self.broadcast_online_client_list().await;
+        self.broadcast_web_sessions_to_loopback();
+        Ok(new_cfg)
+    }
+
+    pub async fn unregister_web_device(&self, persist: bool) -> Result<WebDeviceConfig, String> {
+        let device_name = {
+            let guard = self.web_device_config.read().await;
+            if guard.device_name.trim().is_empty() {
+                DEFAULT_WEB_DEVICE_NAME.to_string()
+            } else {
+                guard.device_name.clone()
+            }
+        };
+        let new_cfg = WebDeviceConfig {
+            registered: false,
+            pin: None,
+            device_name,
+        };
+
+        if persist {
+            SecurityEngine::save_web_device_config(&new_cfg)
+                .map_err(|e| format!("No se pudo desactivar el registro web: {e}"))?;
+        }
+
+        {
+            let mut guard = self.web_device_config.write().await;
+            *guard = new_cfg.clone();
+        }
+
+        self.revoke_all_web_sessions().await;
+        self.broadcast_online_client_list().await;
+        Ok(new_cfg)
+    }
+
+    async fn build_web_access_info(&self, uuid: Option<String>) -> WsEnvelope {
+        let local_ip = detect_local_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
+        let cfg = self.get_web_device_config().await;
+        let is_registered = cfg.registered
+            && cfg
+                .pin
+                .as_deref()
+                .map(SecurityEngine::is_valid_six_digit_pin)
+                .unwrap_or(false);
+        let pin_str = if is_registered {
+            cfg.pin.clone().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let sessions = self.list_web_sessions();
+        WsEnvelope {
+            r#type: "web_access_info".to_string(),
+            uuid,
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::json!({
+                "registered": is_registered,
+                "pin": pin_str,
+                "device_name": cfg.device_name,
+                "device_uuid": PERMANENT_WEB_DEVICE_UUID,
+                "ip": local_ip,
+                "port": 8081,
+                "url": format!("http://{local_ip}:8081/"),
+                "active_count": self.active_web_viewer_count(),
+                "approved_count": sessions.len(),
+                "sessions": sessions
+            })),
+        }
+    }
+
+    pub fn has_authenticated_clients(&self) -> bool {
+        self.connections
+            .iter()
+            .any(|e| e.value().authenticated.load(Ordering::Acquire))
+    }
+
+    pub fn broadcast_workspace(&self, uuid: &str, ws: &crate::engines::workspace_engine::Workspace) {
+        let msg = WsEnvelope {
+            r#type: "db_sync".to_string(),
+            uuid: Some(uuid.to_string()),
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::json!({ "workspace": ws })),
+        };
+        self.broadcast_all(&msg);
+    }
+
+    pub fn broadcast_live_state(&self, snapshot: &crate::plugins::live_state::LiveStateSnapshot) {
+        let msg = WsEnvelope {
+            r#type: "live_state".to_string(),
+            uuid: None,
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::to_value(snapshot).unwrap_or_default()),
+        };
+        self.broadcast_all(&msg);
+    }
+
+    fn broadcast_loopback(&self, msg: &WsEnvelope) {
+        let Ok(json_str) = serde_json::to_string(msg) else {
+            return;
+        };
+        for entry in self.connections.iter() {
+            if entry.value().is_loopback {
+                let _ = entry.value().tx.try_send(json_str.clone());
+            }
+        }
+    }
+
+    fn register_connection(
+        &self,
+        initially_authenticated: bool,
+        is_loopback: bool,
+    ) -> (u64, mpsc::Receiver<String>, Arc<AtomicBool>, Arc<AtomicBool>) {
         let conn_id = self.next_conn_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel(CLIENT_CHANNEL_CAPACITY);
         let authenticated = Arc::new(AtomicBool::new(initially_authenticated));
+        let is_web_viewer = Arc::new(AtomicBool::new(false));
         self.connections.insert(
             conn_id,
             ClientConn {
                 tx,
                 authenticated: authenticated.clone(),
+                is_loopback,
+                is_web_viewer: is_web_viewer.clone(),
             },
         );
-        (conn_id, rx, authenticated)
+        (conn_id, rx, authenticated, is_web_viewer)
     }
 
-    fn unregister_connection(&self, conn_id: u64) {
+    fn unregister_connection(&self, conn_id: u64) -> bool {
         self.connections.remove(&conn_id);
+        self.pending_pairings.remove(&conn_id);
+        self.active_web_conns.remove(&conn_id).is_some()
+    }
+
+    pub async fn register_web_viewer_connection(&self, conn_id: u64, session_key: String) {
+        self.active_web_conns.insert(conn_id, session_key);
+        let cfg = self.get_web_device_config().await;
+        self.context_manager
+            .ensure_permanent_web_workspace(&cfg.device_name)
+            .await;
+        self.broadcast_web_sessions_to_loopback();
+        let info_msg = self.build_web_access_info(None).await;
+        self.broadcast_loopback(&info_msg);
+    }
+
+    async fn broadcast_online_client_list(&self) {
+        let clients = self.list_visible_clients().await;
+        let list_msg = WsEnvelope {
+            r#type: "client_list".to_string(),
+            uuid: None,
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::to_value(&clients).unwrap_or_default()),
+        };
+        self.broadcast_all(&list_msg);
+    }
+
+    pub fn active_web_viewer_count(&self) -> usize {
+        self.active_web_conns.len()
+    }
+
+    pub fn list_web_sessions(&self) -> Vec<WebSessionInfo> {
+        self.approved_web_sessions
+            .iter()
+            .map(|e| e.value().clone())
+            .collect()
+    }
+
+    fn broadcast_web_sessions_to_loopback(&self) {
+        let sessions = self.list_web_sessions();
+        let active_count = self.active_web_viewer_count();
+        let msg = WsEnvelope {
+            r#type: "web_sessions_updated".to_string(),
+            uuid: None,
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::json!({
+                "active_count": active_count,
+                "approved_count": sessions.len(),
+                "sessions": sessions
+            })),
+        };
+        self.broadcast_loopback(&msg);
+    }
+
+    pub async fn revoke_all_web_sessions(&self) -> usize {
+        self.approved_web_sessions.clear();
+        let mut revoked = 0usize;
+        let viewer_ids: Vec<u64> = self
+            .connections
+            .iter()
+            .filter(|e| e.value().is_web_viewer.load(Ordering::Acquire))
+            .map(|e| *e.key())
+            .collect();
+
+        for id in viewer_ids {
+            if let Some(conn) = self.connections.get(&id) {
+                conn.authenticated.store(false, Ordering::Release);
+            }
+            self.active_web_conns.remove(&id);
+            let msg = WsEnvelope {
+                r#type: "auth_required".to_string(),
+                uuid: None,
+                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                payload: Some(serde_json::json!({ "reason": "session_revoked" })),
+            };
+            self.send_to(id, &msg);
+            revoked += 1;
+        }
+
+        // Also reject any pending web pairings
+        let pending_web_ids: Vec<u64> = self
+            .pending_pairings
+            .iter()
+            .filter(|e| e.value().is_web_viewer)
+            .map(|e| *e.key())
+            .collect();
+        for id in pending_web_ids {
+            if let Some((_, p)) = self.pending_pairings.remove(&id) {
+                let denied = WsEnvelope {
+                    r#type: "auth_required".to_string(),
+                    uuid: Some(p.uuid),
+                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                    payload: Some(serde_json::json!({ "reason": "session_revoked" })),
+                };
+                self.send_to(p.conn_id, &denied);
+            }
+        }
+
+        // El perfil permanente WEB-DEVICE-MAIN NO se elimina ni se desconecta al revocar sesiones activas.
+        self.broadcast_web_sessions_to_loopback();
+        revoked
+    }
+
+    async fn build_web_viewer_ack(&self) -> WsEnvelope {
+        let cfg = self.get_web_device_config().await;
+        self.context_manager
+            .ensure_permanent_web_workspace(&cfg.device_name)
+            .await;
+        let workspaces: Vec<_> = self
+            .context_manager
+            .get_permanent_web_workspace_item()
+            .await
+            .into_iter()
+            .collect();
+        let local_ip = detect_local_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
+        let server_name = std::env::var("COMPUTERNAME")
+            .or_else(|_| std::env::var("HOSTNAME"))
+            .unwrap_or_else(|_| "Stream Dock Pro PC".to_string());
+        WsEnvelope {
+            r#type: "web_viewer_ack".to_string(),
+            uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::json!({
+                "read_only": true,
+                "web_ui_version": crate::transport::web_client::WEB_UI_VERSION,
+                "server_name": server_name,
+                "device_uuid": PERMANENT_WEB_DEVICE_UUID,
+                "device_name": cfg.device_name,
+                "ip": local_ip,
+                "port": 8081,
+                "workspaces": workspaces
+            })),
+        }
     }
 
     fn send_to(&self, conn_id: u64, msg: &WsEnvelope) {
@@ -163,8 +529,47 @@ impl ServerState {
 
 pub fn create_router(state: Arc<ServerState>) -> Router {
     Router::new()
+        .route("/", get(crate::transport::web_client::index_handler))
+        .route("/styles.css", get(crate::transport::web_client::styles_handler))
+        .route("/app.js", get(crate::transport::web_client::script_handler))
+        .route("/icon.svg", get(crate::transport::web_client::icon_handler))
+        .route(
+            "/manifest.json",
+            get(crate::transport::web_client::manifest_handler),
+        )
+        .route(
+            "/mcp",
+            get(crate::transport::mcp_server::mcp_info_handler)
+                .post(crate::transport::mcp_server::mcp_handler),
+        )
         .route("/ws", get(ws_handler))
         .with_state(state)
+}
+
+/// Genera un código numérico de 6 dígitos para confirmar visualmente la conexión web en el servidor PC.
+pub fn generate_verification_code() -> String {
+    let bytes = uuid::Uuid::new_v4();
+    let b = bytes.as_bytes();
+    let num = u32::from_be_bytes([b[0], b[1], b[2], b[3]]) % 1_000_000;
+    format!("{:06}", num)
+}
+
+/// Lista blanca estricta de comandos permitidos desde el navegador web (solo visualización y ejecución, sin edición).
+pub fn is_web_viewer_command_allowed(msg_type: &str) -> bool {
+    matches!(
+        msg_type,
+        "register_web_viewer"
+            | "get_web_workspaces"
+            | "get_workspace"
+            | "action"
+            | "get_system_metrics"
+            | "get_audio_state"
+            | "voicemeeter_get_state"
+            | "voicemeeter_set_param"
+            | "get_live_state"
+            | "tiktok_get_state"
+            | "set_language"
+    )
 }
 
 async fn ws_handler(
@@ -177,11 +582,13 @@ async fn ws_handler(
 
 async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: SocketAddr) {
     let is_loopback = peer_addr.ip().is_loopback();
-    let pin_configured = state.pairing_pin.read().await.is_some();
-    let initially_auth = is_loopback || !pin_configured;
+    // Solo conexiones locales (Desktop Studio en el mismo PC) arrancan autenticadas.
+    // Los clientes LAN deben autenticarse mediante `register_client` o `register_web_viewer`.
+    let initially_auth = is_loopback;
 
     let (mut sender, mut receiver) = socket.split();
-    let (conn_id, mut rx, authenticated_flag) = state.register_connection(initially_auth);
+    let (conn_id, mut rx, authenticated_flag, is_web_viewer_flag) =
+        state.register_connection(initially_auth, is_loopback);
     let mut registered_uuid: Option<String> = None;
     let mut client_lang = crate::utils::i18n::detect_system_lang();
     info!("New WebSocket connection #{conn_id} from {peer_addr} (loopback={is_loopback}, lang={})", client_lang.code());
@@ -199,14 +606,40 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
             match serde_json::from_str::<WsEnvelope>(&text) {
                 Ok(envelope) => {
                     let msg_type = envelope.r#type.as_str();
-                    if msg_type != "register_client" && !authenticated_flag.load(Ordering::Acquire) {
+                    if msg_type != "register_client"
+                        && msg_type != "register_web_viewer"
+                        && !authenticated_flag.load(Ordering::Acquire)
+                    {
                         warn!("Rejected unauthenticated '{msg_type}' from #{conn_id} ({peer_addr})");
                         let reply = WsEnvelope {
                             r#type: "auth_required".to_string(),
                             uuid: envelope.uuid.clone(),
                             timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                             payload: Some(serde_json::json!({
-                                "reason": "pin_required"
+                                "reason": if is_web_viewer_flag.load(Ordering::Acquire) {
+                                    "approval_required"
+                                } else {
+                                    "pin_required"
+                                }
+                            })),
+                        };
+                        state.send_to(conn_id, &reply);
+                        continue;
+                    }
+
+                    // Bloqueo estricto de solo lectura en servidor para sesiones de navegador web
+                    if is_web_viewer_flag.load(Ordering::Acquire)
+                        && !is_web_viewer_command_allowed(msg_type)
+                    {
+                        warn!("Blocked write/admin command '{msg_type}' from web viewer #{conn_id} ({peer_addr})");
+                        let reply = WsEnvelope {
+                            r#type: "action_result".to_string(),
+                            uuid: envelope.uuid.clone(),
+                            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                            payload: Some(serde_json::json!({
+                                "ok": false,
+                                "action_type": msg_type,
+                                "message": "Modo solo lectura: la edición está deshabilitada desde el navegador web."
                             })),
                         };
                         state.send_to(conn_id, &reply);
@@ -215,7 +648,11 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
 
                     match msg_type {
                         "get_workspace" => {
-                            let target_uuid = envelope.uuid.clone().unwrap_or_default();
+                            let target_uuid = if is_web_viewer_flag.load(Ordering::Acquire) {
+                                PERMANENT_WEB_DEVICE_UUID.to_string()
+                            } else {
+                                envelope.uuid.clone().unwrap_or_default()
+                            };
                             if let Some(ctx_lock) = state.context_manager.get(&target_uuid) {
                                 let workspace = ctx_lock.read().await.workspace.clone();
                                 let reply = WsEnvelope {
@@ -254,8 +691,6 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     }
                                 }
                             }
-                            authenticated_flag.store(true, Ordering::Release);
-
                             let uuid = envelope
                                 .uuid
                                 .clone()
@@ -268,6 +703,55 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 .and_then(|v| v.as_str())
                                 .unwrap_or("Android Client")
                                 .to_string();
+
+                            // Desktop Studio approval check for new LAN devices when enabled
+                            if !is_loopback
+                                && state.require_approval.load(Ordering::Acquire)
+                                && !state.approved_uuids.contains_key(&uuid)
+                            {
+                                let code = generate_verification_code();
+                                state.pending_pairings.insert(
+                                    conn_id,
+                                    PendingPairing {
+                                        conn_id,
+                                        uuid: uuid.clone(),
+                                        display_name: display_name.clone(),
+                                        peer_ip: peer_addr.ip().to_string(),
+                                        authenticated_flag: authenticated_flag.clone(),
+                                        is_web_viewer: false,
+                                        is_web_viewer_flag: is_web_viewer_flag.clone(),
+                                        verification_code: code.clone(),
+                                    },
+                                );
+                                let pending_msg = WsEnvelope {
+                                    r#type: "pairing_pending".to_string(),
+                                    uuid: Some(uuid.clone()),
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::json!({
+                                        "message": "Waiting for approval on Stream Dock Pro PC",
+                                        "code": code
+                                    })),
+                                };
+                                state.send_to(conn_id, &pending_msg);
+
+                                let prompt = WsEnvelope {
+                                    r#type: "pairing_request".to_string(),
+                                    uuid: Some(uuid.clone()),
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::json!({
+                                        "conn_id": conn_id,
+                                        "uuid": uuid,
+                                        "display_name": display_name,
+                                        "ip": peer_addr.ip().to_string(),
+                                        "is_web_viewer": false,
+                                        "verification_code": code
+                                    })),
+                                };
+                                state.broadcast_loopback(&prompt);
+                                continue;
+                            }
+
+                            authenticated_flag.store(true, Ordering::Release);
                             if let Some(lang_str) = envelope
                                 .payload
                                 .as_ref()
@@ -312,7 +796,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             };
                             state.send_to(conn_id, &ack);
 
-                            let clients = state.context_manager.list_clients().await;
+                            let clients = state.list_visible_clients().await;
                             let list_msg = WsEnvelope {
                                 r#type: "client_list".to_string(),
                                 uuid: None,
@@ -321,8 +805,177 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             };
                             state.broadcast_all(&list_msg);
                         }
+                        "register_web_viewer" => {
+                            is_web_viewer_flag.store(true, Ordering::Release);
+
+                            if let Some(lang_str) = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("lang"))
+                                .and_then(|v| v.as_str())
+                            {
+                                if let Some(parsed_lang) = crate::utils::i18n::Lang::from_code(lang_str) {
+                                    client_lang = parsed_lang;
+                                }
+                            }
+
+                            let web_client_id = envelope
+                                .uuid
+                                .clone()
+                                .filter(|u| !u.trim().is_empty())
+                                .unwrap_or_else(|| format!("WEBVIEW-{}", uuid::Uuid::new_v4()));
+                            let display_name = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("display_name"))
+                                .and_then(|v| v.as_str())
+                                .filter(|s| !s.trim().is_empty())
+                                .unwrap_or("Navegador Móvil")
+                                .to_string();
+                            let peer_ip = peer_addr.ip().to_string();
+                            let session_key = format!("{web_client_id}@{peer_ip}");
+
+                            let web_cfg = state.get_web_device_config().await;
+                            let expected_pin = web_cfg
+                                .pin
+                                .as_deref()
+                                .filter(|p| SecurityEngine::is_valid_six_digit_pin(p));
+                            let Some(expected_pin) = (if web_cfg.registered { expected_pin } else { None }) else {
+                                authenticated_flag.store(false, Ordering::Release);
+                                warn!("Web viewer #{conn_id} ({peer_addr}) blocked: permanent web device not registered");
+                                let reply = WsEnvelope {
+                                    r#type: "auth_required".to_string(),
+                                    uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::json!({
+                                        "reason": "not_registered"
+                                    })),
+                                };
+                                state.send_to(conn_id, &reply);
+                                continue;
+                            };
+
+                            // Validar PIN persistente de 6 dígitos siempre que la sesión no esté ya aprobada
+                            if !state.approved_web_sessions.contains_key(&session_key) {
+                                authenticated_flag.store(false, Ordering::Release);
+
+                                let provided_raw = envelope
+                                    .payload
+                                    .as_ref()
+                                    .and_then(|p| p.get("pin"))
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("");
+                                let provided_clean: String = provided_raw
+                                    .chars()
+                                    .filter(|c| !c.is_whitespace() && *c != '·' && *c != '-')
+                                    .collect();
+
+                                if !SecurityEngine::verify_pairing_pin(&provided_clean, expected_pin) {
+                                    warn!("Web viewer #{conn_id} ({peer_addr}) requires valid 6-digit Web PIN");
+                                    let reply = WsEnvelope {
+                                        r#type: "auth_required".to_string(),
+                                        uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({
+                                            "reason": if provided_clean.is_empty() { "pin_required" } else { "invalid_pin" }
+                                        })),
+                                    };
+                                    state.send_to(conn_id, &reply);
+                                    continue;
+                                }
+
+                                if !is_loopback {
+                                    let code = generate_verification_code();
+                                    state.pending_pairings.insert(
+                                        conn_id,
+                                        PendingPairing {
+                                            conn_id,
+                                            uuid: web_client_id.clone(),
+                                            display_name: display_name.clone(),
+                                            peer_ip: peer_ip.clone(),
+                                            authenticated_flag: authenticated_flag.clone(),
+                                            is_web_viewer: true,
+                                            is_web_viewer_flag: is_web_viewer_flag.clone(),
+                                            verification_code: code.clone(),
+                                        },
+                                    );
+                                    info!("Web viewer #{conn_id} ({display_name} @ {peer_ip}) PIN OK -> waiting for host confirmation [code={code}]");
+
+                                    let pending_msg = WsEnvelope {
+                                        r#type: "pairing_pending".to_string(),
+                                        uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({
+                                            "is_web_viewer": true,
+                                            "code": code,
+                                            "message": "PIN verificado. Confirma el acceso en Stream Dock Pro en tu PC."
+                                        })),
+                                    };
+                                    state.send_to(conn_id, &pending_msg);
+
+                                    let prompt = WsEnvelope {
+                                        r#type: "pairing_request".to_string(),
+                                        uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({
+                                            "conn_id": conn_id,
+                                            "uuid": session_key,
+                                            "display_name": display_name,
+                                            "ip": peer_ip,
+                                            "is_web_viewer": true,
+                                            "verification_code": code
+                                        })),
+                                    };
+                                    state.broadcast_loopback(&prompt);
+                                    continue;
+                                } else {
+                                    state.approved_web_sessions.insert(
+                                        session_key.clone(),
+                                        WebSessionInfo {
+                                            session_key: session_key.clone(),
+                                            client_id: web_client_id.clone(),
+                                            display_name: display_name.clone(),
+                                            ip: peer_ip.clone(),
+                                            approved_at_ms: chrono::Utc::now().timestamp_millis() as u64,
+                                        },
+                                    );
+                                }
+                            }
+
+                            authenticated_flag.store(true, Ordering::Release);
+                            state
+                                .register_web_viewer_connection(conn_id, session_key)
+                                .await;
+                            info!("Authenticated read-only Web Viewer #{conn_id} ({display_name} @ {peer_ip}, loopback={is_loopback}) -> {PERMANENT_WEB_DEVICE_UUID}");
+                            let ack = state.build_web_viewer_ack().await;
+                            state.send_to(conn_id, &ack);
+                        }
+                        "get_web_workspaces" => {
+                            let cfg = state.get_web_device_config().await;
+                            if cfg.registered {
+                                state
+                                    .context_manager
+                                    .ensure_permanent_web_workspace(&cfg.device_name)
+                                    .await;
+                            }
+                            let workspaces: Vec<_> = state
+                                .context_manager
+                                .get_permanent_web_workspace_item()
+                                .await
+                                .into_iter()
+                                .collect();
+                            let reply = WsEnvelope {
+                                r#type: "web_workspaces".to_string(),
+                                uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::json!({
+                                    "workspaces": workspaces
+                                })),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
                         "get_client_list" => {
-                            let clients = state.context_manager.list_clients().await;
+                            let clients = state.list_visible_clients().await;
                             let list_msg = WsEnvelope {
                                 r#type: "client_list".to_string(),
                                 uuid: None,
@@ -407,6 +1060,17 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                                     is_push_to_talk: false,
                                                     long_press_action_type: None,
                                                     long_press_action_value: None,
+                                                    double_tap_action_type: None,
+                                                    double_tap_action_value: None,
+                                                    toggle_state_enabled: false,
+                                                    toggle_label: None,
+                                                    toggle_color: None,
+                                                    toggle_icon: None,
+                                                    toggle_action_value: None,
+                                                    col_span: 1,
+                                                    row_span: 1,
+                                                    live_widget: None,
+                                                    folder_auto_return_sec: 0,
                                                     macro_steps: Vec::new(),
                                                 };
                                                 let saved_ws = {
@@ -981,6 +1645,462 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 });
                             }
                         }
+                        "get_audio_mixer" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let snap = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                )
+                                .await
+                                .unwrap_or_default();
+                                let reply = WsEnvelope {
+                                    r#type: "audio_mixer_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                };
+                                state_clone.send_to(conn_id, &reply);
+                            });
+                        }
+                        "set_app_volume" => {
+                            if let Some(p) = envelope.payload {
+                                let pid = p.get("pid").and_then(|v| v.as_u64()).map(|v| v as u32);
+                                let proc_name = p.get("process_name").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let vol = p.get("volume").and_then(|v| v.as_u64()).unwrap_or(50) as u8;
+                                tokio::task::spawn_blocking(move || {
+                                    let name_opt = if proc_name.is_empty() { None } else { Some(proc_name.as_str()) };
+                                    let _ = crate::plugins::audio_mixer::AudioMixerPlugin::set_app_volume(pid, name_opt, vol);
+                                });
+                            }
+                        }
+                        "toggle_app_mute" => {
+                            if let Some(p) = envelope.payload {
+                                let pid = p.get("pid").and_then(|v| v.as_u64()).map(|v| v as u32);
+                                let proc_name = p.get("process_name").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let state_clone = state.clone();
+                                let target_uuid = envelope.uuid.clone();
+                                tokio::spawn(async move {
+                                    let _ = tokio::task::spawn_blocking(move || {
+                                        let name_opt = if proc_name.is_empty() { None } else { Some(proc_name.as_str()) };
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::toggle_app_mute(pid, name_opt, None)
+                                    })
+                                    .await;
+                                    let snap = tokio::task::spawn_blocking(
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                    )
+                                    .await
+                                    .unwrap_or_default();
+                                    let reply = WsEnvelope {
+                                        r#type: "audio_mixer_state".to_string(),
+                                        uuid: target_uuid,
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                    };
+                                    state_clone.broadcast_all(&reply);
+                                });
+                            }
+                        }
+                        "toggle_mic_mute" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let _ = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::toggle_mic_mute,
+                                )
+                                .await;
+                                let snap = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                )
+                                .await
+                                .unwrap_or_default();
+                                let reply = WsEnvelope {
+                                    r#type: "audio_mixer_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                };
+                                state_clone.broadcast_all(&reply);
+                            });
+                        }
+                        "set_mic_volume" => {
+                            if let Some(p) = envelope.payload {
+                                let vol = p.get("volume").and_then(|v| v.as_u64()).unwrap_or(50) as u8;
+                                tokio::task::spawn_blocking(move || {
+                                    let _ = crate::plugins::audio_mixer::AudioMixerPlugin::set_mic_volume(vol);
+                                });
+                            }
+                        }
+                        "set_audio_output" => {
+                            if let Some(p) = envelope.payload {
+                                let device_id = p.get("device_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let state_clone = state.clone();
+                                let target_uuid = envelope.uuid.clone();
+                                tokio::spawn(async move {
+                                    let _ = tokio::task::spawn_blocking(move || {
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::set_default_output(&device_id)
+                                    })
+                                    .await;
+                                    let snap = tokio::task::spawn_blocking(
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                    )
+                                    .await
+                                    .unwrap_or_default();
+                                    let reply = WsEnvelope {
+                                        r#type: "audio_mixer_state".to_string(),
+                                        uuid: target_uuid,
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                    };
+                                    state_clone.broadcast_all(&reply);
+                                });
+                            }
+                        }
+                        "cycle_audio_output" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let _ = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::cycle_default_output,
+                                )
+                                .await;
+                                let snap = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                )
+                                .await
+                                .unwrap_or_default();
+                                let reply = WsEnvelope {
+                                    r#type: "audio_mixer_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                };
+                                state_clone.broadcast_all(&reply);
+                            });
+                        }
+                        "list_soundboard_devices" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let devices = tokio::task::spawn_blocking(
+                                    crate::plugins::soundboard::SoundboardPlugin::list_wave_output_devices,
+                                )
+                                .await
+                                .unwrap_or_default();
+                                let reply = WsEnvelope {
+                                    r#type: "soundboard_devices".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::json!({ "devices": devices })),
+                                };
+                                state_clone.send_to(conn_id, &reply);
+                            });
+                        }
+                        "get_live_state" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let snap = crate::plugins::live_state::LiveStatePlugin::collect().await;
+                                let reply = WsEnvelope {
+                                    r#type: "live_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                };
+                                state_clone.send_to(conn_id, &reply);
+                            });
+                        }
+                        "get_pairing_info" => {
+                            let local_ip = detect_local_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
+                            let pin_guard = state.pairing_pin.read().await;
+                            let pin_enabled = pin_guard.is_some();
+                            let pin_value = if is_loopback { pin_guard.clone() } else { None };
+                            drop(pin_guard);
+                            let require_approval = state.require_approval.load(Ordering::Acquire);
+                            let qr_uri = if let Some(ref pin) = pin_value {
+                                format!("streamdock://connect?host={local_ip}&port=8081&pin={pin}")
+                            } else {
+                                format!("streamdock://connect?host={local_ip}&port=8081")
+                            };
+                            let web_url = if let Some(ref pin) = pin_value {
+                                format!("http://{local_ip}:8081/?pin={pin}")
+                            } else {
+                                format!("http://{local_ip}:8081/")
+                            };
+                            let mcp_url = format!("http://{local_ip}:8081/mcp");
+                            let reply = WsEnvelope {
+                                r#type: "pairing_info".to_string(),
+                                uuid: envelope.uuid.clone(),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::json!({
+                                    "host": local_ip,
+                                    "port": 8081,
+                                    "pin_enabled": pin_enabled,
+                                    "pin": pin_value,
+                                    "require_approval": require_approval,
+                                    "android_qr_uri": qr_uri,
+                                    "web_url": web_url,
+                                    "mcp_url": mcp_url
+                                })),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
+                        "set_pairing_approval_mode" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            let enabled = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("require_approval"))
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            state.require_approval.store(enabled, Ordering::Release);
+                            let reply = WsEnvelope {
+                                r#type: "security_config".to_string(),
+                                uuid: envelope.uuid.clone(),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::json!({
+                                    "pin_enabled": state.pairing_pin.read().await.is_some(),
+                                    "require_approval": enabled
+                                })),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
+                        "pairing_decision" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            let target_conn_id = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("conn_id"))
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0);
+                            let approved = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("approved"))
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            if let Some((_, pending)) = state.pending_pairings.remove(&target_conn_id) {
+                                if approved {
+                                    if pending.is_web_viewer {
+                                        let session_key = format!("{}@{}", pending.uuid, pending.peer_ip);
+                                        state.approved_web_sessions.insert(
+                                            session_key.clone(),
+                                            WebSessionInfo {
+                                                session_key: session_key.clone(),
+                                                client_id: pending.uuid.clone(),
+                                                display_name: pending.display_name.clone(),
+                                                ip: pending.peer_ip.clone(),
+                                                approved_at_ms: chrono::Utc::now().timestamp_millis() as u64,
+                                            },
+                                        );
+                                        pending.is_web_viewer_flag.store(true, Ordering::Release);
+                                        pending.authenticated_flag.store(true, Ordering::Release);
+                                        state
+                                            .register_web_viewer_connection(
+                                                pending.conn_id,
+                                                session_key,
+                                            )
+                                            .await;
+                                        info!(
+                                            "Host APPROVED web viewer #{} ({} @ {}) -> {PERMANENT_WEB_DEVICE_UUID}",
+                                            pending.conn_id, pending.display_name, pending.peer_ip
+                                        );
+                                        let ack = state.build_web_viewer_ack().await;
+                                        state.send_to(pending.conn_id, &ack);
+                                    } else {
+                                        state.approved_uuids.insert(pending.uuid.clone(), ());
+                                        pending.authenticated_flag.store(true, Ordering::Release);
+                                        state.mark_client_connected(&pending.uuid);
+                                        let ctx_lock = state
+                                            .context_manager
+                                            .get_or_create(pending.uuid.clone(), pending.display_name.clone());
+                                        let workspace = {
+                                            let mut ctx = ctx_lock.write().await;
+                                            ctx.connection_status = ConnectionStatus::Online;
+                                            ctx.workspace.clone()
+                                        };
+                                        let ack = WsEnvelope {
+                                            r#type: "register_ack".to_string(),
+                                            uuid: Some(pending.uuid),
+                                            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                            payload: Some(serde_json::to_value(&workspace).unwrap_or_default()),
+                                        };
+                                        state.send_to(pending.conn_id, &ack);
+                                        let clients = state.list_visible_clients().await;
+                                        let list_msg = WsEnvelope {
+                                            r#type: "client_list".to_string(),
+                                            uuid: None,
+                                            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                            payload: Some(serde_json::to_value(&clients).unwrap_or_default()),
+                                        };
+                                        state.broadcast_all(&list_msg);
+                                    }
+                                } else {
+                                    info!(
+                                        "Host DENIED pairing #{} ({} @ {}, web={})",
+                                        pending.conn_id, pending.display_name, pending.peer_ip, pending.is_web_viewer
+                                    );
+                                    let denied = WsEnvelope {
+                                        r#type: "auth_required".to_string(),
+                                        uuid: Some(pending.uuid),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({ "reason": "denied_by_host" })),
+                                    };
+                                    state.send_to(pending.conn_id, &denied);
+                                }
+                            }
+                        }
+                        "get_web_sessions" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            let sessions = state.list_web_sessions();
+                            let reply = WsEnvelope {
+                                r#type: "web_sessions_updated".to_string(),
+                                uuid: envelope.uuid.clone(),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::json!({
+                                    "active_count": state.active_web_viewer_count(),
+                                    "approved_count": sessions.len(),
+                                    "sessions": sessions
+                                })),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
+                        "get_web_access_info" => {
+                            if !is_loopback {
+                                warn!("Rejected get_web_access_info from non-loopback #{conn_id}");
+                                continue;
+                            }
+                            let reply = state.build_web_access_info(envelope.uuid.clone()).await;
+                            state.send_to(conn_id, &reply);
+                        }
+                        "register_web_device" | "update_web_pin" => {
+                            if !is_loopback {
+                                warn!("Rejected {msg_type} from non-loopback #{conn_id}");
+                                continue;
+                            }
+                            let pin = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("pin"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let device_name = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("device_name"))
+                                .and_then(|v| v.as_str());
+                            match state
+                                .register_or_update_web_device(pin, device_name, true)
+                                .await
+                            {
+                                Ok(cfg) => {
+                                    info!(
+                                        "Saved permanent Web Device registration ({msg_type}): '{}' [{}]",
+                                        cfg.device_name, PERMANENT_WEB_DEVICE_UUID
+                                    );
+                                    let info_msg = state
+                                        .build_web_access_info(envelope.uuid.clone())
+                                        .await;
+                                    state.broadcast_loopback(&info_msg);
+                                }
+                                Err(err_msg) => {
+                                    warn!("Failed {msg_type} from loopback: {err_msg}");
+                                    let err_env = WsEnvelope {
+                                        r#type: "web_access_error".to_string(),
+                                        uuid: envelope.uuid.clone(),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({ "message": err_msg })),
+                                    };
+                                    state.send_to(conn_id, &err_env);
+                                }
+                            }
+                        }
+                        "unregister_web_device" => {
+                            if !is_loopback {
+                                warn!("Rejected unregister_web_device from non-loopback #{conn_id}");
+                                continue;
+                            }
+                            match state.unregister_web_device(true).await {
+                                Ok(_) => {
+                                    info!("Unregistered permanent Web Device from loopback");
+                                    let info_msg = state
+                                        .build_web_access_info(envelope.uuid.clone())
+                                        .await;
+                                    state.broadcast_loopback(&info_msg);
+                                }
+                                Err(err_msg) => {
+                                    let err_env = WsEnvelope {
+                                        r#type: "web_access_error".to_string(),
+                                        uuid: envelope.uuid.clone(),
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::json!({ "message": err_msg })),
+                                    };
+                                    state.send_to(conn_id, &err_env);
+                                }
+                            }
+                        }
+                        "revoke_web_sessions" => {
+                            if !is_loopback {
+                                warn!("Rejected revoke_web_sessions from non-loopback #{conn_id}");
+                                continue;
+                            }
+                            let revoked = state.revoke_all_web_sessions().await;
+                            info!("Revoked all web viewer sessions from loopback (disconnected={revoked})");
+                            let info_msg = state.build_web_access_info(envelope.uuid.clone()).await;
+                            state.broadcast_loopback(&info_msg);
+                        }
+                        "get_ai_config" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            let cfg = crate::plugins::web_automation::WebAutomationPlugin::load_ai_config();
+                            let reply = WsEnvelope {
+                                r#type: "ai_config".to_string(),
+                                uuid: envelope.uuid.clone(),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::to_value(&cfg).unwrap_or_default()),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
+                        "save_ai_config" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            if let Some(p) = envelope.payload {
+                                if let Ok(cfg) = serde_json::from_value::<crate::plugins::web_automation::AiConfig>(p) {
+                                    let _ = crate::plugins::web_automation::WebAutomationPlugin::save_ai_config(&cfg);
+                                }
+                            }
+                        }
+                        "get_twitch_config" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            let cfg = crate::plugins::integrations::IntegrationsPlugin::load_twitch_config();
+                            let reply = WsEnvelope {
+                                r#type: "twitch_config".to_string(),
+                                uuid: envelope.uuid.clone(),
+                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                payload: Some(serde_json::to_value(&cfg).unwrap_or_default()),
+                            };
+                            state.send_to(conn_id, &reply);
+                        }
+                        "save_twitch_config" => {
+                            if !is_loopback {
+                                continue;
+                            }
+                            if let Some(p) = envelope.payload {
+                                if let Ok(cfg) = serde_json::from_value::<crate::plugins::integrations::TwitchConfig>(p) {
+                                    let _ = crate::plugins::integrations::IntegrationsPlugin::save_twitch_config(&cfg);
+                                }
+                            }
+                        }
                         _ => {
                             warn!("Unhandled WebSocket message type: {}", envelope.r#type);
                         }
@@ -993,7 +2113,11 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
         }
     }
 
-    state.unregister_connection(conn_id);
+    if state.unregister_connection(conn_id) {
+        state.broadcast_web_sessions_to_loopback();
+        let info_msg = state.build_web_access_info(None).await;
+        state.broadcast_loopback(&info_msg);
+    }
     if let Some(uuid) = registered_uuid {
         if state.mark_client_disconnected(&uuid) {
             if state
@@ -1001,7 +2125,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                 .set_status(&uuid, ConnectionStatus::Offline)
                 .await
             {
-                let clients = state.context_manager.list_clients().await;
+                let clients = state.list_visible_clients().await;
                 let list_msg = WsEnvelope {
                     r#type: "client_list".to_string(),
                     uuid: None,
@@ -1015,3 +2139,204 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
     info!("WebSocket connection #{conn_id} closed");
     send_task.abort();
 }
+
+/// Resolves the primary local LAN IPv4 address using a non-transmitting UDP route lookup.
+pub fn detect_local_ipv4() -> Option<String> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) if !v4.is_loopback() => Some(v4.to_string()),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::web_client;
+
+    #[test]
+    fn verification_code_is_always_six_digits() {
+        for _ in 0..20 {
+            let code = generate_verification_code();
+            assert_eq!(code.len(), 6);
+            assert!(code.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn web_viewer_command_allowlist_blocks_all_editing_and_admin_commands() {
+        // Allowed read/execute commands
+        for allowed in [
+            "register_web_viewer",
+            "get_web_workspaces",
+            "get_workspace",
+            "action",
+            "get_system_metrics",
+            "get_audio_state",
+            "voicemeeter_get_state",
+            "voicemeeter_set_param",
+            "get_live_state",
+            "tiktok_get_state",
+            "set_language",
+        ] {
+            assert!(
+                is_web_viewer_command_allowed(allowed),
+                "Expected '{allowed}' to be allowed for web viewer"
+            );
+        }
+
+        // Strictly blocked write/edit/admin commands
+        for blocked in [
+            "db_sync",
+            "obs_config",
+            "set_pairing_pin",
+            "set_pairing_approval_mode",
+            "pairing_decision",
+            "kill_process",
+            "set_active_profile",
+            "save_ai_config",
+            "save_twitch_config",
+            "revoke_web_sessions",
+            "register_web_device",
+            "update_web_pin",
+            "unregister_web_device",
+            "get_web_access_info",
+            "register_client",
+        ] {
+            assert!(
+                !is_web_viewer_command_allowed(blocked),
+                "Expected '{blocked}' to be BLOCKED for web viewer"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn permanent_web_device_persists_across_browser_disconnect_and_revoke() {
+        let manager = ContextManager::new();
+        let _real = manager.get_or_create("android-1".to_string(), "Pixel 9".to_string());
+        manager.set_status("android-1", ConnectionStatus::Online).await;
+
+        let state = ServerState::new(manager);
+
+        // Before registration, only Android device appears
+        let before = state.list_visible_clients().await;
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].uuid, "android-1");
+
+        // Invalid PIN must fail
+        assert!(state
+            .register_or_update_web_device("1234", None, false)
+            .await
+            .is_err());
+        assert!(state
+            .register_or_update_web_device("12ab56", None, false)
+            .await
+            .is_err());
+
+        // Valid 6-digit PIN registers the permanent Web Device
+        let cfg = state
+            .register_or_update_web_device("482915", None, false)
+            .await
+            .expect("6-digit PIN should succeed");
+        assert!(cfg.registered);
+        assert_eq!(cfg.pin.as_deref(), Some("482915"));
+        assert_eq!(cfg.device_name, DEFAULT_WEB_DEVICE_NAME);
+
+        // Visible clients now include WEB-DEVICE-MAIN even with 0 browsers connected
+        let after_reg = state.list_visible_clients().await;
+        assert_eq!(after_reg.len(), 2);
+        let web_dev = after_reg
+            .iter()
+            .find(|c| c.uuid == PERMANENT_WEB_DEVICE_UUID)
+            .expect("permanent web device should be visible");
+        assert_eq!(web_dev.display_name, DEFAULT_WEB_DEVICE_NAME);
+        assert_eq!(web_dev.status, "Online");
+
+        // Add a custom button to WEB-DEVICE-MAIN
+        {
+            let ctx = state.context_manager.get(PERMANENT_WEB_DEVICE_UUID).unwrap();
+            let mut guard = ctx.write().await;
+            let btn: Button = serde_json::from_value(serde_json::json!({
+                "id": "btn-1",
+                "profile_id": "default",
+                "position": 0,
+                "label": "Mi Escena OBS",
+                "action_type": "OBS_SCENE_SWITCH",
+                "action_value": "Escena 1"
+            }))
+            .expect("valid test button");
+            guard.workspace.buttons.push(btn);
+        }
+
+        // Simulate browser connect + revoke
+        let (conn_id, mut rx, auth_flag, web_flag) = state.register_connection(false, false);
+        web_flag.store(true, Ordering::Release);
+        auth_flag.store(true, Ordering::Release);
+        state.approved_web_sessions.insert(
+            "WEBVIEW-1@192.168.1.50".to_string(),
+            WebSessionInfo {
+                session_key: "WEBVIEW-1@192.168.1.50".to_string(),
+                client_id: "WEBVIEW-1".to_string(),
+                display_name: "Chrome · Android".to_string(),
+                ip: "192.168.1.50".to_string(),
+                approved_at_ms: 1,
+            },
+        );
+        state
+            .register_web_viewer_connection(conn_id, "WEBVIEW-1@192.168.1.50".to_string())
+            .await;
+        assert_eq!(state.active_web_viewer_count(), 1);
+
+        while rx.try_recv().is_ok() {}
+
+        // Revoking sessions kicks active browser, but WEB-DEVICE-MAIN & its buttons stay intact!
+        let revoked = state.revoke_all_web_sessions().await;
+        assert_eq!(revoked, 1);
+        assert!(!auth_flag.load(Ordering::Acquire));
+        assert_eq!(state.active_web_viewer_count(), 0);
+        assert!(state.list_web_sessions().is_empty());
+
+        let visible_after_revoke = state.list_visible_clients().await;
+        assert_eq!(visible_after_revoke.len(), 2);
+        let ctx = state.context_manager.get(PERMANENT_WEB_DEVICE_UUID).unwrap();
+        assert_eq!(ctx.read().await.workspace.buttons[0].label, "Mi Escena OBS");
+
+        let msg_str = rx.try_recv().expect("expected session_revoked message");
+        assert!(msg_str.contains("session_revoked"));
+
+        // Updating PIN keeps buttons intact and revokes sessions
+        let updated = state
+            .register_or_update_web_device("900123", None, false)
+            .await
+            .expect("PIN update should succeed");
+        assert_eq!(updated.pin.as_deref(), Some("900123"));
+        assert_eq!(ctx.read().await.workspace.buttons[0].label, "Mi Escena OBS");
+
+        // Unregistering hides WEB-DEVICE-MAIN from visible clients
+        state
+            .unregister_web_device(false)
+            .await
+            .expect("unregister should succeed");
+        assert!(!state.is_web_device_registered().await);
+        let after_unreg = state.list_visible_clients().await;
+        assert_eq!(after_unreg.len(), 1);
+        assert_eq!(after_unreg[0].uuid, "android-1");
+    }
+
+    #[tokio::test]
+    async fn embedded_web_assets_serve_200_ok() {
+        let index = web_client::index_handler().await;
+        let styles = web_client::styles_handler().await;
+        let script = web_client::script_handler().await;
+        let icon = web_client::icon_handler().await;
+        let manifest = web_client::manifest_handler().await;
+
+        assert_eq!(index.status(), axum::http::StatusCode::OK);
+        assert_eq!(styles.status(), axum::http::StatusCode::OK);
+        assert_eq!(script.status(), axum::http::StatusCode::OK);
+        assert_eq!(icon.status(), axum::http::StatusCode::OK);
+        assert_eq!(manifest.status(), axum::http::StatusCode::OK);
+    }
+}
+

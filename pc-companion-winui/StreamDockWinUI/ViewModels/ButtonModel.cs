@@ -60,6 +60,45 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private string? _longPressActionValue;
 
+        [ObservableProperty]
+        private string? _doubleTapActionType;
+
+        [ObservableProperty]
+        private string? _doubleTapActionValue;
+
+        [ObservableProperty]
+        private bool _toggleStateEnabled;
+
+        [ObservableProperty]
+        private string? _toggleLabel;
+
+        [ObservableProperty]
+        private string? _toggleColor;
+
+        [ObservableProperty]
+        private string? _toggleIcon;
+
+        [ObservableProperty]
+        private string? _toggleActionValue;
+
+        [ObservableProperty]
+        private int _colSpan = 1;
+
+        [ObservableProperty]
+        private int _rowSpan = 1;
+
+        [ObservableProperty]
+        private string? _liveWidget;
+
+        [ObservableProperty]
+        private int _folderAutoReturnSec;
+
+        [ObservableProperty]
+        private bool _isLiveTallyActive;
+
+        [ObservableProperty]
+        private string _liveSubtitle = string.Empty;
+
         public ObservableCollection<MacroStepModel> MacroSteps { get; } = new();
 
         [ObservableProperty]
@@ -71,21 +110,31 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private bool _isDropTarget;
 
+        [ObservableProperty]
+        private bool _hasUnsavedChanges;
+
         public string SlotNumberDisplay => $"#{Position + 1}";
 
         public bool HasProBadge =>
-            RequireConfirmation || IsPushToTalk ||
+            RequireConfirmation || IsPushToTalk || ToggleStateEnabled ||
+            ColSpan > 1 || RowSpan > 1 ||
+            !string.IsNullOrWhiteSpace(LiveWidget) ||
             string.Equals(ActionType, "MULTI_ACTION", StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrWhiteSpace(LongPressActionType) && !string.IsNullOrWhiteSpace(LongPressActionValue));
+            (!string.IsNullOrWhiteSpace(LongPressActionType) && !string.IsNullOrWhiteSpace(LongPressActionValue)) ||
+            (!string.IsNullOrWhiteSpace(DoubleTapActionType) && !string.IsNullOrWhiteSpace(DoubleTapActionValue));
 
         public string ProBadgeText
         {
             get
             {
+                if (!string.IsNullOrWhiteSpace(LiveWidget)) return "📊";
                 if (string.Equals(ActionType, "MULTI_ACTION", StringComparison.OrdinalIgnoreCase)) return "⚡";
+                if (ToggleStateEnabled) return "⇄";
                 if (IsPushToTalk) return "🎙️";
                 if (RequireConfirmation) return "🔒";
+                if (!string.IsNullOrWhiteSpace(DoubleTapActionType) && !string.IsNullOrWhiteSpace(DoubleTapActionValue)) return "2T";
                 if (!string.IsNullOrWhiteSpace(LongPressActionType) && !string.IsNullOrWhiteSpace(LongPressActionValue)) return "2x";
+                if (ColSpan > 1 || RowSpan > 1) return $"{ColSpan}×{RowSpan}";
                 return string.Empty;
             }
         }
@@ -119,6 +168,43 @@ namespace StreamDockWinUI.ViewModels
         }
 
         partial void OnLongPressActionValueChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnDoubleTapActionTypeChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnDoubleTapActionValueChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnToggleStateEnabledChanged(bool value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnLiveWidgetChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+            OnPropertyChanged(nameof(IsConfigured));
+        }
+
+        partial void OnColSpanChanged(int value)
+        {
+            OnPropertyChanged(nameof(HasProBadge));
+            OnPropertyChanged(nameof(ProBadgeText));
+        }
+
+        partial void OnRowSpanChanged(int value)
         {
             OnPropertyChanged(nameof(HasProBadge));
             OnPropertyChanged(nameof(ProBadgeText));

@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -115,6 +116,10 @@ fun ButtonTile(
     onSliderVolumeChange: ((Int, Boolean) -> Unit)? = null,
     onPushToTalkChange: ((Boolean) -> Unit)? = null,
     onRequireConfirmHint: (() -> Unit)? = null,
+    liveWidgetPrimary: String? = null,
+    liveWidgetSecondary: String? = null,
+    toggleBadgeText: String? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -124,15 +129,18 @@ fun ButtonTile(
     val isPressed by interactionSource.collectIsPressedAsState()
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
     val currentOnSliderChange by rememberUpdatedState(onSliderVolumeChange)
     val currentOnPushToTalkChange by rememberUpdatedState(onPushToTalkChange)
     val currentOnRequireConfirmHint by rememberUpdatedState(onRequireConfirmHint)
     var confirmProgress by remember { mutableFloatStateOf(0f) }
     var isPttHeld by remember { mutableStateOf(false) }
+    var lastTapMs by remember { mutableLongStateOf(0L) }
+    var pendingTapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     val hasAction = !actionType.isNullOrBlank() && actionType != "NONE"
     val hasIcon = !iconName.isNullOrBlank() && iconName != "none"
-    val isConfigured = label.isNotBlank() || hasAction || hasIcon
+    val isConfigured = label.isNotBlank() || hasAction || hasIcon || !liveWidgetPrimary.isNullOrBlank()
     val activeSliderPct = if (onSliderVolumeChange != null) sliderVolumePercent else null
     val isVolumeSliderTile = activeSliderPct != null
     val usePushToTalk = isPushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile && onPushToTalkChange != null
@@ -403,7 +411,25 @@ fun ButtonTile(
 
                         if (up != null && !longTriggered.get()) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            currentOnClick()
+                            val dbl = currentOnDoubleClick
+                            if (dbl != null && !isEditMode) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastTapMs <= 300L) {
+                                    pendingTapJob?.cancel()
+                                    lastTapMs = 0L
+                                    dbl()
+                                } else {
+                                    lastTapMs = now
+                                    pendingTapJob?.cancel()
+                                    pendingTapJob = scope.launch {
+                                        delay(300L)
+                                        lastTapMs = 0L
+                                        currentOnClick()
+                                    }
+                                }
+                            } else {
+                                currentOnClick()
+                            }
                         }
                     }
                 }
@@ -532,6 +558,25 @@ fun ButtonTile(
             }
         }
 
+        // Toggle ON/OFF pill badge (top-right when not in edit mode)
+        if (!isEditMode && !toggleBadgeText.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (toggleBadgeText == "ON") Color(0xCC16A34A) else Color(0xAA1F2937))
+                    .padding(horizontal = 5.dp, vertical = 1.5.dp),
+            ) {
+                Text(
+                    text = toggleBadgeText,
+                    color = Color.White,
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Black,
+                )
+            }
+        }
+
         // Edit badge in top-right corner when in Edit Mode on a configured button
         if (isEditMode && isConfigured) {
             Box(
@@ -589,7 +634,29 @@ fun ButtonTile(
                 verticalArrangement = Arrangement.Center,
             ) {
                 val resolvedBitmap = bitmapIcon
-                if (activeSliderPct != null) {
+                if (!liveWidgetPrimary.isNullOrBlank()) {
+                    Text(
+                        text = liveWidgetPrimary,
+                        color = contrastContentColor,
+                        fontSize = if (isCompactTile) 12.sp else 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!liveWidgetSecondary.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = liveWidgetSecondary,
+                            color = contrastContentColor.copy(alpha = 0.8f),
+                            fontSize = if (isCompactTile) 8.5.sp else 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else if (activeSliderPct != null) {
                     Text(
                         text = "🎚️ ${activeSliderPct}%",
                         color = Color.White,

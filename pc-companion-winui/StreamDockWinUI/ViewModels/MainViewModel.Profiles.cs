@@ -19,11 +19,87 @@ namespace StreamDockWinUI.ViewModels
             StatusMessage = ok ? $"🎚️ {msg}" : $"⚠️ {msg}";
         }
 
+        private static readonly string[] VoicemeeterDockTargets = { "STRIP0", "STRIP3", "STRIP4", "BUSA1", "BUSA2", "BUSB1" };
+
+        private static string NormalizeVoicemeeterDockTarget(string? raw)
+        {
+            var norm = raw?.Trim().ToUpperInvariant();
+            return VoicemeeterDockTargets.Contains(norm) ? norm! : "STRIP0";
+        }
+
+        private static string GetVoicemeeterMuteAction(string target) => NormalizeVoicemeeterDockTarget(target) switch
+        {
+            "STRIP0" => "VOICEMEETER_TOGGLE:Strip[0].Mute",
+            "STRIP3" => "VOICEMEETER_TOGGLE:Strip[3].Mute",
+            "STRIP4" => "VOICEMEETER_TOGGLE:Strip[4].Mute",
+            "BUSA1" => "VOICEMEETER_OUTPUT_A1",
+            "BUSA2" => "VOICEMEETER_OUTPUT_A2",
+            "BUSB1" => "VOICEMEETER_OUTPUT_B1",
+            _ => "VOICEMEETER_TOGGLE:Strip[0].Mute"
+        };
+
         partial void OnSpotifyVolumeLevelChanged(int value)
         {
             if (_isRefreshingVolumeSliders) return;
             var (ok, msg) = SpotifyController.SetSpotifyVolumeScalar(value / 100f);
             StatusMessage = ok ? $"🎚️ {msg}" : $"⚠️ {msg}";
+        }
+
+        partial void OnVoicemeeterVolumeLevelChanged(int value)
+        {
+            if (_isRefreshingVolumeSliders) return;
+            int clamped = Math.Clamp(value, 0, 100);
+            var target = NormalizeVoicemeeterDockTarget(VoicemeeterDockTarget);
+            _vmTargetLevels[target] = clamped;
+            StatusMessage = $"🎛️ Voicemeeter {VoicemeeterDockTargetLabel}: {clamped}%";
+            _ = SendVoicemeeterVolumeThrottledAsync(target, clamped);
+        }
+
+        private async Task SendVoicemeeterVolumeThrottledAsync(string target, int percent)
+        {
+            var now = DateTime.UtcNow;
+            var elapsedMs = (now - _lastVmSliderSendUtc).TotalMilliseconds;
+
+            _vmSliderTrailingCts?.Cancel();
+            _vmSliderTrailingCts?.Dispose();
+            _vmSliderTrailingCts = null;
+
+            if (elapsedMs >= 40 || percent == 0 || percent == 100)
+            {
+                _lastVmSliderSendUtc = now;
+                await SendVoicemeeterActionAsync($"VOLUME_SLIDER_VM_{target}:{percent}");
+                return;
+            }
+
+            var cts = new System.Threading.CancellationTokenSource();
+            _vmSliderTrailingCts = cts;
+            try
+            {
+                await Task.Delay(45, cts.Token);
+                _lastVmSliderSendUtc = DateTime.UtcNow;
+                await SendVoicemeeterActionAsync($"VOLUME_SLIDER_VM_{target}:{percent}");
+            }
+            catch (TaskCanceledException)
+            {
+                // Superseded by newer drag value
+            }
+        }
+
+        private Task<bool> SendVoicemeeterActionAsync(string actionValue)
+        {
+            return _webSocketService.SendMessageAsync(new
+            {
+                type = "action",
+                uuid = SelectedClientUuid,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                payload = new
+                {
+                    profile_id = ActiveProfileId,
+                    position = -1,
+                    action_type = "VOICEMEETER",
+                    action_value = actionValue
+                }
+            });
         }
 
         public void RefreshProfileVolumeBarsState()
@@ -38,9 +114,20 @@ namespace StreamDockWinUI.ViewModels
 
             bool hasPc = (SelectedProfile?.ShowPcVolumeDock ?? false) || hasLegacyPc;
             bool hasSpotify = (SelectedProfile?.ShowSpotifyVolumeDock ?? false) || hasLegacySpotify;
+            bool hasVm = SelectedProfile?.ShowVoicemeeterVolumeDock ?? false;
+            if (SelectedProfile != null)
+            {
+                if (hasLegacyPc && !SelectedProfile.ShowPcVolumeDock)
+                    SelectedProfile.ShowPcVolumeDock = true;
+                if (hasLegacySpotify && !SelectedProfile.ShowSpotifyVolumeDock)
+                    SelectedProfile.ShowSpotifyVolumeDock = true;
+            }
+            var vmTarget = NormalizeVoicemeeterDockTarget(SelectedProfile?.VoicemeeterDockTarget);
 
             HasPcVolumeBarInProfile = hasPc;
             HasSpotifyVolumeBarInProfile = hasSpotify;
+            HasVoicemeeterVolumeBarInProfile = hasVm;
+            VoicemeeterDockTarget = vmTarget;
             OnPropertyChanged(nameof(HasAnyProfileVolumeBar));
 
             _isRefreshingVolumeSliders = true;
@@ -50,10 +137,21 @@ namespace StreamDockWinUI.ViewModels
                     PcVolumeLevel = SpotifyController.GetMasterVolumePercent();
                 if (hasSpotify)
                     SpotifyVolumeLevel = SpotifyController.GetSpotifyVolumePercent();
+                if (hasVm)
+                {
+                    if (_vmTargetLevels.TryGetValue(vmTarget, out int cachedLevel))
+                        VoicemeeterVolumeLevel = cachedLevel;
+                    IsVoicemeeterTargetMuted = _vmTargetMutes.TryGetValue(vmTarget, out bool muted) && muted;
+                }
             }
             finally
             {
                 _isRefreshingVolumeSliders = false;
+            }
+
+            if (hasVm)
+            {
+                _ = RequestVoicemeeterStateAsync();
             }
         }
 
@@ -72,6 +170,17 @@ namespace StreamDockWinUI.ViewModels
             StatusMessage = ok ? $"🔇 {msg}" : $"⚠️ {msg}";
         }
 
+        [RelayCommand]
+        public async Task MuteVoicemeeterFromBar()
+        {
+            var target = NormalizeVoicemeeterDockTarget(VoicemeeterDockTarget);
+            var muteAction = GetVoicemeeterMuteAction(target);
+            bool sent = await SendVoicemeeterActionAsync(muteAction);
+            StatusMessage = sent
+                ? $"🔇 Voicemeeter {VoicemeeterDockTargetLabel}: alternando silencio"
+                : "⚠️ No se pudo enviar el comando a Voicemeeter (servidor desconectado)";
+        }
+
         private void ClearButtonInPlace(ButtonModel btn)
         {
             btn.Label = "";
@@ -84,7 +193,18 @@ namespace StreamDockWinUI.ViewModels
             btn.IsPushToTalk = false;
             btn.LongPressActionType = null;
             btn.LongPressActionValue = null;
+            btn.DoubleTapActionType = null;
+            btn.DoubleTapActionValue = null;
+            btn.ToggleStateEnabled = false;
+            btn.ToggleLabel = null;
+            btn.ToggleColor = null;
+            btn.ColSpan = 1;
+            btn.RowSpan = 1;
             btn.MacroSteps.Clear();
+            if (ReferenceEquals(btn, SelectedButton))
+            {
+                SyncProActionPickersFromSelectedButton();
+            }
         }
 
         [RelayCommand]
@@ -159,6 +279,73 @@ namespace StreamDockWinUI.ViewModels
             StatusMessage = "🟢 Fader de Spotify activado en el dock del perfil (sin ocupar botones)";
         }
 
+        [RelayCommand]
+        public async Task RemoveVoicemeeterVolumeBarFromProfile()
+        {
+            if (SelectedProfile != null)
+            {
+                SelectedProfile.ShowVoicemeeterVolumeDock = false;
+            }
+
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = "🎛️ Barra de volumen Voicemeeter ocultada en este perfil";
+        }
+
+        [RelayCommand]
+        public async Task ToggleVoicemeeterVolumeBarInProfile()
+        {
+            if (SelectedProfile == null) return;
+            if (HasVoicemeeterVolumeBarInProfile)
+            {
+                await RemoveVoicemeeterVolumeBarFromProfile();
+                return;
+            }
+
+            SelectedProfile.ShowVoicemeeterVolumeDock = true;
+            SelectedProfile.VoicemeeterDockTarget = NormalizeVoicemeeterDockTarget(SelectedProfile.VoicemeeterDockTarget);
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = $"🎛️ Fader de Voicemeeter ({VoicemeeterDockTargetLabel}) activado en el dock del perfil";
+        }
+
+        [RelayCommand]
+        public async Task CycleVoicemeeterDockTarget()
+        {
+            if (SelectedProfile == null) return;
+            var current = NormalizeVoicemeeterDockTarget(SelectedProfile.VoicemeeterDockTarget);
+            int idx = Array.IndexOf(VoicemeeterDockTargets, current);
+            string next = VoicemeeterDockTargets[(idx + 1) % VoicemeeterDockTargets.Length];
+
+            SelectedProfile.VoicemeeterDockTarget = next;
+            VoicemeeterDockTarget = next;
+            RefreshProfileVolumeBarsState();
+            await SyncFullWorkspace();
+            StatusMessage = $"🎛️ Canal de barra Voicemeeter cambiado a: {VoicemeeterDockTargetLabel}";
+        }
+
+        private void EnsureProfileButtonSlots(ProfileModel profile)
+        {
+            int totalSlots = profile.TotalSlots;
+            _allButtons.RemoveAll(b => b.ProfileId == profile.Id && b.Position >= totalSlots);
+
+            for (int pos = 0; pos < totalSlots; pos++)
+            {
+                if (!_allButtons.Any(b => b.ProfileId == profile.Id && b.Position == pos))
+                {
+                    _allButtons.Add(new ButtonModel(pos, "")
+                    {
+                        Id = $"btn-{profile.Id}-{pos}",
+                        ProfileId = profile.Id,
+                        ActionType = "NONE",
+                        ActionValue = "",
+                        BackgroundColor = "#1E1E2E",
+                        IconName = "none"
+                    });
+                }
+            }
+        }
+
         partial void OnSelectedProfileChanged(ProfileModel? value)
         {
             if (value != null)
@@ -166,12 +353,19 @@ namespace StreamDockWinUI.ViewModels
                 ActiveProfileId = value.Id;
                 EditingProfileName = value.Name;
                 EditingProfileAutoProcess = value.AutoSwitchProcess ?? string.Empty;
+                EditingProfileRows = value.SafeGridRows;
+                EditingProfileCols = value.SafeGridCols;
+                EnsureProfileButtonSlots(value);
+                NotifyActiveGridDimensionsChanged();
                 UpdateVisibleButtons();
             }
             else
             {
                 EditingProfileName = string.Empty;
                 EditingProfileAutoProcess = string.Empty;
+                EditingProfileRows = 4;
+                EditingProfileCols = 5;
+                NotifyActiveGridDimensionsChanged();
             }
         }
 
@@ -183,9 +377,10 @@ namespace StreamDockWinUI.ViewModels
                     ? SelectedButton?.Position
                     : null;
 
+                int maxSlots = SelectedProfile?.TotalSlots ?? 20;
                 GridButtons.Clear();
                 var filtered = _allButtons
-                    .Where(b => b.ProfileId == ActiveProfileId)
+                    .Where(b => b.ProfileId == ActiveProfileId && b.Position >= 0 && b.Position < maxSlots)
                     .OrderBy(b => b.Position);
 
                 foreach (var btn in filtered)
@@ -193,6 +388,7 @@ namespace StreamDockWinUI.ViewModels
                     GridButtons.Add(btn);
                 }
 
+                NotifyActiveGridDimensionsChanged();
                 RefreshProfileVolumeBarsState();
 
                 if (GridButtons.Any())
@@ -224,21 +420,34 @@ namespace StreamDockWinUI.ViewModels
         }
 
         [RelayCommand]
-        public async Task CreateProfile()
+        public Task CreateProfile()
         {
-            var newId = $"prof-{Guid.NewGuid()}";
             var defaultName = $"Nueva Página {Profiles.Count + 1}";
-            var newProfile = new ProfileModel(newId, defaultName)
+            return CreateProfileWithGridAsync(defaultName, 4, 5, null);
+        }
+
+        public async Task CreateProfileWithGridAsync(string name, int rows, int cols, string? autoSwitchProcess = null)
+        {
+            var safeRows = Math.Clamp(rows, 1, 8);
+            var safeCols = Math.Clamp(cols, 1, 8);
+            var totalSlots = safeRows * safeCols;
+            var cleanName = string.IsNullOrWhiteSpace(name) ? $"Nueva Página {Profiles.Count + 1}" : name.Trim();
+            var cleanAutoProc = string.IsNullOrWhiteSpace(autoSwitchProcess) ? null : autoSwitchProcess.Trim();
+
+            var newId = $"prof-{Guid.NewGuid()}";
+            var newProfile = new ProfileModel(newId, cleanName)
             {
                 IsDefault = Profiles.Count == 0,
                 IconName = "apps",
-                BackgroundColor = "#1E1E2E"
+                BackgroundColor = "#1E1E2E",
+                GridRows = safeRows,
+                GridCols = safeCols,
+                AutoSwitchProcess = cleanAutoProc
             };
 
             Application.Current?.Dispatcher?.Invoke(() =>
             {
-                // Crear 20 botones vacíos para este nuevo perfil
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < totalSlots; i++)
                 {
                     var btn = new ButtonModel(i, "")
                     {
@@ -255,10 +464,13 @@ namespace StreamDockWinUI.ViewModels
                 Profiles.Add(newProfile);
                 SelectedProfile = newProfile;
                 EditingProfileName = newProfile.Name;
+                EditingProfileAutoProcess = newProfile.AutoSwitchProcess ?? string.Empty;
+                EditingProfileRows = safeRows;
+                EditingProfileCols = safeCols;
+                NotifyActiveGridDimensionsChanged();
             });
 
-            StatusMessage = $"✓ Perfil '{defaultName}' creado. Puedes editar su nombre en el panel izquierdo.";
-            // Sincronizar el workspace completo para incluir el nuevo perfil y sus botones
+            StatusMessage = $"✓ Perfil '{cleanName}' ({safeRows} × {safeCols} · {totalSlots} botones) creado y sincronizado.";
             await SyncFullWorkspace();
         }
 
@@ -275,17 +487,58 @@ namespace StreamDockWinUI.ViewModels
                 return;
             }
 
+            var newRows = Math.Clamp(EditingProfileRows, 1, 8);
+            var newCols = Math.Clamp(EditingProfileCols, 1, 8);
+            var newTotal = newRows * newCols;
+            var gridChanged = newRows != SelectedProfile.SafeGridRows || newCols != SelectedProfile.SafeGridCols;
+
+            if (gridChanged && newTotal < SelectedProfile.TotalSlots)
+            {
+                int hiddenConfigured = _allButtons.Count(b =>
+                    b.ProfileId == SelectedProfile.Id &&
+                    b.Position >= newTotal &&
+                    b.IsConfigured);
+                if (hiddenConfigured > 0)
+                {
+                    var confirm = System.Windows.MessageBox.Show(
+                        $"Reducir la cuadrícula a {newRows} × {newCols} ({newTotal} botones) eliminará {hiddenConfigured} botón(es) configurado(s) fuera del nuevo rango.\n\n¿Deseas continuar?",
+                        "Reducir tamaño de cuadrícula",
+                        System.Windows.MessageBoxButton.YesNo,
+                        System.Windows.MessageBoxImage.Warning);
+                    if (confirm != System.Windows.MessageBoxResult.Yes)
+                    {
+                        EditingProfileRows = SelectedProfile.SafeGridRows;
+                        EditingProfileCols = SelectedProfile.SafeGridCols;
+                        return;
+                    }
+                }
+            }
+
             var autoProc = string.IsNullOrWhiteSpace(EditingProfileAutoProcess)
                 ? null
                 : EditingProfileAutoProcess.Trim();
 
             SelectedProfile.Name = trimmed;
             SelectedProfile.AutoSwitchProcess = autoProc;
+            SelectedProfile.GridRows = newRows;
+            SelectedProfile.GridCols = newCols;
             EditingProfileName = trimmed;
             EditingProfileAutoProcess = autoProc ?? string.Empty;
-            StatusMessage = autoProc != null
-                ? $"✓ Perfil '{trimmed}' vinculado automáticamente a '{autoProc}'"
-                : $"✓ Nombre del perfil actualizado a '{trimmed}'";
+            EditingProfileRows = newRows;
+            EditingProfileCols = newCols;
+
+            if (gridChanged)
+            {
+                EnsureProfileButtonSlots(SelectedProfile);
+                NotifyActiveGridDimensionsChanged();
+                UpdateVisibleButtons();
+            }
+
+            StatusMessage = gridChanged
+                ? $"✓ Perfil '{trimmed}' actualizado a {newRows} × {newCols} ({newTotal} botones)"
+                : (autoProc != null
+                    ? $"✓ Perfil '{trimmed}' vinculado automáticamente a '{autoProc}'"
+                    : $"✓ Nombre del perfil actualizado a '{trimmed}'");
             await SyncFullWorkspace();
         }
 
@@ -314,22 +567,12 @@ namespace StreamDockWinUI.ViewModels
                     {
                         IsDefault = true,
                         IconName = "home",
-                        BackgroundColor = "#1E1E2E"
+                        BackgroundColor = "#1E1E2E",
+                        GridRows = 4,
+                        GridCols = 5
                     };
 
-                    for (int i = 0; i < 20; i++)
-                    {
-                        _allButtons.Add(new ButtonModel(i, "")
-                        {
-                            Id = $"btn-{fallbackId}-{i}",
-                            ProfileId = fallbackId,
-                            ActionType = "NONE",
-                            ActionValue = "",
-                            BackgroundColor = "#1E1E2E",
-                            IconName = "none"
-                        });
-                    }
-
+                    EnsureProfileButtonSlots(fallbackProfile);
                     Profiles.Add(fallbackProfile);
                     SelectedProfile = fallbackProfile;
                 }

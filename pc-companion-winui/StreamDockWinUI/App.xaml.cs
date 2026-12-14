@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Windows;
 using StreamDockWinUI.Services;
 using Application = System.Windows.Application;
@@ -129,14 +130,32 @@ namespace StreamDockWinUI
                 Directory.CreateDirectory(serverDir);
                 var targetExe = Path.Combine(serverDir, "pc-companion-rust.exe");
 
-                bool shouldWrite = !File.Exists(targetExe) || new FileInfo(targetExe).Length != stream.Length;
+                var embeddedBytes = new byte[stream.Length];
+                stream.ReadExactly(embeddedBytes);
+
+                bool shouldWrite = !File.Exists(targetExe);
+                if (!shouldWrite)
+                {
+                    var existingInfo = new FileInfo(targetExe);
+                    if (existingInfo.Length != embeddedBytes.Length)
+                    {
+                        shouldWrite = true;
+                    }
+                    else
+                    {
+                        var embeddedHash = SHA256.HashData(embeddedBytes);
+                        using var existingFs = File.OpenRead(targetExe);
+                        var existingHash = SHA256.HashData(existingFs);
+                        shouldWrite = !embeddedHash.SequenceEqual(existingHash);
+                    }
+                }
+
                 if (shouldWrite)
                 {
                     try
                     {
                         StopRustServer();
-                        using var fs = new FileStream(targetExe, FileMode.Create, FileAccess.Write, FileShare.None);
-                        stream.CopyTo(fs);
+                        File.WriteAllBytes(targetExe, embeddedBytes);
                     }
                     catch
                     {
