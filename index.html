@@ -598,9 +598,30 @@
       gap: 10px;
       margin-bottom: 28px;
     }
+    .gallery-tab {
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .gallery-tab:hover {
+      border-color: var(--accent-cyan);
+      color: var(--text-primary);
+    }
+    .gallery-tab.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.22));
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.18);
+    }
     .gallery-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
       gap: 20px;
     }
     .shot-card {
@@ -611,13 +632,15 @@
       cursor: zoom-in;
       transition: transform 0.2s ease, border-color 0.2s ease;
     }
+    .shot-card.hidden-shot { display: none; }
     .shot-card:hover { transform: translateY(-4px); border-color: var(--accent-cyan); }
     .shot-card img {
       width: 100%;
-      height: 220px;
+      aspect-ratio: 16 / 9;
       object-fit: cover;
       object-position: top center;
       background: #0b0e16;
+      display: block;
     }
     .shot-caption {
       padding: 14px 16px;
@@ -964,29 +987,92 @@
     <section id="capturas" style="background: rgba(16, 20, 32, 0.58); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">Interfaz Real</span>
-          <h2>Estética macOS Studio en PC, Android y Web</h2>
-          <p>Haz clic en cualquier captura para ampliarla. Temas Oscuro y Claro disponibles tanto en Windows como en móvil y navegador.</p>
+          <span class="section-tag">Interfaz Real v3.0.0</span>
+          <h2>Recorrido Completo: Servidor PC, Ventanas Pro y App Android</h2>
+          <p>Haz clic en cualquier captura para ampliarla en resolución completa. Filtra por categoría para explorar cada perfil, ventana emergente y panel Pro.</p>
         </div>
 
-        <div class="gallery-grid">
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/01_pc_server_dark.png', 'Editor PC — Tema Oscuro macOS Studio')">
-            <img src="./assets/screenshots/01_pc_server_dark.png" alt="Editor PC Stream Dock Pro en modo oscuro" loading="lazy" />
+        <div class="gallery-tabs" role="tablist" aria-label="Filtrar capturas">
+          <button type="button" class="gallery-tab active" onclick="filterGallery('all', this)">Todas (13)</button>
+          <button type="button" class="gallery-tab" onclick="filterGallery('pc-profiles', this)">Servidor PC y Perfiles (4)</button>
+          <button type="button" class="gallery-tab" onclick="filterGallery('pc-pro', this)">Ventanas y Funciones Pro (5)</button>
+          <button type="button" class="gallery-tab" onclick="filterGallery('android', this)">App Android (4)</button>
+        </div>
+
+        <div class="gallery-grid" id="galleryGrid">
+          <div class="shot-card" data-cat="pc-profiles" onclick="openLightbox('./assets/screenshots/01_pc_server_dark.png', 'Servidor PC v3.0 — Programas y juegos (5×4) en Modo Oscuro')">
+            <img src="./assets/screenshots/01_pc_server_dark.png" alt="Servidor PC Stream Dock Pro v3.0 en modo oscuro" loading="lazy" />
             <div class="shot-caption">
-              <strong>Editor de PC — Modo Oscuro</strong>
-              <span>Cuadrícula personalizable, dock de 3 barras de volumen e inspector de teclas.</span>
+              <strong>Servidor PC — Programas y Juegos (Oscuro)</strong>
+              <span>Cuadrícula 5×4 con iconos reales de juegos y apps + inspector Pro de Abrir app.</span>
             </div>
           </div>
 
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/02_pc_server_light.png', 'Editor PC — Tema Claro')">
-            <img src="./assets/screenshots/02_pc_server_light.png" alt="Editor PC Stream Dock Pro en modo claro" loading="lazy" />
+          <div class="shot-card" data-cat="pc-profiles" onclick="openLightbox('./assets/screenshots/02_pc_server_light.png', 'Servidor PC v3.0 — Perfil Multimedia (4×4) en Modo Claro')">
+            <img src="./assets/screenshots/02_pc_server_light.png" alt="Servidor PC Stream Dock Pro v3.0 en modo claro" loading="lazy" />
             <div class="shot-caption">
-              <strong>Editor de PC — Modo Claro</strong>
-              <span>Tipografía ClearType nítida, alto contraste y cambio de idioma en vivo.</span>
+              <strong>Servidor PC — Modo Claro + 3 Barras de Volumen</strong>
+              <span>Tema MacLight de alto contraste con Vol PC, Spotify y Voicemeeter simultáneos.</span>
             </div>
           </div>
 
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/03_android_panel_mac_dark.png', 'App Android — Estilo macOS Studio')">
+          <div class="shot-card" data-cat="pc-profiles" onclick="openLightbox('./assets/screenshots/09_pc_perfil_multimedia.png', 'Perfil Multimedia (4×4) con 3 barras de volumen activas')">
+            <img src="./assets/screenshots/09_pc_perfil_multimedia.png" alt="Perfil Multimedia 4x4 con 3 barras de volumen" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Perfil Multimedia — 3 Faders Simultáneos</strong>
+              <span>Control dedicado de Spotify, audio PC y pista Voicemeeter (Mic/VAIO/A1/B1) en vivo.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-profiles" onclick="openLightbox('./assets/screenshots/10_pc_perfil_stream_obs.png', 'Perfil Stream (4×4) conectado a OBS Studio WebSocket v5')">
+            <img src="./assets/screenshots/10_pc_perfil_stream_obs.png" alt="Perfil Stream 4x4 conectado a OBS Studio" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Perfil Stream — OBS Studio WebSocket v5</strong>
+              <span>Escaneo instantáneo de escenas, fuentes y mezclador OBS con estado LIVE en verde.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-pro" onclick="openLightbox('./assets/screenshots/11_pc_ventana_flotante.png', 'Deck Flotante Virtual siempre visible sobre tu escritorio')">
+            <img src="./assets/screenshots/11_pc_ventana_flotante.png" alt="Ventana emergente Deck Flotante Virtual" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Deck Flotante Virtual (Ctrl+Alt+Space)</strong>
+              <span>Mini consola siempre encima de juegos o apps sin necesitar un segundo dispositivo.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-pro" onclick="openLightbox('./assets/screenshots/12_pc_ventana_web_pin.png', 'Ventana Acceso Web LAN — PIN Permanente de 6 dígitos')">
+            <img src="./assets/screenshots/12_pc_ventana_web_pin.png" alt="Ventana emergente Acceso Web LAN con PIN de 6 dígitos" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Ventana Acceso Web LAN + PIN Permanente</strong>
+              <span>URL local, PIN fijo de 6 dígitos, Dispositivo Web dedicado y revocación en 1 clic.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-pro" onclick="openLightbox('./assets/screenshots/13_pc_ventana_nuevo_perfil.png', 'Creador de Perfiles — Cuadrículas 1×1 hasta 8×8 con vista previa')">
+            <img src="./assets/screenshots/13_pc_ventana_nuevo_perfil.png" alt="Ventana Nuevo Perfil con cuadrículas personalizables 1x1 a 8x8" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Creador de Perfiles (1×1 hasta 8×8)</strong>
+              <span>Presets rápidos (2×3 a 5×6), filas/columnas libres y vista previa en vivo.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-pro" onclick="openLightbox('./assets/screenshots/14_pc_abrir_app_pro.png', 'Abrir app Pro — Proceso real, selector Abierto, Acción Secundaria y Doble Toque')">
+            <img src="./assets/screenshots/14_pc_abrir_app_pro.png" alt="Inspector Abrir app con Proceso Real, selector Abierto y Acciones Secundarias" loading="lazy" />
+            <div class="shot-caption">
+              <strong>Abrir App Pro — Juegos, Launchers y Anti-Cheat</strong>
+              <span>Proceso real detectado (Fortnite), selector 🎯 Abierto, Pulsación Larga y Doble Toque.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="pc-pro" onclick="openLightbox('./assets/screenshots/15_pc_atajos_windows.png', 'Catálogo de 104 Atajos de Windows + Comportamiento y Apariencia')">
+            <img src="./assets/screenshots/15_pc_atajos_windows.png" alt="Inspector Atajo con catálogo de 104 atajos de Windows y comportamiento" loading="lazy" />
+            <div class="shot-caption">
+              <strong>104 Atajos de Windows + Comportamiento Pro</strong>
+              <span>Grabador en vivo, catálogo buscable, Confirmar 1,2 s, Push-to-Talk y Toggle 2 estados.</span>
+            </div>
+          </div>
+
+          <div class="shot-card" data-cat="android" onclick="openLightbox('./assets/screenshots/03_android_panel_mac_dark.png', 'App Android — Estilo macOS Studio')">
             <img src="./assets/screenshots/03_android_panel_mac_dark.png" alt="App Android Panel Deck" loading="lazy" />
             <div class="shot-caption">
               <strong>App Android — Panel Deck</strong>
@@ -994,7 +1080,7 @@
             </div>
           </div>
 
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/04_android_monitor_pc.png', 'Monitor PC en Tiempo Real')">
+          <div class="shot-card" data-cat="android" onclick="openLightbox('./assets/screenshots/04_android_monitor_pc.png', 'Monitor PC en Tiempo Real')">
             <img src="./assets/screenshots/04_android_monitor_pc.png" alt="Monitor PC con CPU GPU RAM y red" loading="lazy" />
             <div class="shot-caption">
               <strong>Monitor PC por Marca (App y Web)</strong>
@@ -1002,7 +1088,7 @@
             </div>
           </div>
 
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/05_android_tareas.png', 'Administrador de Tareas Remoto')">
+          <div class="shot-card" data-cat="android" onclick="openLightbox('./assets/screenshots/05_android_tareas.png', 'Administrador de Tareas Remoto')">
             <img src="./assets/screenshots/05_android_tareas.png" alt="Administrador de Tareas de Windows en Android" loading="lazy" />
             <div class="shot-caption">
               <strong>Administrador de Tareas Remoto</strong>
@@ -1010,7 +1096,7 @@
             </div>
           </div>
 
-          <div class="shot-card" onclick="openLightbox('./assets/screenshots/07_android_panel_zen_dark.png', 'App Android — Estilo Graphite Zen')">
+          <div class="shot-card" data-cat="android" onclick="openLightbox('./assets/screenshots/07_android_panel_zen_dark.png', 'App Android — Estilo Graphite Zen')">
             <img src="./assets/screenshots/07_android_panel_zen_dark.png" alt="App Android estilo Graphite Zen" loading="lazy" />
             <div class="shot-caption">
               <strong>Estilo Graphite Zen &amp; Pantalla Completa</strong>
@@ -1375,6 +1461,15 @@
       });
       track.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e.clientY); });
       track.addEventListener('pointerup', () => { dragging = false; });
+    }
+
+    function filterGallery(cat, btn) {
+      document.querySelectorAll('.gallery-tab').forEach((t) => t.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('#galleryGrid .shot-card').forEach((card) => {
+        const show = cat === 'all' || card.dataset.cat === cat;
+        card.classList.toggle('hidden-shot', !show);
+      });
     }
 
     function openLightbox(src, alt) {
