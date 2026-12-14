@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [WorkspaceEntity::class, ProfileEntity::class, ButtonEntity::class],
-    version = 5,
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +31,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN showVoicemeeterVolumeDock INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profiles ADD COLUMN voicemeeterDockTarget TEXT NOT NULL DEFAULT 'STRIP0'")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN pinnedRowEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profiles ADD COLUMN autoReturnSeconds INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profiles ADD COLUMN autoReturnProfileId TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN doubleTapActionType TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN doubleTapActionValue TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN toggleStateEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN toggleLabel TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN toggleColor TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN toggleIcon TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN toggleActionValue TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN colSpan INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN rowSpan INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN liveWidget TEXT")
+                db.execSQL("ALTER TABLE buttons ADD COLUMN folderAutoReturnSec INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -38,7 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "stream_dock_database",
                 )
-                    .addMigrations(MIGRATION_4_5)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance

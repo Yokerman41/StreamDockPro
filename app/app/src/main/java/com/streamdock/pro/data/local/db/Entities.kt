@@ -38,6 +38,11 @@ data class ProfileEntity(
     val gridCols: Int,
     val showPcVolumeDock: Boolean = false,
     val showSpotifyVolumeDock: Boolean = false,
+    val showVoicemeeterVolumeDock: Boolean = false,
+    val voicemeeterDockTarget: String = "STRIP0",
+    val pinnedRowEnabled: Boolean = false,
+    val autoReturnSeconds: Int = 0,
+    val autoReturnProfileId: String? = null,
 )
 
 @Entity(
@@ -68,5 +73,16 @@ data class ButtonEntity(
     val isPushToTalk: Boolean = false,
     val longPressActionType: String? = null,
     val longPressActionValue: String? = null,
+    val doubleTapActionType: String? = null,
+    val doubleTapActionValue: String? = null,
+    val toggleStateEnabled: Boolean = false,
+    val toggleLabel: String? = null,
+    val toggleColor: String? = null,
+    val toggleIcon: String? = null,
+    val toggleActionValue: String? = null,
+    val colSpan: Int = 1,
+    val rowSpan: Int = 1,
+    val liveWidget: String? = null,
+    val folderAutoReturnSec: Int = 0,
     val macroStepsJson: String? = null,
 )

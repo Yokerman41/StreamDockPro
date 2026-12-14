@@ -149,3 +149,36 @@ Tanto en el panel derecho del **Editor de PC (`MainWindow.xaml`)** como en el mo
   - Habilitados `isMinifyEnabled = true` e `isShrinkResources = true` en `release` con reglas ProGuard/R8 mínimas para Gson y OkHttp.
   - Verificación completa con `testDebugUnitTest` (incluyendo pruebas de compatibilidad para `audio_state`, `voicemeeter_state`, `set_active_profile`, `auth_required` y PIN) y `assembleRelease` sin errores de `lintVitalRelease`, logrando un `app-release.apk` compacto de **1.43 MB**.
 
+---
+
+## 10. Evolución v2.1.0+: Estilos Visuales (Claro/Oscuro), Monitor PC, Dock Voicemeeter y Corrección OBS/TikTok
+- **Selector de Estilos de Interfaz con Soporte Claro y Oscuro (`AppearanceTheme.kt`, `Theme.kt`, `ConnectionSettingsManager.kt`, `ConfigurationScreen.kt`)**:
+  - Implementación de alternativas visuales seleccionables desde Configuración con persistencia local y modo **Claro / Oscuro** adaptable a todas las pantallas (`CommandHeader.kt`, `BottomNavBar.kt`, `ButtonTile.kt`, `GridScreen.kt`, `MainScreen.kt`, `OBSScreen.kt`, `ApplicationsScreen.kt`, `SystemMonitorScreen.kt`, `TaskManagerScreen.kt`).
+- **Monitor PC por Marca e Iconos en Tareas (`SystemMonitorScreen.kt`, `TaskManagerScreen.kt`)**:
+  - Telemetría en tiempo real de CPU, GPU, temperaturas y RAM con estilizado acorde a la marca detectada, además de iconos reales de procesos en la pantalla de Tareas.
+- **Barra Deslizante Vertical de Voicemeeter en el Perfil (`GridScreen.kt`, `Entities.kt`, `AppDatabase.kt`, `WorkspaceModels.kt`, `ProtocolModels.kt`, `StreamDockRepository.kt`, `StreamDockViewModel.kt`, `MainActivity.kt`, `MainScreen.kt`)**:
+  - Soporte completo para activar/desactivar la barra deslizante de **Voicemeeter** junto a las de PC y Spotify en cada perfil, con persistencia en Room, sincronización bidireccional con PC/Rust y pruebas actualizadas en `ProtocolCompatibilityTest.kt`.
+- **Corrección de Botones de OBS Studio y TikTok LIVE Studio (`StreamDockViewModel.kt`, `MainScreen.kt`, `GridScreen.kt`, `OBSScreen.kt`)**:
+  - Corregido el despacho de acciones para que los botones de **OBS Studio** no disparen controles multimedia/Spotify por error y los botones de **TikTok LIVE Studio** respondan correctamente desde la app Android.
+- **Documentación y Manual Ilustrado (`MANUAL_USUARIO.md`, `manual.html`)**:
+  - Generación del manual completo de uso con capturas reales de todas las pantallas de la app Android y del servidor PC (`assets/screenshots/`).
+
+---
+
+## 11. Suite v3.0: Mezclador WASAPI, Live Tally & Widgets, Key Logic Pro, Dial Rotatorio Virtual y QR
+- **Protocolo y Persistencia Room v7 (`ProtocolModels.kt`, `WorkspaceModels.kt`, `Entities.kt`, `AppDatabase.kt`, `StreamDockRepository.kt`)**:
+  - Nuevos DTOs `AudioMixerState`, `AudioSessionItem`, `AudioOutputDevice`, `LiveStateSnapshot`, `ObsLiveStatus` y `NowPlayingInfo`.
+  - Migración automática `MIGRATION_6_7` añadiendo soporte para doble toque, toggle de 2 estados, celdas multi-columna (`col_span`/`row_span`), widgets en vivo (`live_widget`), fila fijada y auto-retorno de perfil.
+- **Mezclador de Audio Windows por App (`ApplicationsScreen.kt`)**:
+  - Tarjeta `WindowsAudioMixerCard` con selector de dispositivo de salida predeterminado, silenciado rápido de micrófono y sliders por aplicación con medidor VU pico en tiempo real.
+- **Cuadrícula Inteligente, Live Tally y Dial Rotatorio (`ButtonTile.kt`, `GridScreen.kt`, `RotaryDialOverlay.kt`, `StreamDockViewModel.kt`)**:
+  - Indicadores en vivo (OBS LIVE/REC/escena, Mic silenciado) y lectura dinámica en botones (`CLOCK`, `STREAM_TIMER`, `NOW_PLAYING`, `CPU_GPU`, `OBS_STATS`, `DIAL_VOLUME`, `DIAL_SCRUB`).
+  - Soporte de **Doble Toque**, **Toggle visual de 2 estados**, celdas anchas (`GridItemSpan`), swipe entre páginas con **Auto-Retorno** y **Dial Rotatorio Virtual** con vibración háptica (`RotaryDialOverlay.kt`).
+- **Emparejamiento y Editor Expandido (`ConfigurationScreen.kt`, `ButtonConfigDialog.kt`, `build.gradle.kts`)**:
+  - Catálogo buscable de **104 atajos oficiales de Windows**, categoría **`🌐 Abrir URL`**, Soundboard, Mezclador WASAPI, controles Pro (Doble Toque, Toggle 2 Estados, Celdas multi-columna) y eliminación del código QR para simplificar la app y reducir el APK.
+- **Sincronización de Cuadrículas Personalizadas (`1×1` a `8×8`) y Lanzamiento `v3.0.0` (`StreamDockRepository.kt`, `build.gradle.kts`)**:
+  - Corregido `parseWorkspace` / `pruneReplacedProfiles` para respetar `grid_rows` y `grid_cols` enviados por el servidor PC sin sobrescribirlos con valores previos de Room.
+  - Versión actualizada a **`v3.0.0`** (`versionCode = 4`), verificada con `testDebugUnitTest` y `assembleRelease`, generando `dist/Android/StreamDockPro.apk` compacto de **1.61 MB** (R8 + resource shrinking).
+
+
+

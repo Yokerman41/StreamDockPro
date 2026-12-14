@@ -40,7 +40,14 @@ class StreamDockViewModel(
     val tiktokState = repository.tiktokState
     val systemMetrics = repository.systemMetrics
     val systemMetricsHistory = repository.systemMetricsHistory
+    val audioMixerState = repository.audioMixerState
+    val liveState = repository.liveState
     val actionResult = repository.actionResult
+
+    private val _toggleStates = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val toggleStates: StateFlow<Map<String, Boolean>> = _toggleStates.asStateFlow()
+
+    private var autoReturnJob: Job? = null
 
     private val _panelNavigationEvent = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val panelNavigationEvent: SharedFlow<String> = _panelNavigationEvent.asSharedFlow()
@@ -219,6 +226,19 @@ class StreamDockViewModel(
     }
 
     fun triggerTikTokAction(actionValue: String) {
+        if (connectionState.value != WebSocketClient.ConnectionState.CONNECTED) {
+            repository.emitLocalActionResult(
+                ActionResultEvent(
+                    ok = false,
+                    position = null,
+                    profileId = "quick_action",
+                    actionType = ACTION_TIKTOK_LIVE_STUDIO,
+                    actionValue = actionValue,
+                    message = stringsFor(_appLanguage.value).offlineActionError,
+                ),
+            )
+            return
+        }
         repository.sendAction(
             profileId = "quick_action",
             position = 0,
@@ -228,6 +248,19 @@ class StreamDockViewModel(
     }
 
     fun switchToScene(sceneName: String) {
+        if (connectionState.value != WebSocketClient.ConnectionState.CONNECTED) {
+            repository.emitLocalActionResult(
+                ActionResultEvent(
+                    ok = false,
+                    position = null,
+                    profileId = "quick_action",
+                    actionType = ACTION_OBS_SCENE_SWITCH,
+                    actionValue = sceneName,
+                    message = stringsFor(_appLanguage.value).offlineActionError,
+                ),
+            )
+            return
+        }
         repository.sendAction(
             profileId = "quick_action",
             position = 0,
@@ -376,6 +409,14 @@ class StreamDockViewModel(
         repository.toggleProfileVolumeDock(profileId, isPc)
     }
 
+    fun toggleProfileVoicemeeterDock(profileId: String) {
+        repository.toggleProfileVoicemeeterDock(profileId)
+    }
+
+    fun cycleProfileVoicemeeterDockTarget(profileId: String) {
+        repository.cycleProfileVoicemeeterDockTarget(profileId)
+    }
+
     fun deleteButton(profileId: String, position: Int) {
         repository.deleteButton(profileId, position)
     }
@@ -398,18 +439,24 @@ class StreamDockViewModel(
         }
     }
 
-    fun onButtonPress(position: Int) {
+    fun onButtonPress(profileId: String, position: Int) {
         val currentWorkspace = workspace.value ?: return
-        val activeProfileId = currentWorkspace.activeProfileId
+        val targetProfileId = profileId.ifBlank { currentWorkspace.activeProfileId }
 
-        // Buscar la configuración real del botón en el perfil activo
+        if (targetProfileId != currentWorkspace.activeProfileId &&
+            currentWorkspace.profiles.any { it.id == targetProfileId }
+        ) {
+            selectPage(targetProfileId)
+        }
+
+        // Buscar la configuración real del botón en la página visible pulsada (nunca en otra página desincronizada)
         val button = currentWorkspace.buttons.find {
-            it.profileId == activeProfileId && it.position == position
+            it.profileId == targetProfileId && it.position == position
         } ?: return
 
         executeActionForButton(
             workspace = currentWorkspace,
-            profileId = activeProfileId,
+            profileId = targetProfileId,
             position = position,
             actionType = button.actionType,
             actionValue = button.actionValue,
@@ -418,16 +465,23 @@ class StreamDockViewModel(
         )
     }
 
-    fun onButtonPushToTalk(position: Int, isDown: Boolean) {
+    fun onButtonPushToTalk(profileId: String, position: Int, isDown: Boolean) {
         val currentWorkspace = workspace.value ?: return
-        val activeProfileId = currentWorkspace.activeProfileId
+        val targetProfileId = profileId.ifBlank { currentWorkspace.activeProfileId }
+
+        if (targetProfileId != currentWorkspace.activeProfileId &&
+            currentWorkspace.profiles.any { it.id == targetProfileId }
+        ) {
+            selectPage(targetProfileId)
+        }
+
         val button = currentWorkspace.buttons.find {
-            it.profileId == activeProfileId && it.position == position
+            it.profileId == targetProfileId && it.position == position
         } ?: return
 
         executeActionForButton(
             workspace = currentWorkspace,
-            profileId = activeProfileId,
+            profileId = targetProfileId,
             position = position,
             actionType = button.actionType,
             actionValue = button.actionValue,
@@ -436,11 +490,18 @@ class StreamDockViewModel(
         )
     }
 
-    fun onButtonLongPressAction(position: Int) {
+    fun onButtonLongPressAction(profileId: String, position: Int) {
         val currentWorkspace = workspace.value ?: return
-        val activeProfileId = currentWorkspace.activeProfileId
+        val targetProfileId = profileId.ifBlank { currentWorkspace.activeProfileId }
+
+        if (targetProfileId != currentWorkspace.activeProfileId &&
+            currentWorkspace.profiles.any { it.id == targetProfileId }
+        ) {
+            selectPage(targetProfileId)
+        }
+
         val button = currentWorkspace.buttons.find {
-            it.profileId == activeProfileId && it.position == position
+            it.profileId == targetProfileId && it.position == position
         } ?: return
 
         val secType = button.longPressActionType?.takeIf { it.isNotBlank() && it != ACTION_NONE } ?: return
@@ -448,7 +509,7 @@ class StreamDockViewModel(
 
         executeActionForButton(
             workspace = currentWorkspace,
-            profileId = activeProfileId,
+            profileId = targetProfileId,
             position = position,
             actionType = secType,
             actionValue = secVal,
@@ -505,6 +566,80 @@ class StreamDockViewModel(
                 )
             }
         }
+    }
+
+    // ==========================================
+    // v3.0: Audio Mixer, Live State, Key Logic Pro, Swipe & QR Pairing
+    // ==========================================
+    fun requestAudioMixer() = repository.requestAudioMixer()
+    fun setAppVolume(processName: String, volumePercent: Int) = repository.setAppVolume(processName, volumePercent)
+    fun toggleAppMute(processName: String) = repository.toggleAppMute(processName)
+    fun toggleMicMute() = repository.toggleMicMute()
+    fun setMicVolume(volumePercent: Int) = repository.setMicVolume(volumePercent)
+    fun setAudioOutput(deviceId: String) = repository.setAudioOutput(deviceId)
+    fun cycleAudioOutput() = repository.cycleAudioOutput()
+    fun requestLiveState() = repository.requestLiveState()
+
+    fun switchPageByDelta(delta: Int) {
+        val ws = workspace.value ?: return
+        if (ws.profiles.size <= 1) return
+        val idx = ws.profiles.indexOfFirst { it.id == ws.activeProfileId }.coerceAtLeast(0)
+        val nextIdx = (idx + delta + ws.profiles.size) % ws.profiles.size
+        selectPageWithAutoReturn(ws.profiles[nextIdx].id)
+    }
+
+    fun selectPageWithAutoReturn(profileId: String) {
+        selectPage(profileId)
+        autoReturnJob?.cancel()
+        val prof = workspace.value?.profiles?.find { it.id == profileId } ?: return
+        val returnSec = prof.autoReturnSeconds
+        val returnTarget = prof.autoReturnProfileId
+        if (returnSec > 0 && !returnTarget.isNullOrBlank() && returnTarget != profileId) {
+            autoReturnJob = viewModelScope.launch {
+                delay(returnSec * 1000L)
+                selectPage(returnTarget)
+            }
+        }
+    }
+
+    fun triggerButtonToggleOrAction(button: ButtonModel) {
+        val ws = workspace.value ?: return
+        if (button.toggleStateEnabled) {
+            val key = "${button.profileId}:${button.position}"
+            val next = !(_toggleStates.value[key] ?: false)
+            _toggleStates.value = _toggleStates.value + (key to next)
+            val valToSend = if (next && !button.toggleActionValue.isNullOrBlank()) {
+                button.toggleActionValue
+            } else {
+                button.actionValue
+            }
+            executeActionForButton(
+                workspace = ws,
+                profileId = button.profileId,
+                position = button.position,
+                actionType = button.actionType,
+                actionValue = valToSend,
+                event = null,
+                macroSteps = button.macroSteps.takeIf { it.isNotEmpty() },
+            )
+        } else {
+            onButtonPress(button.profileId, button.position)
+        }
+    }
+
+    fun triggerButtonDoubleTap(button: ButtonModel): Boolean {
+        val ws = workspace.value ?: return false
+        val dtType = button.doubleTapActionType?.takeIf { it.isNotBlank() } ?: return false
+        executeActionForButton(
+            workspace = ws,
+            profileId = button.profileId,
+            position = button.position,
+            actionType = dtType,
+            actionValue = button.doubleTapActionValue.orEmpty(),
+            event = null,
+            macroSteps = null,
+        )
+        return true
     }
 
     private fun emptyButton(profileId: String, position: Int) = ButtonModel(

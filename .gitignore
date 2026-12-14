@@ -22,3 +22,5 @@ app/local.properties
 dist/tmp_publish/
 dist/StreamDockPro-PC/
 dist/Android/StreamDockPro-debug.apk
+dist/*.pdb
+dist/pc-companion-rust.exe

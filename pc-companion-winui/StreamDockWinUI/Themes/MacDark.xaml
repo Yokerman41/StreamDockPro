@@ -23,8 +23,8 @@
 
     <!-- Typography -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F5F7"/>
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#98989F"/>
-    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#686870"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B4B4BC"/>
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#8E8E98"/>
     <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFF"/>
 
     <!-- Apple System Colors (Dark Vibrancy) -->

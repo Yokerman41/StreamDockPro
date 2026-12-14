@@ -4,8 +4,10 @@
     <!-- Topbar -->
     <sys:String x:Key="Str_Copy">Copy</sys:String>
     <sys:String x:Key="Str_AutoProfile">Auto-Profile</sys:String>
-    <sys:String x:Key="Str_StartWithWindows">Start Windows</sys:String>
+    <sys:String x:Key="Str_StartWithWindows">Start with Windows</sys:String>
     <sys:String x:Key="Str_Tray">Tray</sys:String>
+    <sys:String x:Key="Str_NoDevicesConnected">No devices</sys:String>
+    <sys:String x:Key="Str_NoDevicesStatus">No connected devices. Waiting for Android app connection…</sys:String>
     <sys:String x:Key="Str_TooltipCopyIp">Copy local IP to connect from the Android app</sys:String>
     <sys:String x:Key="Str_TooltipAutoProfile">Automatically switches your phone page based on the active PC app or game</sys:String>
     <sys:String x:Key="Str_TooltipStartWithWindows">Enable or disable automatic background startup with Windows</sys:String>

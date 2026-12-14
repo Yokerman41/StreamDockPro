@@ -73,7 +73,8 @@ private fun localizedCategoryTitle(id: String, s: AppStrings): String = when (id
     "KEYBOARD_HOTKEY" -> s.catHotkey
     "NAVIGATE" -> s.catNavigate
     "SYSTEM_COMMAND" -> s.catSystem
-    "MULTI_ACTION" -> s.catMultiAction
+    "SOUNDBOARD" -> "🔊 Soundboard"
+    "OPEN_URL" -> "🌐 Abrir URL"
     else -> id
 }
 
@@ -93,18 +94,156 @@ private data class ActionPreset(
     val defaultColor: String,
 )
 
+private data class WindowsHotkeyEntry(
+    val group: String,
+    val preset: ActionPreset,
+)
+
+private val windowsHotkeyGroups = listOf(
+    "Todos",
+    "Edición",
+    "Ventanas",
+    "Sistema",
+    "Capturas",
+    "Navegador",
+    "Archivos",
+    "Accesibilidad",
+)
+
+private val windowsHotkeyCatalog: List<WindowsHotkeyEntry> = listOf(
+    // Edición y Portapapeles
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+C", "📋 Copiar", "Ctrl + C", "keyboard", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+X", "✂️ Cortar", "Ctrl + X", "keyboard", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+V", "📥 Pegar", "Ctrl + V", "keyboard", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+V", "📝 Pegar sin formato", "Ctrl + Shift + V", "keyboard", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "WIN+V", "📑 Historial portapapeles", "Win + V", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+Z", "↩️ Deshacer", "Ctrl + Z", "prev", "#475569")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+Y", "↪️ Rehacer", "Ctrl + Y", "next", "#475569")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+A", "☑️ Seleccionar todo", "Ctrl + A", "keyboard", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+S", "💾 Guardar", "Ctrl + S", "apps", "#0D9488")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+S", "💾 Guardar como", "Ctrl + Shift + S", "apps", "#0F766E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+P", "🖨️ Imprimir", "Ctrl + P", "keyboard", "#475569")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+F", "🔍 Buscar", "Ctrl + F", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+H", "🔁 Reemplazar", "Ctrl + H", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+N", "📄 Nuevo", "Ctrl + N", "apps", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "CTRL+O", "📂 Abrir archivo", "Ctrl + O", "folder", "#34495E")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "DELETE", "🗑️ Eliminar", "Supr (Del)", "error", "#DC2626")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "SHIFT+DELETE", "⚠️ Eliminar perm.", "Shift + Supr", "error", "#B91C1C")),
+    WindowsHotkeyEntry("Edición", ActionPreset("KEYBOARD_HOTKEY", "F2", "✏️ Renombrar", "F2", "keyboard", "#475569")),
+
+    // Ventanas y Escritorios Virtuales
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "ALT+TAB", "🔄 Cambiar ventana", "Alt + Tab", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+TAB", "🪟 Vista de tareas", "Win + Tab", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "ALT+F4", "❌ Cerrar app", "Alt + F4", "error", "#DC2626")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "ALT+ESC", "🔀 Alternar ventanas", "Alt + Esc", "apps", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "ALT+SPACE", "☰ Menú ventana", "Alt + Espacio", "apps", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+D", "🖥️ Mostrar escritorio", "Win + D", "computer", "#0284C7")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+M", "➖ Minimizar todas", "Win + M", "computer", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+M", "🔼 Restaurar todas", "Win + Shift + M", "computer", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+HOME", "🏠 Minimizar otras", "Win + Inicio", "computer", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+COMMA", "👁️ Vistazo escritorio", "Win + ,", "computer", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+LEFT", "⬅️ Acoplar izquierda", "Win + ⬅️", "prev", "#0284C7")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+RIGHT", "➡️ Acoplar derecha", "Win + ➡️", "next", "#0284C7")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+UP", "⬆️ Maximizar", "Win + ⬆️", "apps", "#16A34A")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+DOWN", "⬇️ Restaurar/Min.", "Win + ⬇️", "apps", "#475569")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+Z", "⊞ Diseños Snap", "Win + Z", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+LEFT", "🖥️ Monitor izq.", "Win + Shift + ⬅️", "computer", "#4F46E5")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+RIGHT", "🖥️ Monitor der.", "Win + Shift + ➡️", "computer", "#4F46E5")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+D", "➕ Nuevo escritorio", "Win + Ctrl + D", "apps", "#7C3AED")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+LEFT", "◀️ Escritorio ant.", "Win + Ctrl + ⬅️", "prev", "#7C3AED")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+RIGHT", "▶️ Escritorio sig.", "Win + Ctrl + ➡️", "next", "#7C3AED")),
+    WindowsHotkeyEntry("Ventanas", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+F4", "❎ Cerrar escritorio", "Win + Ctrl + F4", "error", "#DC2626")),
+
+    // Sistema y Herramientas Windows
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN", "⊞ Menú Inicio", "Win", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+S", "🔎 Buscar Windows", "Win + S", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+E", "📁 Explorador", "Win + E", "folder", "#D97706")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+I", "⚙️ Configuración", "Win + I", "apps", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+R", "▶️ Ejecutar (Run)", "Win + R", "terminal", "#0284C7")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+X", "🛠️ Menú avanzado", "Win + X", "apps", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+L", "🔒 Bloquear PC", "Win + L", "lock", "#DC2626")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+A", "⚡ Config. rápida", "Win + A", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+N", "🔔 Notificaciones", "Win + N", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+W", "📰 Panel Widgets", "Win + W", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+C", "✨ Copilot / Chat", "Win + C", "star", "#7C3AED")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+K", "📡 Transmitir Cast", "Win + K", "tv", "#0284C7")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+P", "📽️ Proyectar", "Win + P", "tv", "#0284C7")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+B", "🔽 Bandeja sistema", "Win + B", "apps", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+T", "📌 Barra tareas", "Win + T", "apps", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+PAUSE", "ℹ️ Info sistema", "Win + Pause", "computer", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+ESC", "📊 Admin. tareas", "Ctrl + Shift + Esc", "computer", "#DC2626")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+PERIOD", "😀 Panel Emojis", "Win + .", "star", "#EA580C")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+H", "🎙️ Dictado voz", "Win + H", "mic", "#7C3AED")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+SPACE", "🌐 Idioma teclado", "Win + Espacio", "keyboard", "#475569")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+SHIFT+B", "🎮 Reiniciar GPU", "Win+Ctrl+Shift+B", "computer", "#DC2626")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+1", "1️⃣ App 1 barra", "Win + 1", "apps", "#34495E")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+2", "2️⃣ App 2 barra", "Win + 2", "apps", "#34495E")),
+    WindowsHotkeyEntry("Sistema", ActionPreset("KEYBOARD_HOTKEY", "WIN+3", "3️⃣ App 3 barra", "Win + 3", "apps", "#34495E")),
+
+    // Capturas, Grabación y Juegos
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+S", "✂️ Recorte pantalla", "Win + Shift + S", "computer", "#2563EB")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "PRINTSCREEN", "📸 Captura pantalla", "Impr Pant", "computer", "#0284C7")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "WIN+PRINTSCREEN", "🖼️ Guardar captura", "Win + Impr Pant", "computer", "#16A34A")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "ALT+PRINTSCREEN", "📷 Captura ventana", "Alt + Impr Pant", "computer", "#0284C7")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "WIN+G", "🎮 Xbox Game Bar", "Win + G", "apps", "#16A34A")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "WIN+ALT+R", "⏺️ Grabar pantalla", "Win + Alt + R", "record", "#DC2626")),
+    WindowsHotkeyEntry("Capturas", ActionPreset("KEYBOARD_HOTKEY", "WIN+ALT+PRINTSCREEN", "🕹️ Captura juego", "Win+Alt+ImprPant", "computer", "#16A34A")),
+
+    // Navegador y Pestañas
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+T", "➕ Nueva pestaña", "Ctrl + T", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+W", "✖️ Cerrar pestaña", "Ctrl + W", "error", "#DC2626")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+T", "↩️ Reabrir pestaña", "Ctrl + Shift + T", "prev", "#0284C7")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+TAB", "⏭️ Pestaña sig.", "Ctrl + Tab", "next", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+TAB", "⏮️ Pestaña ant.", "Ctrl + Shift + Tab", "prev", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+N", "🕵️ Incógnito", "Ctrl + Shift + N", "lock", "#334155")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+L", "🌐 Barra URL", "Ctrl + L", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+R", "🔄 Recargar", "Ctrl + R", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+R", "⚡ Recarga forzada", "Ctrl + Shift + R", "apps", "#D97706")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "F5", "↻ Actualizar", "F5", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "F11", "⛶ Pantalla compl.", "F11", "tv", "#4F46E5")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+D", "⭐ Favorito", "Ctrl + D", "star", "#D97706")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+J", "⬇️ Descargas", "Ctrl + J", "folder", "#16A34A")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+PLUS", "🔎 Acercar zoom", "Ctrl + +", "apps", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+MINUS", "🔍 Alejar zoom", "Ctrl + -", "apps", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "CTRL+0", "🎯 Zoom 100%", "Ctrl + 0", "apps", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "ALT+LEFT", "◀️ Página atrás", "Alt + ⬅️", "prev", "#475569")),
+    WindowsHotkeyEntry("Navegador", ActionPreset("KEYBOARD_HOTKEY", "ALT+RIGHT", "▶️ Página adelante", "Alt + ➡️", "next", "#475569")),
+
+    // Explorador de Archivos
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+N", "📁 Nueva carpeta", "Ctrl + Shift + N", "folder", "#D97706")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "ALT+UP", "⬆️ Subir carpeta", "Alt + ⬆️", "folder", "#475569")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "ALT+ENTER", "ℹ️ Propiedades", "Alt + Enter", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "CTRL+E", "🔍 Buscar carpeta", "Ctrl + E", "folder", "#2563EB")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "F4", "📍 Barra ruta", "F4", "folder", "#475569")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "SHIFT+F10", "☰ Menú contextual", "Shift + F10", "apps", "#475569")),
+    WindowsHotkeyEntry("Archivos", ActionPreset("KEYBOARD_HOTKEY", "F1", "❓ Ayuda Windows", "F1", "apps", "#475569")),
+
+    // Accesibilidad y Comunicación
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+PLUS", "🔎 Lupa acercar", "Win + +", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+MINUS", "🔍 Lupa alejar", "Win + -", "apps", "#0284C7")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+ESC", "✖️ Cerrar Lupa", "Win + Esc", "apps", "#475569")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+U", "♿ Accesibilidad", "Win + U", "apps", "#2563EB")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+ENTER", "🗣️ Narrador", "Win + Ctrl + Enter", "vol_up", "#7C3AED")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+O", "⌨️ Teclado pantalla", "Win + Ctrl + O", "keyboard", "#475569")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+L", "💬 Subtítulos vivo", "Win + Ctrl + L", "apps", "#0D9488")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "WIN+CTRL+C", "🎨 Filtros color", "Win + Ctrl + C", "apps", "#9333EA")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+M", "🎙️ Mute Discord", "Ctrl + Shift + M", "mic_off", "#5865F2")),
+    WindowsHotkeyEntry("Accesibilidad", ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+D", "🎧 Deafen Discord", "Ctrl + Shift + D", "mute", "#4752C4")),
+)
+
 private val categoryTabs = listOf(
     ActionCategoryTab("QUICK_DECK", "⚡ Quick Deck", "NAVIGATE", Color(0xFF38BDF8)),
     ActionCategoryTab("OBS_LIVE", "🎥 OBS / LIVE", "OBS_SCENE_SWITCH", Color(0xFFFE2C55)),
     ActionCategoryTab("AUDIO_PC", "🎵 Audio PC", "MEDIA_CONTROL", Color(0xFFCBA6F7)),
     ActionCategoryTab("SPOTIFY", "🟢 Spotify", "MEDIA_CONTROL", Color(0xFF1DB954)),
     ActionCategoryTab("VOICEMEETER", "🎛️ Voicemeeter", "VOICEMEETER", Color(0xFFFFB86C)),
+    ActionCategoryTab("SOUNDBOARD", "🔊 Soundboard", "SOUNDBOARD", Color(0xFF9333EA)),
+    ActionCategoryTab("OPEN_URL", "🌐 Abrir URL", "OPEN_URL", Color(0xFF2563EB)),
     ActionCategoryTab("LAUNCH_APP", "🚀 Abrir App", "LAUNCH_APP", Color(0xFF89B4FA)),
     ActionCategoryTab("WINDOWS", "🪟 Ventanas", "LAUNCH_APP", Color(0xFF38BDF8)),
     ActionCategoryTab("KEYBOARD_HOTKEY", "⌨️ Atajo Teclado", "KEYBOARD_HOTKEY", Color(0xFFF9E2AF)),
     ActionCategoryTab("NAVIGATE", "📄 Ir a Página", "NAVIGATE", Color(0xFF818CF8)),
     ActionCategoryTab("SYSTEM_COMMAND", "⚙️ Sistema PC", "SYSTEM_COMMAND", Color(0xFFF38BA8)),
-    ActionCategoryTab("MULTI_ACTION", "⚡ Multi-Acción", "MULTI_ACTION", Color(0xFFA855F7)),
 )
 
 private val appPanelPresets = listOf(
@@ -193,6 +332,19 @@ private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
         ActionPreset("LAUNCH_APP", "WIN_CLOSE", "Cerrar Ventana", "Cierra ventana activa", "error", "#E74C3C"),
         ActionPreset("SYSTEM_COMMAND", "SHOW_DESKTOP", "Escritorio", "Minimiza todo (Win+D)", "computer", "#3498DB"),
     ),
+    "SOUNDBOARD" to listOf(
+        ActionPreset("SOUNDBOARD", "STOP_ALL", "🔇 Stop SFX", "Detener todos los efectos", "mute", "#DC2626"),
+        ActionPreset("SOUNDBOARD", "C:\\Sonidos\\aplausos.mp3|vol=85|mode=overlap", "👏 Aplausos", "Configura ruta .mp3/.wav", "vol_up", "#7C3AED"),
+        ActionPreset("SOUNDBOARD", "RANDOM:C:\\Sonidos|vol=85|mode=overlap", "🎲 Aleatorio", "Clip random de carpeta", "apps", "#9333EA"),
+    ),
+    "OPEN_URL" to listOf(
+        ActionPreset("OPEN_URL", "https://www.youtube.com", "▶️ YouTube", "Abrir YouTube en navegador", "play", "#DC2626"),
+        ActionPreset("OPEN_URL", "https://www.twitch.tv", "🟣 Twitch", "Abrir Twitch en navegador", "stream", "#9146FF"),
+        ActionPreset("OPEN_URL", "https://www.tiktok.com", "🎵 TikTok", "Abrir TikTok en navegador", "stream", "#FE2C55"),
+        ActionPreset("OPEN_URL", "https://www.google.com", "🔍 Google", "Abrir Google en navegador", "apps", "#2563EB"),
+        ActionPreset("OPEN_URL", "https://chatgpt.com", "💬 ChatGPT", "Abrir ChatGPT en navegador", "star", "#10A37F"),
+        ActionPreset("OPEN_URL", "https://web.whatsapp.com", "📱 WhatsApp", "Abrir WhatsApp Web", "apps", "#16A34A"),
+    ),
     "OBS_SCENE_SWITCH" to listOf(
         ActionPreset("OBS_SCENE_SWITCH", "START_STREAM", "Stream OBS", "Iniciar / Detener directo", "stream", "#2ECC71"),
         ActionPreset("OBS_SCENE_SWITCH", "START_RECORD", "Grabar OBS", "Iniciar / Detener grabación", "record", "#E74C3C"),
@@ -212,14 +364,6 @@ private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
         ActionPreset("TIKTOK_LIVE_STUDIO", "VOTE", "Encuesta", "Lanzar votación LIVE", "apps", "#10B981"),
         ActionPreset("TIKTOK_LIVE_STUDIO", "LIVE_GOAL", "Meta LIVE", "Objetivo de regalos", "stream", "#6366F1"),
         ActionPreset("TIKTOK_LIVE_STUDIO", "SOUND_EFFECT", "Efecto Sonido", "Efectos de sonido LIVE", "vol_up", "#EC4899"),
-    ),
-    "KEYBOARD_HOTKEY" to listOf(
-        ActionPreset("KEYBOARD_HOTKEY", "CTRL+SHIFT+M", "Mute Discord", "Ctrl + Shift + M", "mic_off", "#34495E"),
-        ActionPreset("KEYBOARD_HOTKEY", "WIN+SHIFT+S", "Captura", "Win + Shift + S", "computer", "#34495E"),
-        ActionPreset("KEYBOARD_HOTKEY", "CTRL+C", "Copiar", "Ctrl + C", "keyboard", "#34495E"),
-        ActionPreset("KEYBOARD_HOTKEY", "CTRL+V", "Pegar", "Ctrl + V", "keyboard", "#34495E"),
-        ActionPreset("KEYBOARD_HOTKEY", "ALT+TAB", "Cambiar App", "Alt + Tab", "apps", "#34495E"),
-        ActionPreset("KEYBOARD_HOTKEY", "ALT+F4", "Cerrar App", "Alt + F4", "error", "#E74C3C"),
     ),
     "SYSTEM_COMMAND" to listOf(
         ActionPreset("SYSTEM_COMMAND", "LOCK_WORKSTATION", "Bloquear PC", "Pantalla de bloqueo", "lock", "#E74C3C"),
@@ -242,7 +386,8 @@ private fun inferInitialCategory(actionType: String, actionValue: String): Strin
             actionValue.equals("PANEL:TIKTOK_LIVE", ignoreCase = true) ||
             actionValue.equals("PANEL:OBS_LIVE", ignoreCase = true)
         ) -> "OBS_LIVE"
-    actionType == "MULTI_ACTION" -> "MULTI_ACTION"
+    actionType == "SOUNDBOARD" -> "SOUNDBOARD"
+    actionType == "OPEN_URL" -> "OPEN_URL"
     actionType == "VOICEMEETER" ||
         actionValue.startsWith("VOICEMEETER_", ignoreCase = true) ||
         actionValue.startsWith("VM_", ignoreCase = true) ||
@@ -287,6 +432,13 @@ fun ButtonConfigDialog(
     var isPushToTalk by remember(button) { mutableStateOf(button.isPushToTalk) }
     var longPressType by remember(button) { mutableStateOf(button.longPressActionType.orEmpty()) }
     var longPressValue by remember(button) { mutableStateOf(button.longPressActionValue.orEmpty()) }
+    var doubleTapType by remember(button) { mutableStateOf(button.doubleTapActionType.orEmpty()) }
+    var doubleTapValue by remember(button) { mutableStateOf(button.doubleTapActionValue.orEmpty()) }
+    var toggleStateEnabled by remember(button) { mutableStateOf(button.toggleStateEnabled) }
+    var toggleLabel by remember(button) { mutableStateOf(button.toggleLabel.orEmpty()) }
+    var toggleColor by remember(button) { mutableStateOf(button.toggleColor.orEmpty()) }
+    var colSpan by remember(button) { mutableStateOf(button.colSpan.coerceIn(1, 2)) }
+    var liveWidget by remember(button) { mutableStateOf(button.liveWidget.orEmpty()) }
     var macroSteps by remember(button) { mutableStateOf(button.macroSteps) }
     var newStepType by remember { mutableStateOf("MEDIA_CONTROL") }
     var newStepValue by remember { mutableStateOf("") }
@@ -294,6 +446,8 @@ fun ButtonConfigDialog(
     var selectedCategory by remember(button) {
         mutableStateOf(inferInitialCategory(button.actionType, button.actionValue))
     }
+    var hotkeySearchQuery by remember { mutableStateOf("") }
+    var selectedHotkeyGroup by remember { mutableStateOf("Todos") }
     var obsLiveSubTab by remember(button) {
         mutableStateOf(
             if (button.actionType == "TIKTOK_LIVE_STUDIO" ||
@@ -398,7 +552,7 @@ fun ButtonConfigDialog(
                                                 .weight(1f)
                                                 .clickable {
                                                     selectedCategory = cat.id
-                                                    if (selectedType == "NONE" || selectedType.isBlank()) {
+                                                    if (selectedType == "NONE" || selectedType.isBlank() || cat.id == "OPEN_URL") {
                                                         selectedType = cat.protocolActionType
                                                     }
                                                 },
@@ -484,6 +638,123 @@ fun ButtonConfigDialog(
                                             }
                                         }
                                         repeat(presetCols - rowPresets.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Catálogo completo de Atajos de Teclado de Windows con buscador y filtro por grupo
+                        if (selectedCategory == "KEYBOARD_HOTKEY") {
+                            Text(
+                                text = "CATÁLOGO COMPLETO DE ATAJOS DE WINDOWS",
+                                color = Color(0xFF9499B0),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            StyledInput(
+                                value = hotkeySearchQuery,
+                                onValueChange = { hotkeySearchQuery = it },
+                                label = "Buscar atajo de Windows",
+                                placeholder = "Ej: captura, escritorio, copiar, pestaña, win+...",
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                windowsHotkeyGroups.forEach { group ->
+                                    val isGroupSelected = selectedHotkeyGroup == group
+                                    Surface(
+                                        color = if (isGroupSelected) Color(0xFF2563EB) else Color(0xFF161922),
+                                        shape = RoundedCornerShape(999.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isGroupSelected) Color(0xFF60A5FA) else Color(0xFF282D3E),
+                                        ),
+                                        modifier = Modifier.clickable { selectedHotkeyGroup = group },
+                                    ) {
+                                        Text(
+                                            text = group,
+                                            color = if (isGroupSelected) Color.White else Color(0xFFCDD6F4),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val filteredHotkeys = remember(selectedHotkeyGroup, hotkeySearchQuery) {
+                                val q = hotkeySearchQuery.trim()
+                                windowsHotkeyCatalog.filter { entry ->
+                                    val groupMatch = selectedHotkeyGroup == "Todos" || entry.group == selectedHotkeyGroup
+                                    val textMatch = q.isEmpty() ||
+                                        entry.preset.title.contains(q, ignoreCase = true) ||
+                                        entry.preset.subtitle.contains(q, ignoreCase = true) ||
+                                        entry.preset.value.contains(q, ignoreCase = true) ||
+                                        entry.group.contains(q, ignoreCase = true)
+                                    groupMatch && textMatch
+                                }
+                            }
+                            val chunkedHotkeys = remember(filteredHotkeys, presetCols) {
+                                filteredHotkeys.chunked(presetCols)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                chunkedHotkeys.forEach { rowEntries ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        rowEntries.forEach { entry ->
+                                            val preset = entry.preset
+                                            val isActionSelected = actionValue.equals(preset.value, ignoreCase = true)
+                                            Surface(
+                                                color = if (isActionSelected) Color(0xFF202A44) else Color(0xFF151822),
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(
+                                                    width = if (isActionSelected) 1.5.dp else 1.dp,
+                                                    color = if (isActionSelected) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable {
+                                                        selectedType = preset.protocolActionType
+                                                        actionValue = preset.value
+                                                        label = preset.title
+                                                        selectedIcon = preset.defaultIcon
+                                                        selectedColor = preset.defaultColor
+                                                        requireConfirmation = ButtonModel.isDestructiveAction(
+                                                            preset.protocolActionType,
+                                                            preset.value,
+                                                        )
+                                                    },
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                                    Text(
+                                                        text = preset.title,
+                                                        color = if (isActionSelected) Color(0xFF00E676) else Color.White,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = preset.subtitle,
+                                                        color = Color(0xFF9499B0),
+                                                        fontSize = 10.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        repeat(presetCols - rowEntries.size) {
                                             Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
@@ -1333,12 +1604,14 @@ fun ButtonConfigDialog(
                             value = actionValue,
                             onValueChange = {
                                 actionValue = it
-                                if (selectedType == "NONE" || selectedType.isBlank()) {
+                                if (selectedCategory == "OPEN_URL") {
+                                    selectedType = "OPEN_URL"
+                                } else if (selectedType == "NONE" || selectedType.isBlank()) {
                                     selectedType = categoryTabs.find { c -> c.id == selectedCategory }?.protocolActionType ?: "LAUNCH_APP"
                                 }
                             },
-                            label = s.dlgCommandAssigned,
-                            placeholder = s.dlgCommandPlaceholder,
+                            label = if (selectedCategory == "OPEN_URL") "Dirección web (URL)" else s.dlgCommandAssigned,
+                            placeholder = if (selectedCategory == "OPEN_URL") "https://www.youtube.com" else s.dlgCommandPlaceholder,
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -1569,6 +1842,67 @@ fun ButtonConfigDialog(
                                         placeholder = s.dlgCommandPlaceholder,
                                         label = if (longPressType.isBlank()) "—" else longPressType,
                                     )
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("⇄ Toggle 2 estados (ON / OFF)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Switch(checked = toggleStateEnabled, onCheckedChange = { toggleStateEnabled = it })
+                                    }
+                                    if (toggleStateEnabled) {
+                                        StyledInput(
+                                            value = toggleLabel,
+                                            onValueChange = { toggleLabel = it },
+                                            placeholder = "Etiqueta cuando está ON (ej. Activo)",
+                                            label = "Etiqueta ON",
+                                        )
+                                        StyledInput(
+                                            value = toggleColor,
+                                            onValueChange = { toggleColor = it },
+                                            placeholder = "Color hex ON (ej. #16A34A)",
+                                            label = "Color ON",
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    StyledInput(
+                                        value = doubleTapValue,
+                                        onValueChange = {
+                                            doubleTapValue = it
+                                            if (it.isNotBlank() && doubleTapType.isBlank()) {
+                                                doubleTapType = selectedType.takeIf { t -> t != "NONE" } ?: "MEDIA_CONTROL"
+                                            }
+                                        },
+                                        placeholder = "Valor opcional para Doble Toque",
+                                        label = "Doble Toque (2T)",
+                                    )
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("Tamaño:", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                                        listOf(1 to "1×1 Normal", 2 to "2×1 Ancho").forEach { (spanVal, spanLbl) ->
+                                            Surface(
+                                                color = if (colSpan == spanVal) Color(0xFF2563EB) else Color(0xFF1A1B26),
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.clickable { colSpan = spanVal },
+                                            ) {
+                                                Text(
+                                                    text = spanLbl,
+                                                    color = Color.White,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1630,11 +1964,26 @@ fun ButtonConfigDialog(
 
                         Button(
                             onClick = {
-                                val resolvedActionValue = if (selectedType == "MULTI_ACTION" && macroSteps.isNotEmpty()) {
-                                    GsonProvider.gson.toJson(macroSteps)
+                                val normalizedValue = if (selectedType == "OPEN_URL") {
+                                    val trimmed = actionValue.trim()
+                                    if (trimmed.isNotEmpty() &&
+                                        !trimmed.contains('|') &&
+                                        !trimmed.startsWith("http://", ignoreCase = true) &&
+                                        !trimmed.startsWith("https://", ignoreCase = true)
+                                    ) {
+                                        "https://$trimmed"
+                                    } else {
+                                        trimmed
+                                    }
                                 } else {
                                     actionValue
                                 }
+                                val resolvedActionValue = if (selectedType == "MULTI_ACTION" && macroSteps.isNotEmpty()) {
+                                    GsonProvider.gson.toJson(macroSteps)
+                                } else {
+                                    normalizedValue
+                                }
+                                val inferredWidget = liveWidget.trim().takeIf { it.isNotEmpty() }
                                 onSave(
                                     button.copy(
                                         label = label,
@@ -1646,6 +1995,13 @@ fun ButtonConfigDialog(
                                         isPushToTalk = isPushToTalk,
                                         longPressActionType = longPressType.trim().takeIf { it.isNotEmpty() && longPressValue.isNotBlank() },
                                         longPressActionValue = longPressValue.trim().takeIf { it.isNotEmpty() },
+                                        doubleTapActionType = doubleTapType.trim().takeIf { it.isNotEmpty() && doubleTapValue.isNotBlank() },
+                                        doubleTapActionValue = doubleTapValue.trim().takeIf { it.isNotEmpty() },
+                                        toggleStateEnabled = toggleStateEnabled,
+                                        toggleLabel = toggleLabel.trim().takeIf { it.isNotEmpty() },
+                                        toggleColor = toggleColor.trim().takeIf { it.isNotEmpty() },
+                                        colSpan = colSpan,
+                                        liveWidget = inferredWidget,
                                         macroSteps = if (selectedType == "MULTI_ACTION") macroSteps else emptyList(),
                                     ),
                                 )

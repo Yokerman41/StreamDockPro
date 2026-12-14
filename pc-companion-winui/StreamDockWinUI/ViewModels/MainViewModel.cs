@@ -34,10 +34,12 @@ namespace StreamDockWinUI.ViewModels
         private readonly WebSocketService _webSocketService;
 
         [ObservableProperty]
-        private string _selectedClientUuid = "UUID-AAA-111";
+        private string _selectedClientUuid = string.Empty;
 
         [ObservableProperty]
         private ObservableCollection<ClientDeviceItem> _connectedClients = new();
+
+        public bool HasConnectedClients => ConnectedClients.Count > 0;
 
         [ObservableProperty]
         private ClientDeviceItem? _selectedClient;
@@ -47,8 +49,15 @@ namespace StreamDockWinUI.ViewModels
             if (value != null)
             {
                 SelectedClientUuid = value.Uuid;
-                StatusMessage = $"Dispositivo Activo: {value.DisplayName} ({value.Uuid})";
+                StatusMessage = $"📱 Dispositivo conectado: {value.DisplayName}";
                 _ = RequestWorkspaceAsync();
+            }
+            else
+            {
+                SelectedClientUuid = string.Empty;
+                StatusMessage = LocalizationService.Get(
+                    "Str_NoDevicesStatus",
+                    "Sin dispositivos conectados. Esperando conexión desde la app Android…");
             }
         }
 
@@ -71,6 +80,25 @@ namespace StreamDockWinUI.ViewModels
 
         [ObservableProperty]
         private string _editingProfileAutoProcess = string.Empty;
+
+        [ObservableProperty]
+        private int _editingProfileRows = 4;
+
+        [ObservableProperty]
+        private int _editingProfileCols = 5;
+
+        public int[] AvailableGridSizes { get; } = new[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+        public int ActiveGridRows => SelectedProfile?.SafeGridRows ?? 4;
+        public int ActiveGridCols => SelectedProfile?.SafeGridCols ?? 5;
+        public string ActiveGridDimensionsLabel => $"{ActiveGridRows} × {ActiveGridCols}";
+
+        public void NotifyActiveGridDimensionsChanged()
+        {
+            OnPropertyChanged(nameof(ActiveGridRows));
+            OnPropertyChanged(nameof(ActiveGridCols));
+            OnPropertyChanged(nameof(ActiveGridDimensionsLabel));
+        }
 
         [ObservableProperty]
         private bool _isAutoProfileSwitchEnabled = true;
@@ -104,6 +132,12 @@ namespace StreamDockWinUI.ViewModels
 
         [ObservableProperty]
         private string _localIpDisplay = "127.0.0.1:8081";
+
+        partial void OnLocalIpDisplayChanged(string value)
+        {
+            OnPropertyChanged(nameof(WebAccessUrl));
+            OnPropertyChanged(nameof(WebAccessTooltip));
+        }
 
         private DispatcherTimer? _autoSwitchTimer;
         private string? _lastForegroundProcess;
@@ -141,16 +175,50 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private bool _hasUnsavedChanges;
 
+        public int PendingUnsavedCount => _allButtons.Count(b => b.HasUnsavedChanges);
+
         public string SaveButtonText
         {
             get
             {
                 var saveLabel = LocalizationService.Get("Str_Save", "Save");
-                return HasUnsavedChanges ? $"● {saveLabel}" : saveLabel;
+                var pending = PendingUnsavedCount;
+                if (pending > 1) return $"● {saveLabel} ({pending})";
+                return (HasUnsavedChanges || pending == 1) ? $"● {saveLabel}" : saveLabel;
             }
         }
 
         partial void OnHasUnsavedChangesChanged(bool value) => OnPropertyChanged(nameof(SaveButtonText));
+
+        public void MarkButtonUnsaved(ButtonModel? button)
+        {
+            if (button != null)
+            {
+                button.HasUnsavedChanges = true;
+            }
+            HasUnsavedChanges = true;
+            OnPropertyChanged(nameof(PendingUnsavedCount));
+            OnPropertyChanged(nameof(SaveButtonText));
+        }
+
+        public void ClearAllUnsavedFlags()
+        {
+            foreach (var b in _allButtons)
+            {
+                b.HasUnsavedChanges = false;
+            }
+            HasUnsavedChanges = false;
+            OnPropertyChanged(nameof(PendingUnsavedCount));
+            OnPropertyChanged(nameof(SaveButtonText));
+        }
+
+        public void RefreshUnsavedState()
+        {
+            var pending = PendingUnsavedCount;
+            HasUnsavedChanges = pending > 0;
+            OnPropertyChanged(nameof(PendingUnsavedCount));
+            OnPropertyChanged(nameof(SaveButtonText));
+        }
 
         private ButtonModel? _clipboardButton;
 
@@ -197,11 +265,34 @@ namespace StreamDockWinUI.ViewModels
             {
                 _trackedSelectedButton.PropertyChanged += OnSelectedButtonPropertyChanged;
             }
-            HasUnsavedChanges = false;
+            SyncProActionPickersFromSelectedButton();
+            RefreshUnsavedState();
         }
 
         private void OnSelectedButtonPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e.PropertyName is nameof(ButtonModel.ActionType)
+                or nameof(ButtonModel.ActionValue)
+                or nameof(ButtonModel.Label))
+            {
+                if (!_isUpdatingButtonFromProPickers && !_isSyncingProActionPickers)
+                {
+                    if (e.PropertyName == nameof(ButtonModel.ActionValue))
+                    {
+                        RetargetLinkedAppProActionsIfNeeded(sender as ButtonModel ?? _trackedSelectedButton);
+                    }
+                    SyncProActionPickersFromSelectedButton();
+                }
+            }
+            else if (e.PropertyName is nameof(ButtonModel.LongPressActionType)
+                or nameof(ButtonModel.DoubleTapActionType))
+            {
+                if (!_isUpdatingButtonFromProPickers && !_isSyncingProActionPickers)
+                {
+                    SyncProActionPickersFromSelectedButton();
+                }
+            }
+
             if (e.PropertyName is nameof(ButtonModel.Label)
                 or nameof(ButtonModel.BackgroundColor)
                 or nameof(ButtonModel.ActionType)
@@ -210,9 +301,20 @@ namespace StreamDockWinUI.ViewModels
                 or nameof(ButtonModel.RequireConfirmation)
                 or nameof(ButtonModel.IsPushToTalk)
                 or nameof(ButtonModel.LongPressActionType)
-                or nameof(ButtonModel.LongPressActionValue))
+                or nameof(ButtonModel.LongPressActionValue)
+                or nameof(ButtonModel.DoubleTapActionType)
+                or nameof(ButtonModel.DoubleTapActionValue)
+                or nameof(ButtonModel.ToggleStateEnabled)
+                or nameof(ButtonModel.ToggleLabel)
+                or nameof(ButtonModel.ToggleColor)
+                or nameof(ButtonModel.ToggleIcon)
+                or nameof(ButtonModel.ToggleActionValue)
+                or nameof(ButtonModel.ColSpan)
+                or nameof(ButtonModel.RowSpan)
+                or nameof(ButtonModel.LiveWidget)
+                or nameof(ButtonModel.FolderAutoReturnSec))
             {
-                HasUnsavedChanges = true;
+                MarkButtonUnsaved(sender as ButtonModel ?? _trackedSelectedButton);
             }
         }
 
@@ -222,7 +324,11 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private bool _hasSpotifyVolumeBarInProfile;
 
-        public bool HasAnyProfileVolumeBar => HasPcVolumeBarInProfile || HasSpotifyVolumeBarInProfile;
+        [ObservableProperty]
+        private bool _hasVoicemeeterVolumeBarInProfile;
+
+        public bool HasAnyProfileVolumeBar =>
+            HasPcVolumeBarInProfile || HasSpotifyVolumeBarInProfile || HasVoicemeeterVolumeBarInProfile;
 
         [ObservableProperty]
         private int _pcVolumeLevel = 80;
@@ -230,10 +336,37 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private int _spotifyVolumeLevel = 85;
 
-        private bool _isRefreshingVolumeSliders;
+        [ObservableProperty]
+        private int _voicemeeterVolumeLevel = 80;
 
         [ObservableProperty]
-        private string _statusMessage = "Listo";
+        private string _voicemeeterDockTarget = "STRIP0";
+
+        public string VoicemeeterDockTargetLabel => VoicemeeterDockTarget?.ToUpperInvariant() switch
+        {
+            "STRIP0" => "Mic",
+            "STRIP3" => "VAIO",
+            "STRIP4" => "AUX",
+            "BUSA1" => "A1",
+            "BUSA2" => "A2",
+            "BUSB1" => "B1",
+            _ => "Mic"
+        };
+
+        partial void OnVoicemeeterDockTargetChanged(string value) =>
+            OnPropertyChanged(nameof(VoicemeeterDockTargetLabel));
+
+        [ObservableProperty]
+        private bool _isVoicemeeterTargetMuted;
+
+        private bool _isRefreshingVolumeSliders;
+        private DateTime _lastVmSliderSendUtc = DateTime.MinValue;
+        private System.Threading.CancellationTokenSource? _vmSliderTrailingCts;
+        private readonly Dictionary<string, int> _vmTargetLevels = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, bool> _vmTargetMutes = new(StringComparer.OrdinalIgnoreCase);
+
+        [ObservableProperty]
+        private string _statusMessage = "Conectando con el servidor local…";
 
         [ObservableProperty]
         private string _obsHost = "127.0.0.1";
@@ -245,7 +378,7 @@ namespace StreamDockWinUI.ViewModels
         private string _obsPassword = string.Empty;
 
         [ObservableProperty]
-        private string _obsScanStatus = "Presiona 'Escanear Escenas y Fuentes OBS' para sincronizar con OBS Studio";
+        private string _obsScanStatus = "Pulsa «Escanear escenas y fuentes OBS» para sincronizar con OBS Studio";
 
         [ObservableProperty]
         private bool _isObsScanning = false;
@@ -260,7 +393,7 @@ namespace StreamDockWinUI.ViewModels
         public bool HasObsSources => ObsSources.Count > 0;
 
         [ObservableProperty]
-        private string _tikTokScanStatus = "Abre TikTok LIVE Studio y presiona 'Escanear Escenas y Fuentes TikTok'";
+        private string _tikTokScanStatus = "Abre TikTok LIVE Studio y pulsa «Escanear escenas y fuentes de TikTok»";
 
         [ObservableProperty]
         private bool _isTikTokScanning = false;
@@ -304,6 +437,7 @@ namespace StreamDockWinUI.ViewModels
             DetectLocalIpAddress();
             LoadObsSettings();
             InitializeClients();
+            InitializeWindowsHotkeysCatalog();
             SubscribeWebSocketEvents();
             SaveAndSyncObsConfig();
             StartAutoProfileMonitor();
@@ -325,7 +459,8 @@ namespace StreamDockWinUI.ViewModels
 
             return type switch
             {
-                "MULTI_ACTION" => "MULTI_ACTION",
+                "SOUNDBOARD" => "SOUNDBOARD",
+                "OPEN_URL" => "OPEN_URL",
                 "VOICEMEETER" => "VOICEMEETER",
                 _ when val.StartsWith("VOICEMEETER_", StringComparison.OrdinalIgnoreCase) ||
                        val.StartsWith("VOLUME_SLIDER_VM_", StringComparison.OrdinalIgnoreCase) ||
@@ -426,9 +561,9 @@ namespace StreamDockWinUI.ViewModels
 
         private void InitializeClients()
         {
-            var defaultClient = new ClientDeviceItem("UUID-AAA-111", "Cliente Principal (Android)", "Online");
-            ConnectedClients.Add(defaultClient);
-            SelectedClient = defaultClient;
+            ConnectedClients.Clear();
+            SelectedClient = null;
+            OnPropertyChanged(nameof(HasConnectedClients));
         }
 
         private void InitializeGrid()

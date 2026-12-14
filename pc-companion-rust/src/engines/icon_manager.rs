@@ -57,9 +57,11 @@ impl IconManager {
                 _ => Some("tv"),
             },
             "LAUNCH_APP" | "LAUNCH_SHORTCUT" => match action_value {
+                v if v.starts_with("WIN_FOCUS") => Some("apps"),
                 v if v.starts_with("WIN_MINIMIZE") => Some("computer"),
                 v if v.starts_with("WIN_MAXIMIZE") => Some("apps"),
-                v if v.starts_with("WIN_CLOSE") => Some("error"),
+                v if v.starts_with("WIN_CLOSE") || v.starts_with("WIN_KILL") => Some("error"),
+                v if v.starts_with("WIN_RESTART") => Some("power"),
                 _ => Some("launch"),
             },
             "STREAMER_BOT_ACTION" => Some("stream"),

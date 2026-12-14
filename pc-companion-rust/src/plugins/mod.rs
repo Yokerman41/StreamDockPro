@@ -1,8 +1,13 @@
+pub mod audio_mixer;
+pub mod integrations;
+pub mod live_state;
 pub mod obs_websocket;
 pub mod process_launcher;
+pub mod soundboard;
 pub mod streamer_bot;
 pub mod system_monitor;
 pub mod task_manager;
 pub mod tiktok_live_studio;
 pub mod voicemeeter;
+pub mod web_automation;
 pub mod win32_input;

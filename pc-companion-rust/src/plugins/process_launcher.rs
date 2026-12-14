@@ -7,14 +7,14 @@ pub struct ProcessLauncherPlugin;
 impl ProcessLauncherPlugin {
     pub fn launch(command_path: &str) -> Result<(), String> {
         let trimmed = command_path.trim();
-        let upper = trimmed.to_uppercase();
-        if upper.starts_with("WIN_MINIMIZE")
-            || upper.starts_with("WIN_MAXIMIZE")
-            || upper.starts_with("WIN_CLOSE")
-        {
+        if Win32InputPlugin::is_window_action_command(trimmed) {
             return Win32InputPlugin::execute_window_action(trimmed);
         }
+        Self::launch_raw(trimmed)
+    }
 
+    pub fn launch_raw(command_path: &str) -> Result<(), String> {
+        let trimmed = command_path.trim();
         info!("Launching async process or shortcut: {trimmed}");
 
         let mut cmd = Command::new("cmd");

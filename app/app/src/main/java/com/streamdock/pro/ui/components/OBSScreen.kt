@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,9 +61,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.websocket.WebSocketClient
 import com.streamdock.pro.ui.theme.LocalStreamDockColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 
 private const val STUDIO_OBS = "OBS"
 private const val STUDIO_TIKTOK = "TIKTOK"
@@ -76,12 +81,30 @@ fun OBSScreen(
     tiktokState: TikTokLiveStudioState? = null,
     onFetchTikTokState: () -> Unit = {},
     onTikTokAction: (String) -> Unit = {},
+    actionResultFlow: SharedFlow<ActionResultEvent>? = null,
     initialStudio: String = STUDIO_OBS,
 ) {
     var activeStudio by rememberSaveable(initialStudio) { mutableStateOf(initialStudio) }
     var customSceneInput by remember { mutableStateOf("") }
+    var feedbackBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val coroutineScope = rememberCoroutineScope()
     val customScenes = remember {
         mutableStateListOf("Escena Principal", "Gameplay", "Charlando / Just Chatting", "BRB / Pausa")
+    }
+
+    LaunchedEffect(actionResultFlow) {
+        actionResultFlow?.collect { event ->
+            val msg = event.message?.takeIf { it.isNotBlank() } ?: return@collect
+            if (!event.ok) {
+                feedbackBanner = false to msg
+                coroutineScope.launch {
+                    delay(3200L)
+                    if (feedbackBanner?.second == msg) {
+                        feedbackBanner = null
+                    }
+                }
+            }
+        }
     }
 
     LaunchedEffect(connectionState, activeStudio) {
@@ -138,6 +161,26 @@ fun OBSScreen(
                         badgeText = if (tiktokState?.connected == true) "ON" else null,
                         modifier = Modifier.weight(1f),
                         onClick = { activeStudio = STUDIO_TIKTOK },
+                    )
+                }
+            }
+
+            feedbackBanner?.let { (ok, msg) ->
+                Surface(
+                    color = if (ok) Color(0xFF10281E) else Color(0xFF2B1218),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (ok) Color(0xFF00E676).copy(alpha = 0.6f) else Color(0xFFFF453A).copy(alpha = 0.7f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = msg,
+                        color = if (ok) Color(0xFF7CF7B8) else Color(0xFFFFB4B4),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                 }
             }

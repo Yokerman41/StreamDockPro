@@ -9,7 +9,9 @@ import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.data.repository.StreamDockRepository
 import com.streamdock.pro.network.dto.ActionResultEvent
 import com.streamdock.pro.network.dto.ActionTriggerPayload
+import com.streamdock.pro.network.dto.AudioMixerState
 import com.streamdock.pro.network.dto.AudioState
+import com.streamdock.pro.network.dto.LiveStateSnapshot
 import com.streamdock.pro.network.dto.MessageTypes
 import com.streamdock.pro.network.dto.ProcessItem
 import com.streamdock.pro.network.dto.SystemMetricsState
@@ -240,7 +242,32 @@ class ProtocolCompatibilityTest {
         assertEquals(0, vm.strips[2].gainPercent())
         assertEquals(2, vm.buses.size)
         assertFalse(vm.buses[0].mute)
+        assertEquals(100, vm.buses[0].gainPercent())
         assertTrue(vm.buses[1].mute)
+        assertEquals(90, vm.buses[1].gainPercent())
+    }
+
+    @Test
+    fun `profile voicemeeter volume dock flags serialize with snake_case for Rust and PC`() {
+        val profile = Profile(
+            id = "prof-vm",
+            name = "Streaming",
+            iconName = "apps",
+            backgroundColor = "#1E1E2E",
+            showPcVolumeDock = true,
+            showSpotifyVolumeDock = false,
+            showVoicemeeterVolumeDock = true,
+            voicemeeterDockTarget = "BUSA1",
+        )
+        val jsonObj = JsonParser.parseString(gson.toJson(profile)).asJsonObject
+        assertTrue(jsonObj.get("show_pc_volume_dock").asBoolean)
+        assertFalse(jsonObj.get("show_spotify_volume_dock").asBoolean)
+        assertTrue(jsonObj.get("show_voicemeeter_volume_dock").asBoolean)
+        assertEquals("BUSA1", jsonObj.get("voicemeeter_dock_target").asString)
+
+        val decoded = gson.fromJson(jsonObj, Profile::class.java)
+        assertTrue(decoded.showVoicemeeterVolumeDock)
+        assertEquals("BUSA1", decoded.voicemeeterDockTarget)
     }
 
     @Test
@@ -576,5 +603,152 @@ class ProtocolCompatibilityTest {
         assertNotEquals(macDark.windowBg, zenDark.windowBg)
         assertNotEquals(macDark.windowBg, macLight.windowBg)
         assertNotEquals(zenDark.windowBg, zenLight.windowBg)
+    }
+
+    @Test
+    fun `v3 audio mixer and live state payloads deserialize from Rust snake_case`() {
+        val mixerJson = """
+            {
+                "master_volume_percent": 72,
+                "master_muted": false,
+                "mic_volume_percent": 90,
+                "mic_muted": true,
+                "default_output_name": "Speakers (Realtek)",
+                "outputs": [
+                    {"id": "dev-1", "name": "Speakers (Realtek)", "is_default": true},
+                    {"id": "dev-2", "name": "Headset (USB)", "is_default": false}
+                ],
+                "sessions": [
+                    {
+                        "pid": 1234,
+                        "process_name": "Discord.exe",
+                        "display_name": "Discord",
+                        "volume_percent": 65,
+                        "muted": false,
+                        "peak_level": 0.42
+                    }
+                ]
+            }
+        """.trimIndent()
+        val mixer = gson.fromJson(mixerJson, AudioMixerState::class.java)
+        assertEquals(72, mixer.masterVolumePercent)
+        assertFalse(mixer.masterMuted)
+        assertEquals(90, mixer.micVolumePercent)
+        assertTrue(mixer.micMuted)
+        assertEquals("Speakers (Realtek)", mixer.defaultOutputName)
+        assertEquals(2, mixer.outputs.size)
+        assertTrue(mixer.outputs[0].isDefault)
+        assertEquals(1, mixer.sessions.size)
+        assertEquals("Discord.exe", mixer.sessions[0].processName)
+        assertEquals(65, mixer.sessions[0].volumePercent)
+        assertEquals(0.42f, mixer.sessions[0].peakLevel, 0.001f)
+
+        val liveJson = """
+            {
+                "local_time": "21:15:09",
+                "obs": {
+                    "connected": true,
+                    "streaming": true,
+                    "recording": false,
+                    "record_paused": false,
+                    "stream_duration_sec": 3665,
+                    "record_duration_sec": 0,
+                    "current_scene": "Gameplay",
+                    "fps": 60.0,
+                    "dropped_frames": 2
+                },
+                "now_playing": {
+                    "title": "Midnight City",
+                    "artist": "M83",
+                    "source_app": "Spotify",
+                    "is_playing": true
+                },
+                "master_volume_percent": 72,
+                "master_muted": false,
+                "mic_volume_percent": 90,
+                "mic_muted": true,
+                "default_output_name": "Speakers (Realtek)",
+                "cpu_percent": 24.5,
+                "ram_percent": 51.2,
+                "gpu_percent": 33.8
+            }
+        """.trimIndent()
+        val live = gson.fromJson(liveJson, LiveStateSnapshot::class.java)
+        assertEquals("21:15:09", live.localTime)
+        assertTrue(live.obs.connected)
+        assertTrue(live.obs.streaming)
+        assertEquals("Gameplay", live.obs.currentScene)
+        assertEquals(3665L, live.obs.streamDurationSec)
+        assertEquals("Midnight City", live.nowPlaying.title)
+        assertEquals("M83", live.nowPlaying.artist)
+        assertTrue(live.nowPlaying.isPlaying)
+        assertTrue(live.micMuted)
+        assertEquals(33.8f, live.gpuPercent, 0.01f)
+    }
+
+    @Test
+    fun `v3 button and profile fields round-trip in snake_case`() {
+        val profile = Profile(
+            id = "p-pro",
+            name = "Live Pro",
+            iconName = "live",
+            backgroundColor = "#12151C",
+            pinnedRowEnabled = true,
+            autoReturnSeconds = 15,
+            autoReturnProfileId = "p-main",
+        )
+        val button = Button(
+            id = "b-pro",
+            profileId = "p-pro",
+            position = 0,
+            label = "Mic",
+            iconName = "mic",
+            actionType = "AUDIO_MIXER",
+            actionValue = "MIC_MUTE_TOGGLE",
+            doubleTapActionType = "SOUNDBOARD",
+            doubleTapActionValue = "STOP_ALL",
+            toggleStateEnabled = true,
+            toggleLabel = "Mic OFF",
+            toggleColor = "#FF3B30",
+            toggleIcon = "mic_off",
+            toggleActionValue = "MIC_MUTE_OFF",
+            colSpan = 2,
+            rowSpan = 1,
+            liveWidget = "OBS_STATS",
+            folderAutoReturnSec = 10,
+        )
+
+        val wsJson = gson.toJson(
+            Workspace(
+                clientUuid = "uuid-v3",
+                version = 30L,
+                activeProfileId = "p-pro",
+                profiles = listOf(profile),
+                buttons = listOf(button),
+            ),
+        )
+
+        assertTrue(wsJson.contains("\"pinned_row_enabled\":true"))
+        assertTrue(wsJson.contains("\"auto_return_seconds\":15"))
+        assertTrue(wsJson.contains("\"double_tap_action_type\":\"SOUNDBOARD\""))
+        assertTrue(wsJson.contains("\"toggle_state_enabled\":true"))
+        assertTrue(wsJson.contains("\"col_span\":2"))
+        assertTrue(wsJson.contains("\"live_widget\":\"OBS_STATS\""))
+
+        val decoded = gson.fromJson(wsJson, Workspace::class.java)
+        assertEquals(1, decoded.profiles.size)
+        assertTrue(decoded.profiles[0].pinnedRowEnabled)
+        assertEquals(15, decoded.profiles[0].autoReturnSeconds)
+        assertEquals("p-main", decoded.profiles[0].autoReturnProfileId)
+
+        val decodedBtn = decoded.buttons[0]
+        assertEquals("SOUNDBOARD", decodedBtn.doubleTapActionType)
+        assertEquals("STOP_ALL", decodedBtn.doubleTapActionValue)
+        assertTrue(decodedBtn.toggleStateEnabled)
+        assertEquals("Mic OFF", decodedBtn.toggleLabel)
+        assertEquals("#FF3B30", decodedBtn.toggleColor)
+        assertEquals(2, decodedBtn.colSpan)
+        assertEquals("OBS_STATS", decodedBtn.liveWidget)
+        assertEquals(10, decodedBtn.folderAutoReturnSec)
     }
 }

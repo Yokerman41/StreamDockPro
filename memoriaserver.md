@@ -95,3 +95,91 @@ Este documento registra la arquitectura, los componentes implementados y todos l
   - Seguimiento por número de serie para ejecutar `adb reverse` solo ante dispositivos nuevos o refresco cada 60 s, timeout de 4 s con `Dispose()` de procesos y sondeo adaptativo de 10 s en estado estable.
 - **Refactorización Modular de `MainViewModel`**:
   - División de `MainViewModel.cs` (~1,790 líneas) en cuatro archivos parciales cohesivos: `MainViewModel.cs`, `MainViewModel.Sync.cs`, `MainViewModel.Profiles.cs` y `MainViewModel.Actions.cs`.
+
+---
+
+### D. Evolución Reciente (v2.0.0 – v2.1.0+): Rediseño macOS/iOS, TikTok LIVE, Fader Voicemeeter, Corrección OBS/TikTok y Selector de Dispositivos Conectados
+
+1. **Rediseño macOS/iOS, Multi-Idioma y ADB Embebido**:
+   - Temas Claro/Oscuro (`Themes/MacLight.xaml`, `Themes/MacDark.xaml`), localización dinámica (`Resources/Strings.es.xaml`, `Strings.en.xaml`, `Strings.pt.xaml`) y 10 categorías visuales + **Multi-Acción (Macros)**.
+   - El instalador generado por `crear_ejecutable_pc.bat` empaqueta `adb.exe`, `AdbWinApi.dll` y `AdbWinUsbApi.dll` para habilitar conexión USB automática sin dependencias externas.
+2. **Integración y Estabilización de TikTok LIVE Studio y OBS Studio**:
+   - Backend nativo `plugins/tiktok_live_studio.rs` y correcciones en `plugins/obs_websocket.rs` y `Services/ObsWebSocketClient.cs` para garantizar que los botones de OBS y TikTok LIVE Studio ejecuten sus comandos exactos sin interferencias con acciones multimedia/Spotify.
+   - Nuevos presets rápidos en OBS Studio dentro de `MainWindow.xaml` y `MainViewModel.Actions.cs`: **Pausar grabación** (`PAUSE_RECORD`) y **Guardar Replay** (`SAVE_REPLAY`).
+3. **Paridad de Voicemeeter y Dock Vertical de Volumen Voicemeeter**:
+   - Catálogo completo de controles Voicemeeter en `MainWindow.xaml` y `MainViewModel.Actions.cs` con descripciones universales (sin nombres de hardware específicos de una sola PC).
+   - Bandera de perfil `HasVoicemeeterVolumeBar` sincronizada en `workspace_engine.rs`, `voicemeeter.rs`, `ProfileModel.cs` y `MainViewModel.*.cs`, desplegando la tercera cápsula vertical deslizante con cambio rápido de canal (`Mic / VAIO / AUX / A1 / A2 / B1`) y botón de silenciado reactivo.
+4. **Selector de Dispositivos Conectados Exclusivamente (`Online`)**:
+   - `ContextManager::list_online_clients()` en `pc-companion-rust/src/core/context_manager.rs` filtra estrictamente `ConnectionStatus::Online` y ordena alfabéticamente; `transport/ws_server.rs` lo utiliza en registro, `get_client_list` y desconexión (cubierto por la prueba `list_online_clients_returns_only_connected_devices`, **21/21 pruebas Rust aprobadas**).
+   - `MainViewModel.cs` y `MainViewModel.Sync.cs` eliminan el cliente ficticio inicial `UUID-AAA-111`, depuran clientes desconectados en tiempo real y exponen `HasConnectedClients` para mostrar el indicador limpio **«Sin dispositivos»** cuando no hay teléfonos conectados o un punto verde + `DisplayName` (con UUID en el *tooltip*) cuando sí los hay.
+5. **Tipografía Nítida ClearType, Mayor Contraste y Redacción Pulida**:
+   - `MainWindow.xaml` habilita `UseLayoutRounding="True"`, `SnapsToDevicePixels="True"`, `TextOptions.TextFormattingMode="Display"` y `TextOptions.TextRenderingMode="ClearType"`.
+   - Mejora de contraste de `TextSecondaryBrush` y `TextTertiaryBrush` en `MacDark.xaml` y `MacLight.xaml`, elevación de tamaños de fuente mínimos (`8.5–9.5` → `10.5`, cabeceras `11`, teclas `12`, barra de estado `12`) y revisión general de textos en español.
+
+---
+
+### E. Suite v3.0: Mezclador WASAPI, Soundboard, Web/IA/Twitch/Discord, Live State, Web Deck PWA, MCP Server, QR y Deck Flotante
+1. **Nuevos Plugins y Motores en Rust (`pc-companion-rust/`)**:
+   - `plugins/audio_mixer.rs`: Mezclador WASAPI por aplicación (volumen, mute, peak VU), selector/ciclo de dispositivo de salida predeterminado y control de micrófono.
+   - `plugins/soundboard.rs`: Reproductor nativo de clips de audio (MP3/WAV/OGG/M4A) con volumen, modo solapar/cortar, carpeta aleatoria y `STOP_ALL`.
+   - `plugins/web_automation.rs` y `plugins/integrations.rs`: `OPEN_URL`, `HTTP_WEBHOOK`, `TEXT_SNIPPET`, `AI_PROMPT` (Ollama/OpenAI/Gemini), `TWITCH_ACTION` (Helix API) y `DISCORD_ACTION`, además de pasos condicionales y bucles en macros (`WAIT`, `CONDITION`, `REPEAT`) en `engines/action_engine.rs`.
+   - `plugins/live_state.rs` + difusión en `main.rs`: Telemetría en vivo cada 2.5 s (OBS LIVE/REC/Escena/FPS/duración, Now Playing, CPU/RAM/GPU, volumen y micrófono).
+   - `transport/web_client.rs` y `transport/mcp_server.rs`: Web Deck PWA en `http://<IP>:8081/` + `/manifest.json` y servidor MCP JSON-RPC 2.0 en `POST /mcp` (9 herramientas: `list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`).
+   - `engines/workspace_engine.rs`: Campos v3.0 con `#[serde(default)]` (`double_tap_*`, `toggle_*`, `col_span`, `row_span`, `live_widget`, `folder_auto_return_sec`, `pinned_row_enabled`, `auto_return_*`). Verificado con **25/25 pruebas unitarias** (`cargo test`).
+2. **Nuevas Ventanas y Capacidades en WPF (`pc-companion-winui/StreamDockWinUI/`)**:
+   - `Services/QrCodeGenerator.cs` + `Views/QrPairingWindow.xaml(.cs)`: Código QR instantáneo (`streamdock://connect?...`), enlace Web Deck PWA y URL MCP; aprobación en escritorio de dispositivos nuevos (`pairing_request`/`pairing_decision`).
+   - `Views/VirtualDeckWindow.xaml(.cs)`: Ventana flotante siempre visible con atajo global `Ctrl+Alt+Space`.
+   - `ViewModels/MainViewModel.ProV3.cs`: Exportar/Importar `.sdprofile`, plantillas rápidas (Streaming Pro, Edición, Productividad, Audio Mixer), 5 nuevas categorías en el editor y parámetros Key Logic Pro. Empaquetado en `dist/StreamDockPro.exe` (0 errores, 0 advertencias).
+
+---
+
+### F. Depuración v3.1 y Acceso Web LAN Seguro con Confirmación en Servidor (Solo Control + Monitor PC)
+1. **Limpieza de Editor y Catálogo Windows (`MainViewModel.Hotkeys.cs`, `MainWindow.xaml`, `web_automation.rs`)**:
+   - Eliminadas Plantillas, categorías Mixer / Web/IA / Twitch / Widget / Multi-Acción y todo el emparejamiento por QR (`QrPairingWindow.xaml(.cs)`, `QrCodeGenerator.cs`).
+   - Añadidas la categoría **`🌐 Abrir URL`** (navegador predeterminado vía `ShellExecuteW`) y el catálogo buscable de **104 atajos de teclado de Windows**.
+2. **Cliente Web LAN de Solo Lectura + Seguridad en Servidor (`context_manager.rs`, `ws_server.rs`, `web_client.rs`, `web/*`, `MainWindow.xaml(.cs)`, `MainViewModel.ProV3.cs`)**:
+   - Activos embebidos `pc-companion-rust/web/{index.html, styles.css, app.js, icon.svg}` servidos en `GET /`, `/styles.css`, `/app.js`, `/icon.svg`, `/manifest.json` (`Cache-Control: no-store`).
+   - Interfaz móvil idéntica a la app Android (`MacStudioDark` / `MacStudioLight`), con únicamente **2 pestañas**: **Panel** (perfiles reales del servidor vía `list_workspaces()`, actualizaciones en vivo por `db_sync`, Live Tally, barras verticales de volumen del perfil y confirmación para acciones críticas, sin controles de edición) y **Monitor PC** (tarjetas CPU/GPU con colores NVIDIA/AMD/Intel, sparklines SVG, RAM, red, discos, uptime y sondeo adaptativo cada 1.5 s).
+   - **Confirmación obligatoria en el PC para clientes LAN**: `register_web_viewer` exige PIN LAN (si está activo) + confirmación explícita en `MainWindow.xaml.cs` con **código de verificación de 6 dígitos** (`XXX · XXX`), sin contaminar `list_online_clients()`.
+   - **Bloqueo de edición en el servidor**: `is_web_viewer_command_allowed()` rechaza cualquier escritura/administración (`db_sync`, `obs_config`, `kill_process`, `set_pairing_pin`, `set_active_profile`, `pairing_decision`, etc.) y `revoke_web_sessions` revoca al instante todos los navegadores autorizados desde el botón **`🔒 Revocar Web`** junto a **`🌐 Web`** en la barra superior.
+   - Verificado con **32/32 pruebas Rust aprobadas** (`cargo test`), compilación release + publicación de `dist/StreamDockPro.exe` (0 errores, 0 advertencias) y comprobación HTTP `200 OK` en vivo sobre `http://127.0.0.1:8081`.
+
+---
+
+### G. Dispositivo Web Permanente (`WEB-DEVICE-MAIN`) con Registro de PIN de 6 Dígitos
+1. **Almacenamiento Atómico y Perfil Permanente (`security_engine.rs`, `context_manager.rs`, `main.rs`, `ws_server.rs`)**:
+   - `SecurityEngine::load_web_device_config()` / `save_web_device_config()` persisten `web_registered`, `web_pin` (validado estrictamente como 6 dígitos `0-9` mediante `is_valid_six_digit_pin`) y `web_device_name` en `%LOCALAPPDATA%\StreamDockPro\security.json` sin alterar `pairing_pin`.
+   - `ContextManager::PERMANENT_WEB_DEVICE_UUID = "WEB-DEVICE-MAIN"` y `ensure_permanent_web_workspace()` garantizan un workspace fijo en `%LOCALAPPDATA%\StreamDockPro\workspaces\WEB-DEVICE-MAIN.json` que nunca se pierde al desconectar el navegador, revocar sesiones, cambiar el PIN o reiniciar el PC.
+   - `ServerState::list_visible_clients()` mantiene visible **`🌐 Dispositivo Web`** en *Dispositivos Conectados* del servidor siempre que esté registrado, mientras filtra dispositivos Android solo a `Online`.
+   - Comandos `loopback`: `register_web_device`, `update_web_pin`, `unregister_web_device`, `get_web_access_info` y `revoke_web_sessions`. Verificado con **34/34 pruebas unitarias Rust aprobadas** (`cargo test`).
+2. **UI de Registro Flotante en WPF y Cliente Web (`WebAccessWindow.xaml(.cs)`, `MainViewModel.ProV3.cs`, `web/app.js`)**:
+   - `WebAccessWindow` funciona como asistente de registro permanente (creación de PIN de 6 dígitos + **🎲 Sugerir**) cuando no está registrado, y como panel de acceso permanente (URL, PIN guardado, **✏️ Cambiar PIN**, **🔒 Revocar** y **Desactivar**) una vez registrado.
+   - El navegador del teléfono valida el PIN de 6 dígitos (mostrando estado `not_registered` si aún no se creó en el PC), solicita confirmación en el PC y se enlaza directamente a `WEB-DEVICE-MAIN` sin selector de dispositivos y en estricto modo solo lectura.
+   - Compilado y publicado en `dist/StreamDockPro.exe` y `dist/pc-companion-rust.exe`.
+3. **Drag & Drop Universal desde Categorías de Acción + Guardado en Lote (`MainWindow.xaml(.cs)`, `ButtonModel.cs`, `MainViewModel.cs`, `MainViewModel.Actions.cs`, `MainViewModel.Sync.cs`)**:
+   - Eventos tunelizados en `ActionCatalogScrollViewer` (`ActionCatalog_PreviewMouseLeftButtonDown`/`Move`/`Up`) + `IsAssignableActionCommand()` / `AssignDraggedActionToButton()` permiten arrastrar cualquier opción de cualquier categoría sobre cualquier ranura de la cuadrícula manteniendo el clic tradicional y preservando `SelectedCategoryTab` para asignaciones rápidas consecutivas.
+   - Cada botón modificado mantiene su bandera `ButtonModel.HasUnsavedChanges` (punto indicador ámbar en la cuadrícula) sin perder cambios al seleccionar otra tecla; el botón muestra **`● Guardar (N)`** y `SaveButtonConfiguration()` persiste todos los botones pendientes de una sola vez en sus posiciones exactas vía `SyncFullWorkspace()`.
+4. **Filas y Columnas Personalizables por Perfil (`CreateProfileWindow.xaml(.cs)`, `ProfileModel.cs`, `MainViewModel.*.cs`, `MainWindow.xaml(.cs)`, `VirtualDeckWindow.xaml`, `web/app.js`, `StreamDockRepository.kt`)**:
+   - `ProfileModel` añade `GridRows`, `GridCols` (`1..8`, por defecto `4×5`), `SafeGridRows`, `SafeGridCols`, `TotalSlots` y `GridSizeLabel`.
+   - Nuevo diálogo flotante `Views/CreateProfileWindow.xaml(.cs)` al pulsar **`+ Nuevo`**: nombre del perfil, steppers de **Filas (`1..8`)** y **Columnas (`1..8`)**, presets rápidos (`2×3`, `3×3`, `3×4`, `4×4`, `4×5`, `5×4`, `5×6`), vista previa dinámica `UniformGrid` y selector opcional de Auto-Cambio (`.exe`).
+   - Edición en vivo de `EditingProfileRows` / `EditingProfileCols` desde *Perfil Activo* en la barra lateral (con confirmación si reducir el tamaño eliminaría botones configurados) y badge `{Binding GridSizeLabel}` en la lista de perfiles.
+   - Cuadrícula principal (`MainWindow.xaml`) y Deck Flotante (`VirtualDeckWindow.xaml`) enlazados dinámicamente a `ActiveGridRows`/`ActiveGridCols`; `SyncFullWorkspace()`, `db_sync`/`register_ack` y exportación/importación `.sdprofile` serializan y restauran `grid_rows` y `grid_cols` por perfil.
+   - `web/app.js` renderiza `1..8` filas/columnas con clase `dense-grid` para cuadrículas grandes (`>= 6`), `StreamDockRepository.kt` adopta `grid_rows`/`grid_cols` del servidor sin sobrescribirlos con Room, y `workspace_engine.rs` valida el round-trip (**35/35 pruebas Rust**, Android `testDebugUnitTest` y `dist/StreamDockPro.exe` + `dist/pc-companion-rust.exe` publicados con 0 errores).
+5. **Cliente Web Horizontal/Compacto y Corrección de las 3 Barras de Volumen (`web/*`, `App.xaml.cs`, `MainViewModel.Profiles.cs`)**:
+   - Barra superior compacta con **Panel / Monitor PC** junto al selector de tema, modo lateral derecho (`data-layout="side"`) con botón de rotación manual `↻`, y verificación SHA-256 en `App.xaml.cs` para actualizar `pc-companion-rust.exe` automáticamente.
+   - Sincronización inmediata y visualización simultánea de las 3 barras verticales (**PC**, **Spotify** y **Voicemeeter**) en WPF y Web con niveles reales en vivo.
+6. **Acciones Secundarias y Doble Toque Ligadas a `Abrir app` + Separación de `Comportamiento y Apariencia` (`win32_input.rs`, `process_launcher.rs`, `icon_manager.rs`, `WindowController.cs`, `MainViewModel.ProActions.cs`, `MainViewModel.cs`, `MainWindow.xaml`)**:
+   - Nuevos comandos dirigidos por proceso en Rust y WPF: `WIN_FOCUS:<exe>` (restaura y trae al frente con `AttachThreadInput`), `WIN_KILL:<exe>`, `WIN_RESTART:<ruta>` y `APP_MUTE:<exe>` (WASAPI), eliminando el fallback a la ventana activa cuando el programa objetivo no tiene ventana abierta (**36/36 pruebas Rust aprobadas** con `parses_targeted_window_actions_and_never_falls_back_on_missing_app`).
+   - Resolución automática de accesos directos `.lnk` al `.exe` real (`WindowController.ResolveExecutableTarget`) y retargeting automático si se reemplaza la app asignada al botón.
+   - En `MainWindow.xaml`, **Acción Secundaria (Pulsación Larga)** y **Doble Toque** aparecen exclusivamente dentro de **`🚀 Abrir app`** ligados al programa elegido (Ventana, Audio y controles nativos para OBS/Spotify/TikTok/Voicemeeter), mientras **Comportamiento y Apariencia** (*Confirmar 1,2 s*, *Push-to-Talk*, *Alternar 2 estados ON/OFF* colapsable y *Ancho/Alto* `1..4`) permanece siempre visible para todas las categorías. Publicado en `dist/StreamDockPro.exe` y `dist/pc-companion-rust.exe` (0 errores).
+7. **Soporte Universal para Juegos con Launchers, `.url`, Wrappers y Anti-Cheat (`GameLauncherResolver.cs`, `win32_input.rs`, `audio_mixer.rs`, `WindowController.cs`, `MainViewModel.ProActions.cs`, `MainWindow.xaml`)**:
+   - `GameLauncherResolver.cs`: resuelve `.url` y `.lnk` (target + arguments) de Epic (`Manifests/*.item`, `IconFile`), Steam (`libraryfolders.vdf`, `appmanifest_*.acf`), Xbox/Game Pass (`MicrosoftGame.config`, `AppxManifest.xml`), Battle.net, Riot Client, Rockstar, EA App, Ubisoft Connect y wrappers (`gamelauncher.exe`/`gamelaunchhelper.exe` → `cod.exe`, `Fortnite.url` → `FortniteClient-Win64-Shipping.exe`) hacia `ResolvedAppTarget` (`ExeName`, `InstallDir`, `LaunchPath`, `TitleHint`, `PlatformBadge`).
+   - `win32_input.rs` y `WindowController.cs`: motor de puntuación en 4 niveles (`exe` exacto 100 pts → directorio de instalación 80 pts ignorando launchers/helpers → stem 60 pts → título seguro 40 pts con lista negra estricta de navegadores y shells del SO), formato retrocompatible `<CMD>:<exe>;dir=<dir>;title=<title>`, reinicio en 2 partes `WIN_RESTART:<spec>|<launch_path>` y fallback `WM_CLOSE` en `WIN_KILL` cuando anti-cheats de kernel (EAC/Ricochet/Vanguard) bloquean `taskkill /F`. `audio_mixer.rs` resuelve el proceso real antes de silenciar en WASAPI.
+   - `MainWindow.xaml` + `MainViewModel.ProActions.cs`: campo editable **`PROCESO REAL A CONTROLAR (.EXE)`** con conservación de override manual y selector en vivo **`🎯 Abierto`** (`WindowController.GetRunningControllableApps`) para vincular cualquier juego en ejecución en 1 clic sin modificar la ruta original de apertura. Verificado con **37/37 pruebas unitarias Rust** (`four_level_matcher_resolves_fortnite_warzone_and_blocks_browsers`) y publicado en `dist/StreamDockPro.exe` + `dist/pc-companion-rust.exe` (0 errores).
+8. **Empaquetado y Lanzamiento Unificado `v3.0.0`**:
+   - Versiones alineadas a `3.0.0` / `3.0.0.0` en `Cargo.toml`, `StreamDockWinUI.csproj`, `app.manifest` y `crear_ejecutable_pc.bat`.
+   - Generación completa con `crear_ejecutable_pc.bat`: `dist/StreamDockPro.exe` (**9.24 MB**, `3.0.0.0`) y `dist/StreamDockPro_Instalador.exe` (**13.3 MB**, `3.0.0.0`, con ADB USB integrado) + **37/37 pruebas unitarias Rust aprobadas**.
+
+
+
+

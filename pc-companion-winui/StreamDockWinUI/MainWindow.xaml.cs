@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Microsoft.Win32;
 using StreamDockWinUI.Services;
 using StreamDockWinUI.ViewModels;
@@ -18,6 +19,7 @@ using DragEventArgs = System.Windows.DragEventArgs;
 using DataFormats = System.Windows.DataFormats;
 using DataObject = System.Windows.DataObject;
 using Point = System.Windows.Point;
+using WpfButton = System.Windows.Controls.Button;
 
 namespace StreamDockWinUI
 {
@@ -26,17 +28,36 @@ namespace StreamDockWinUI
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWCP_ROUND = 2;
+        private const int WM_HOTKEY = 0x0312;
+        private const int HOTKEY_VIRTUAL_DECK_ID = 0x5D01;
+        private const uint MOD_ALT = 0x0001;
+        private const uint MOD_CONTROL = 0x0002;
+        private const uint VK_SPACE = 0x20;
 
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        [DllImport("user32.dll")]
+        private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        private Views.VirtualDeckWindow? _virtualDeckWindow;
+        private Views.WebAccessWindow? _webAccessWindow;
+        private HwndSource? _hwndSource;
 
         private static readonly string ThemePrefPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "StreamDockPro",
             "ui_theme.txt");
 
+        private sealed record DraggedActionOption(ICommand Command, object? Parameter);
+
         private Point? _dragStartPoint;
         private ButtonModel? _draggedButton;
+        private Point? _actionDragStartPoint;
+        private WpfButton? _draggedActionButton;
         private Forms.NotifyIcon? _notifyIcon;
         private Forms.ToolStripMenuItem? _trayOpenItem;
         private Forms.ToolStripMenuItem? _trayAutoStartItem;
@@ -66,6 +87,136 @@ namespace StreamDockWinUI
             PreviewKeyDown += MainWindow_PreviewKeyDown;
             SourceInitialized += MainWindow_SourceInitialized;
             StateChanged += MainWindow_StateChanged;
+            Loaded += MainWindow_Loaded;
+            Closed += MainWindow_ClosedV3;
+        }
+
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm)
+            {
+                vm.PairingRequestReceived += OnPairingRequestReceived;
+            }
+        }
+
+        private void MainWindow_ClosedV3(object? sender, EventArgs e)
+        {
+            if (_hwndSource != null)
+            {
+                UnregisterHotKey(_hwndSource.Handle, HOTKEY_VIRTUAL_DECK_ID);
+                _hwndSource.RemoveHook(WndProcHotkeyHook);
+            }
+            if (_virtualDeckWindow != null)
+            {
+                _virtualDeckWindow.Close();
+                _virtualDeckWindow = null;
+            }
+            if (_webAccessWindow != null)
+            {
+                _webAccessWindow.Close();
+                _webAccessWindow = null;
+            }
+            if (DataContext is MainViewModel vm)
+            {
+                vm.PairingRequestReceived -= OnPairingRequestReceived;
+            }
+        }
+
+        private async void OpenWebAccess_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not MainViewModel vm) return;
+
+            await vm.RequestWebAccessInfoAsync();
+
+            if (_webAccessWindow != null && _webAccessWindow.IsVisible)
+            {
+                _webAccessWindow.Activate();
+                return;
+            }
+
+            _webAccessWindow = new Views.WebAccessWindow(vm)
+            {
+                Owner = this
+            };
+            _webAccessWindow.Closed += (_, _) => _webAccessWindow = null;
+            _webAccessWindow.Show();
+        }
+
+        private async void NewProfile_Click(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is not MainViewModel vm) return;
+
+            var defaultName = $"Nueva Página {vm.Profiles.Count + 1}";
+            var dlg = new Views.CreateProfileWindow(defaultName, vm.ActiveGridRows, vm.ActiveGridCols)
+            {
+                Owner = this
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                await vm.CreateProfileWithGridAsync(
+                    dlg.ProfileName,
+                    dlg.GridRows,
+                    dlg.GridCols,
+                    dlg.AutoSwitchProcess);
+            }
+        }
+
+        private async void OnPairingRequestReceived(PairingRequestArgs req)
+        {
+            if (DataContext is not MainViewModel vm) return;
+
+            // Traer la ventana del servidor al frente si estaba minimizada u oculta en la bandeja
+            if (!IsVisible)
+            {
+                Show();
+            }
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
+            Activate();
+
+            string title;
+            string body;
+            if (req.IsWebViewer)
+            {
+                var rawCode = (req.VerificationCode ?? string.Empty).Trim();
+                var formattedCode = rawCode.Length == 6
+                    ? $"{rawCode.Substring(0, 3)} · {rawCode.Substring(3, 3)}"
+                    : (string.IsNullOrEmpty(rawCode) ? "—" : rawCode);
+
+                title = "Confirmar acceso Web LAN — Stream Dock Pro";
+                body =
+                    $"Un navegador en tu red local solicita acceso a Stream Dock Pro:\n\n" +
+                    $"• Dispositivo: {req.DisplayName}\n" +
+                    $"• Dirección IP: {req.Ip}\n" +
+                    $"• Código de verificación: {formattedCode}\n\n" +
+                    $"Permisos: Solo visualización y control del Panel Dock y Monitor PC (edición bloqueada).\n\n" +
+                    $"¿Confirmas que este código coincide con tu teléfono y autorizas el acceso?";
+            }
+            else
+            {
+                title = "Solicitud de conexión — Stream Dock Pro";
+                body = $"El dispositivo \"{req.DisplayName}\" ({req.Ip}) solicita conectarse a Stream Dock Pro.\n\n¿Deseas autorizarlo?";
+            }
+
+            var res = System.Windows.MessageBox.Show(
+                this,
+                body,
+                title,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            bool approved = res == MessageBoxResult.Yes;
+            await vm.RespondPairingRequestAsync(req.ConnId, approved);
+
+            if (req.IsWebViewer)
+            {
+                vm.StatusMessage = approved
+                    ? $"✅ Acceso web autorizado para {req.DisplayName} ({req.Ip}) [solo control]"
+                    : $"🚫 Acceso web rechazado para {req.DisplayName} ({req.Ip})";
+            }
         }
 
         private void OnLanguageChanged(object? sender, EventArgs e)
@@ -90,12 +241,29 @@ namespace StreamDockWinUI
         private void MainWindow_SourceInitialized(object? sender, EventArgs e)
         {
             ApplyNativeWindowChromeAttributes();
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero && _hwndSource == null)
+            {
+                _hwndSource = HwndSource.FromHwnd(hwnd);
+                _hwndSource?.AddHook(WndProcHotkeyHook);
+                RegisterHotKey(hwnd, HOTKEY_VIRTUAL_DECK_ID, MOD_CONTROL | MOD_ALT, VK_SPACE);
+            }
             if (!_hasAppliedAdaptiveInitialBounds)
             {
                 _hasAppliedAdaptiveInitialBounds = true;
                 var workArea = GetCurrentMonitorWorkAreaDip();
                 ApplyAdaptiveWindowBounds(workArea, recenter: true);
             }
+        }
+
+        private IntPtr WndProcHotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_VIRTUAL_DECK_ID)
+            {
+                ToggleVirtualDeckOverlay();
+                handled = true;
+            }
+            return IntPtr.Zero;
         }
 
         /// <summary>
@@ -576,11 +744,71 @@ namespace StreamDockWinUI
             _draggedButton = null;
         }
 
+        private static T? FindVisualAncestor<T>(DependencyObject? current) where T : DependencyObject
+        {
+            while (current != null)
+            {
+                if (current is T match) return match;
+                current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+            return null;
+        }
+
+        private void ActionCatalog_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _actionDragStartPoint = null;
+            _draggedActionButton = null;
+
+            if (DataContext is not MainViewModel vm) return;
+            var btn = FindVisualAncestor<WpfButton>(e.OriginalSource as DependencyObject);
+            if (btn != null && vm.IsAssignableActionCommand(btn.Command))
+            {
+                _actionDragStartPoint = e.GetPosition(null);
+                _draggedActionButton = btn;
+            }
+        }
+
+        private void ActionCatalog_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            if (e.LeftButton == MouseButtonState.Pressed &&
+                _actionDragStartPoint.HasValue &&
+                _draggedActionButton != null)
+            {
+                Point currentPos = e.GetPosition(null);
+                Vector diff = _actionDragStartPoint.Value - currentPos;
+
+                if (Math.Abs(diff.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                    Math.Abs(diff.Y) > SystemParameters.MinimumVerticalDragDistance)
+                {
+                    var btnToDrag = _draggedActionButton;
+                    _actionDragStartPoint = null;
+                    _draggedActionButton = null;
+
+                    if (btnToDrag.Command != null)
+                    {
+                        var option = new DraggedActionOption(btnToDrag.Command, btnToDrag.CommandParameter);
+                        var data = new DataObject("StreamDockActionOption", option);
+                        DragDrop.DoDragDrop(btnToDrag, data, DragDropEffects.Copy);
+                    }
+                }
+            }
+        }
+
+        private void ActionCatalog_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            _actionDragStartPoint = null;
+            _draggedActionButton = null;
+        }
+
         private void Button_PreviewDragEnter(object sender, DragEventArgs e)
         {
             if (sender is FrameworkElement targetEl && targetEl.DataContext is ButtonModel targetBtn)
             {
-                if (e.Data.GetDataPresent("StreamDockButton") || e.Data.GetDataPresent(DataFormats.FileDrop))
+                if (e.Data.GetDataPresent("StreamDockButton") ||
+                    e.Data.GetDataPresent("StreamDockActionOption") ||
+                    e.Data.GetDataPresent(DataFormats.FileDrop))
                 {
                     targetBtn.IsDropTarget = true;
                 }
@@ -601,7 +829,7 @@ namespace StreamDockWinUI
             {
                 e.Effects = DragDropEffects.Move;
             }
-            else if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            else if (e.Data.GetDataPresent("StreamDockActionOption") || e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effects = DragDropEffects.Copy;
             }
@@ -617,6 +845,18 @@ namespace StreamDockWinUI
             if (sender is FrameworkElement dropEl && dropEl.DataContext is ButtonModel dropBtn)
             {
                 dropBtn.IsDropTarget = false;
+            }
+
+            if (e.Data.GetDataPresent("StreamDockActionOption"))
+            {
+                if (e.Data.GetData("StreamDockActionOption") is DraggedActionOption actionOpt &&
+                    sender is FrameworkElement targetEl &&
+                    targetEl.DataContext is ButtonModel targetBtn &&
+                    DataContext is MainViewModel vm)
+                {
+                    vm.AssignDraggedActionToButton(targetBtn, actionOpt.Command, actionOpt.Parameter);
+                }
+                return;
             }
 
             if (e.Data.GetDataPresent("StreamDockButton"))
@@ -650,11 +890,35 @@ namespace StreamDockWinUI
                         if (DataContext is MainViewModel mainViewModel)
                         {
                             mainViewModel.SelectButton(buttonModel);
+                            mainViewModel.MarkButtonUnsaved(buttonModel);
                             await mainViewModel.SaveButtonConfiguration();
                             mainViewModel.StatusMessage = $"✓ Botón #{buttonModel.Position + 1} configurado con icono e imagen: '{fileName}'";
                         }
                     }
                 }
+            }
+        }
+
+        private void ToggleVirtualDeck_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleVirtualDeckOverlay();
+        }
+
+        private void ToggleVirtualDeckOverlay()
+        {
+            if (DataContext is not MainViewModel vm) return;
+            if (_virtualDeckWindow == null)
+            {
+                _virtualDeckWindow = new Views.VirtualDeckWindow(vm);
+            }
+            if (_virtualDeckWindow.IsVisible)
+            {
+                _virtualDeckWindow.Hide();
+            }
+            else
+            {
+                _virtualDeckWindow.Show();
+                _virtualDeckWindow.Activate();
             }
         }
     }

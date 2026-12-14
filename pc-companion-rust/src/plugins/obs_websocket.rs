@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex as AsyncMutex;
@@ -17,6 +17,18 @@ pub struct ObsConfig {
     pub host: String,
     pub port: u16,
     pub password: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ObsLiveStatus {
+    pub connected: bool,
+    pub streaming: bool,
+    pub recording: bool,
+    pub recording_paused: bool,
+    pub stream_timecode: String,
+    pub record_timecode: String,
+    pub current_scene: String,
+    pub active_fps: f64,
 }
 
 impl Default for ObsConfig {
@@ -160,6 +172,9 @@ impl ObsWebsocketPlugin {
             match Self::send_request(&mut sess.stream, request_type, &req_id, request_data.clone()).await {
                 Ok(val) => return Ok(val),
                 Err(first_err) => {
+                    if let Some(obs_err) = first_err.strip_prefix("OBS_REJECTED:") {
+                        return Err(obs_err.trim().to_string());
+                    }
                     warn!("OBS persistent connection failed ({first_err}); reconnecting once...");
                     *guard = None;
                 }
@@ -170,13 +185,26 @@ impl ObsWebsocketPlugin {
         let mut new_stream = Self::connect_and_identify(&cfg).await?;
         let retry_id = next_request_id(request_type);
         let result = Self::send_request(&mut new_stream, request_type, &retry_id, request_data).await;
-        if result.is_ok() {
-            *guard = Some(PersistentObsSession {
-                cfg,
-                stream: new_stream,
-            });
+        match result {
+            Ok(val) => {
+                *guard = Some(PersistentObsSession {
+                    cfg,
+                    stream: new_stream,
+                });
+                Ok(val)
+            }
+            Err(err) => {
+                if let Some(obs_err) = err.strip_prefix("OBS_REJECTED:") {
+                    *guard = Some(PersistentObsSession {
+                        cfg,
+                        stream: new_stream,
+                    });
+                    Err(obs_err.trim().to_string())
+                } else {
+                    Err(err)
+                }
+            }
         }
-        result
     }
 
     pub async fn fetch_scenes_and_sources() -> Result<Vec<String>, String> {
@@ -220,10 +248,77 @@ impl ObsWebsocketPlugin {
 
         // 3. Quick actions
         items.push("START_RECORD".to_string());
+        items.push("PAUSE_RECORD".to_string());
         items.push("START_STREAM".to_string());
+        items.push("SAVE_REPLAY".to_string());
         items.push("TOGGLE_MUTE".to_string());
 
         Ok(items)
+    }
+
+    /// Queries OBS live state (streaming, recording, timecodes, active scene, fps).
+    /// Returns `None` quickly if OBS WebSocket is not reachable.
+    pub async fn get_live_status() -> Option<ObsLiveStatus> {
+        let stream_resp = Self::execute_request_with_retry("GetStreamStatus", None).await.ok()?;
+        let streaming = stream_resp
+            .pointer("/responseData/outputActive")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let stream_timecode = stream_resp
+            .pointer("/responseData/outputTimecode")
+            .and_then(|v| v.as_str())
+            .unwrap_or("00:00:00")
+            .split('.')
+            .next()
+            .unwrap_or("00:00:00")
+            .to_string();
+
+        let record_resp = Self::execute_request_with_retry("GetRecordStatus", None).await.ok();
+        let recording = record_resp
+            .as_ref()
+            .and_then(|v| v.pointer("/responseData/outputActive"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let recording_paused = record_resp
+            .as_ref()
+            .and_then(|v| v.pointer("/responseData/outputPaused"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let record_timecode = record_resp
+            .as_ref()
+            .and_then(|v| v.pointer("/responseData/outputTimecode"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("00:00:00")
+            .split('.')
+            .next()
+            .unwrap_or("00:00:00")
+            .to_string();
+
+        let scene_resp = Self::execute_request_with_retry("GetCurrentProgramScene", None).await.ok();
+        let current_scene = scene_resp
+            .as_ref()
+            .and_then(|v| v.pointer("/responseData/currentProgramSceneName"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+
+        let stats_resp = Self::execute_request_with_retry("GetStats", None).await.ok();
+        let active_fps = stats_resp
+            .as_ref()
+            .and_then(|v| v.pointer("/responseData/activeFps"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+
+        Some(ObsLiveStatus {
+            connected: true,
+            streaming,
+            recording,
+            recording_paused,
+            stream_timecode,
+            record_timecode,
+            current_scene,
+            active_fps: (active_fps * 10.0).round() / 10.0,
+        })
     }
 
     pub async fn switch_scene(action_value: &str) -> Result<(), String> {
@@ -241,6 +336,22 @@ impl ObsWebsocketPlugin {
         }
         if val.eq_ignore_ascii_case("STOP_RECORD") {
             Self::execute_request_with_retry("StopRecord", None).await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("PAUSE_RECORD") || val.eq_ignore_ascii_case("TOGGLE_RECORD_PAUSE") {
+            Self::execute_request_with_retry("ToggleRecordPause", None).await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("RESUME_RECORD") {
+            Self::execute_request_with_retry("ResumeRecord", None).await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("SAVE_REPLAY") {
+            Self::execute_request_with_retry("SaveReplayBuffer", None).await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("TOGGLE_REPLAY") {
+            Self::execute_request_with_retry("ToggleReplayBuffer", None).await?;
             return Ok(());
         }
         if val.eq_ignore_ascii_case("START_STREAM") || val.eq_ignore_ascii_case("TOGGLE_STREAM") {
@@ -436,7 +547,24 @@ impl ObsWebsocketPlugin {
             if val.get("op").and_then(|v| v.as_i64()) == Some(7)
                 && val.pointer("/d/requestId").and_then(|v| v.as_str()) == Some(request_id)
             {
-                return Ok(val.get("d").cloned().unwrap_or(Value::Null));
+                let d_val = val.get("d").cloned().unwrap_or(Value::Null);
+                if d_val.pointer("/requestStatus/result").and_then(|v| v.as_bool()) == Some(false) {
+                    let code = d_val
+                        .pointer("/requestStatus/code")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(-1);
+                    let comment = d_val
+                        .pointer("/requestStatus/comment")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let detail = if comment.is_empty() {
+                        format!("OBS rechazó '{request_type}' (código {code})")
+                    } else {
+                        format!("OBS rechazó '{request_type}': {comment}")
+                    };
+                    return Err(format!("OBS_REJECTED: {detail}"));
+                }
+                return Ok(d_val);
             }
         }
     }
@@ -471,10 +599,16 @@ impl ObsWebsocketPlugin {
     async fn read_ws_text_frame(stream: &mut TcpStream) -> Result<String, String> {
         let mut message_buf = Vec::new();
         let mut collecting_text = false;
+        let deadline = Instant::now() + Duration::from_secs(4);
 
         loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err("Timeout leyendo respuesta de OBS".to_string());
+            }
+
             let mut header = [0u8; 2];
-            timeout(Duration::from_secs(3), stream.read_exact(&mut header))
+            timeout(remaining, stream.read_exact(&mut header))
                 .await
                 .map_err(|_| "Timeout leyendo respuesta de OBS".to_string())?
                 .map_err(|e| format!("Conexión cerrada por OBS: {e}"))?;
@@ -486,33 +620,37 @@ impl ObsWebsocketPlugin {
 
             if payload_len == 126 {
                 let mut ext = [0u8; 2];
-                stream
-                    .read_exact(&mut ext)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut ext))
                     .await
+                    .map_err(|_| "Timeout leyendo longitud de OBS".to_string())?
                     .map_err(|e| e.to_string())?;
                 payload_len = u16::from_be_bytes(ext) as usize;
             } else if payload_len == 127 {
                 let mut ext = [0u8; 8];
-                stream
-                    .read_exact(&mut ext)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut ext))
                     .await
+                    .map_err(|_| "Timeout leyendo longitud extendida de OBS".to_string())?
                     .map_err(|e| e.to_string())?;
                 payload_len = u64::from_be_bytes(ext) as usize;
             }
 
             let mut mask_key = [0u8; 4];
             if masked {
-                stream
-                    .read_exact(&mut mask_key)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut mask_key))
                     .await
+                    .map_err(|_| "Timeout leyendo máscara de OBS".to_string())?
                     .map_err(|e| e.to_string())?;
             }
 
             let mut payload = vec![0u8; payload_len];
             if payload_len > 0 {
-                stream
-                    .read_exact(&mut payload)
+                let rem = deadline.saturating_duration_since(Instant::now());
+                timeout(rem, stream.read_exact(&mut payload))
                     .await
+                    .map_err(|_| "Timeout leyendo payload de OBS".to_string())?
                     .map_err(|e| e.to_string())?;
             }
 
