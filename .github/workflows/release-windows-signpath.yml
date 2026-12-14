@@ -1,0 +1,244 @@
+name: Build & Sign Windows Release (MSIX + SignPath Foundation)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión semántica del release (ej. 3.0.1)"
+        required: true
+        default: "3.0.0"
+      signing_policy_slug:
+        description: "Slug de política SignPath (ej. release-signing o test-signing)"
+        required: false
+        default: "release-signing"
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-windows:
+    name: Build Rust, WPF, MSIX (Store) & Unsigned Binaries
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      app_artifact_id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}"
+          } else {
+            $ver = "${{ github.ref_name }}" -replace '^v', ''
+          }
+          $ver = $ver.Trim()
+          Write-Output "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Building Stream Dock Pro version: $ver"
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            pc-companion-rust/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('pc-companion-rust/Cargo.lock') }}
+
+      - name: Build Rust companion server (pc-companion-rust.exe)
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path pc-companion-rust/Cargo.toml
+
+      - name: Build WPF Desktop Studio (side-by-side, EmbedRustServer=false)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          dotnet publish pc-companion-winui/StreamDockWinUI/StreamDockWinUI.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:EmbedRustServer=false `
+            -p:AssemblyName=StreamDockPro `
+            -p:Version=$ver `
+            -p:AssemblyVersion="$ver.0" `
+            -p:FileVersion="$ver.0" `
+            -o build_out/app
+
+          Copy-Item pc-companion-rust/target/release/pc-companion-rust.exe build_out/app/pc-companion-rust.exe -Force
+          Get-ChildItem build_out/app | Select-Object Name, Length
+
+      - name: Build Microsoft Store MSIX package (.msix)
+        shell: pwsh
+        env:
+          MSIX_PACKAGE_NAME: ${{ vars.MSIX_PACKAGE_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          Copy-Item build_out/app/StreamDockPro.exe dist/StreamDockPro.exe -Force
+          ./packaging/build-msix.ps1 -Version "$ver.0" -SkipBuild
+
+      - name: Upload Microsoft Store MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamdockpro-msix-store-${{ steps.meta.outputs.version }}
+          path: dist/StreamDockPro_*_x64.msix
+          if-no-files-found: error
+
+      - name: Upload unsigned app binaries for SignPath
+        id: upload-unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app-binaries-${{ steps.meta.outputs.version }}
+          path: |
+            build_out/app/StreamDockPro.exe
+            build_out/app/pc-companion-rust.exe
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # JOB A: Firma automática con SignPath Foundation (se activa al definir la
+  # variable de repositorio SIGNPATH_ENABLED=true tras la aprobación de SignPath)
+  # ---------------------------------------------------------------------------
+  sign-and-package-signpath:
+    name: Sign Binaries & Inno Installer via SignPath Foundation
+    needs: build-windows
+    if: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sign inner executables (StreamDockPro.exe + pc-companion-rust.exe)
+        id: sign-app
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing_policy_slug || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIG || 'zip-binaries' }}
+          github-artifact-id: ${{ needs.build-windows.outputs.app_artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/inno_stage
+
+      - name: Verify signed inner binaries & build Inno Setup installer
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-windows.outputs.version }}"
+          Get-ChildItem dist/inno_stage -Recurse | Select-Object FullName, Length
+
+          # Compilar instalador Inno Setup envolviendo los .exe YA firmados por SignPath
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$ver" "/DSourceDir=$(Resolve-Path 'dist/inno_stage')" "/DOutputDirPath=$(Resolve-Path 'dist')" packaging/inno/StreamDockPro.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC fallo" }
+
+      - name: Upload unsigned Inno Setup installer for SignPath
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer-${{ needs.build-windows.outputs.version }}
+          path: dist/StreamDockPro_Setup_${{ needs.build-windows.outputs.version }}.exe
+          if-no-files-found: error
+
+      - name: Sign Inno Setup installer via SignPath Foundation
+        id: sign-installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing_policy_slug || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIG || 'zip-installer' }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist/signed_release
+
+      - name: Package signed portable ZIP & SHA-256 checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-windows.outputs.version }}"
+          Compress-Archive -Path "dist/inno_stage/StreamDockPro.exe","dist/inno_stage/pc-companion-rust.exe" `
+            -DestinationPath "dist/signed_release/StreamDockPro_${ver}_Portable_Signed.zip" -Force
+
+          Get-ChildItem dist/signed_release -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Encoding UTF8 "dist/signed_release/SHA256SUMS.txt"
+
+          Get-Content "dist/signed_release/SHA256SUMS.txt"
+
+      - name: Upload final signed Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamdockpro-windows-signed-${{ needs.build-windows.outputs.version }}
+          path: dist/signed_release/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # JOB B: Empaquetado sin firma (mientras se tramita la aprobación de SignPath
+  # para demostrar compilación reproducible 100% en GitHub-hosted runners)
+  # ---------------------------------------------------------------------------
+  package-unsigned-preview:
+    name: Package Unsigned Inno Installer (Pre-SignPath CI Verification)
+    needs: build-windows
+    if: ${{ vars.SIGNPATH_ENABLED != 'true' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download unsigned app binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-app-binaries-${{ needs.build-windows.outputs.version }}
+          path: dist/inno_stage
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.build-windows.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist/unsigned_release | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$ver" "/DSourceDir=$(Resolve-Path 'dist/inno_stage')" "/DOutputDirPath=$(Resolve-Path 'dist/unsigned_release')" packaging/inno/StreamDockPro.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC fallo" }
+
+          Compress-Archive -Path "dist/inno_stage/StreamDockPro.exe","dist/inno_stage/pc-companion-rust.exe" `
+            -DestinationPath "dist/unsigned_release/StreamDockPro_${ver}_Portable.zip" -Force
+
+          Get-ChildItem dist/unsigned_release -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Encoding UTF8 "dist/unsigned_release/SHA256SUMS.txt"
+
+      - name: Upload unsigned installer & portable preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamdockpro-windows-unsigned-${{ needs.build-windows.outputs.version }}
+          path: dist/unsigned_release/*
+          if-no-files-found: error
