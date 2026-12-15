@@ -68,8 +68,6 @@ StreamDockPro/
   Ejecuta `crear_ejecutable_pc.bat` (genera `dist\StreamDockPro.exe` y `dist\StreamDockPro_Instalador.exe` con ADB embebido).
 * **Generar Paquete MSIX para Microsoft Store**:
   Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-msix.yml` en GitHub Actions).
-* **Compilar y Firmar Localmente con Certum SimplySign / `signtool` + Inno Setup 6**:
-  Ejecuta `firmar_local_inno.bat` o `packaging\sign-local.ps1`.
 * **Generar APK y AAB Firmados de Android (`v3.0.0`)**:
   Ejecuta `crear_apk_android.bat` (genera `dist\Android\StreamDockPro.apk` firmado en producción y lo instala por ADB si hay un teléfono conectado) o `crear_aab_playstore.bat` (genera además `dist\Android\StreamDockPro.aab` para Google Play).
 * Consulta la guía paso a paso completa en [`packaging/GUIA_FIRMA_DIGITAL.md`](./packaging/GUIA_FIRMA_DIGITAL.md).
