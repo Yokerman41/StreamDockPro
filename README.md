@@ -67,7 +67,7 @@ StreamDockPro/
 * **Generar Ejecutable Único e Instalador de PC (`v3.0.0`)**:
   Ejecuta `crear_ejecutable_pc.bat` (genera `dist\StreamDockPro.exe` y `dist\StreamDockPro_Instalador.exe` con ADB embebido).
 * **Generar Paquete MSIX para Microsoft Store**:
-  Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-signpath.yml` en GitHub Actions).
+  Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-msix.yml` en GitHub Actions).
 * **Compilar y Firmar Localmente con Certum SimplySign / `signtool` + Inno Setup 6**:
   Ejecuta `firmar_local_inno.bat` o `packaging\sign-local.ps1`.
 * **Generar APK y AAB Firmados de Android (`v3.0.0`)**:
@@ -76,11 +76,13 @@ StreamDockPro/
 
 ---
 
-## 🔐 Code signing policy
+## 🔐 Firma Digital y Política de Seguridad
 
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+* **Windows (Microsoft Store · Recomendado):** Paquete MSIX certificado y firmado oficialmente por Microsoft en [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) (sin advertencias de SmartScreen).
+* **Android (`.apk` / `.aab`):** Firmado en producción (v1 + v2 + v3) con certificado propio (`CN=Yokerman, O=StreamDockPro, C=ES`, SHA-256 `07de9c35d4035170fdcd434acdb9b90a2470f4d64ebef56ea7ee97df32cbab01`).
+* **Binarios directos `.exe`:** Compilados desde este repositorio abierto; para evitar advertencias de SmartScreen se recomienda instalar desde Microsoft Store.
 
-Consulta la política completa de firma digital, roles del equipo y privacidad en [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md).
+Consulta la política completa de firma digital, verificación y privacidad en [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md).
 
 ---
 
