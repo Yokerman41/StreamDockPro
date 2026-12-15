@@ -41,21 +41,23 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.0.0**, tu consola táctil 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Tanto el instalador como la versión portable incluyen el **Servidor Rust v3.0.0** (silencioso, sin ventana CMD) y el **Web Deck LAN** embebidos en un solo flujo:
+Todas las versiones incluyen el **Servidor Rust v3.0.0** (silencioso, sin ventana CMD), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
 
-1. **Instalador todo-en-uno (`StreamDockPro_Instalador.exe`, Recomendado)**:
+1. **Microsoft Store (Recomendado · Oficial y Firmado)**:
+   - Descarga e instala directamente desde [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77).
+   - Certificado y firmado oficialmente por Microsoft (sin avisos de Windows SmartScreen) y con actualizaciones automáticas.
+2. **Instalador directo todo-en-uno (`StreamDockPro_Instalador.exe`)**:
    - Ejecuta `StreamDockPro_Instalador.exe` (en `dist/` o Releases de GitHub).
-   - Instala el Editor PC, el Servidor Rust silencioso y el paquete `ADB USB` (`adb.exe` + DLLs) para conexión automática por cable.
-   - Crea accesos directos en el Escritorio y Menú Inicio.
-2. **Versión Portable (`StreamDockPro.exe`)**:
+   - Instala el Editor PC, el Servidor Rust silencioso y el paquete `ADB USB` (`adb.exe` + DLLs) y crea accesos directos en el Escritorio y Menú Inicio.
+3. **Versión Portable (`StreamDockPro.exe`)**:
    - Ejecuta directamente `StreamDockPro.exe` desde cualquier carpeta o memoria USB.
-3. **Inicio automático y Bandeja del sistema**:
+4. **Inicio automático y Bandeja del sistema**:
    - En la barra superior del Editor activa **Inicio con Windows** para arrancar automáticamente.
    - Usa el botón **Bandeja** para dejar el servidor trabajando en segundo plano sin ocupar la barra de tareas.
 
 ### En Android (Teléfono o Tablet)
-1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.61 MB`) a tu teléfono/tablet y ábrelo para instalarlo.
-2. O conéctalo por USB con **Depuración USB** activada y ejecuta `instalar_app.bat`.
+1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.62 MB`, firmado en producción) a tu teléfono/tablet y ábrelo para instalarlo.
+2. O conéctalo por USB con **Depuración USB** activada y ejecuta `crear_apk_android.bat`.
 
 ---
 

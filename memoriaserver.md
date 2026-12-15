@@ -180,7 +180,7 @@ Este documento registra la arquitectura, los componentes implementados y todos l
    - Versiones alineadas a `3.0.0` / `3.0.0.0` en `Cargo.toml`, `StreamDockWinUI.csproj`, `app.manifest` y `crear_ejecutable_pc.bat`.
    - Generación completa con `crear_ejecutable_pc.bat`: `dist/StreamDockPro.exe` (**9.24 MB**, `3.0.0.0`) y `dist/StreamDockPro_Instalador.exe` (**13.3 MB**, `3.0.0.0`, con ADB USB integrado) + **37/37 pruebas unitarias Rust aprobadas**.
 9. **Empaquetado MSIX (Microsoft Store), SignPath Foundation y Firma Local Windows**:
-   - Plantilla y empaquetado MSIX (`packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat`, `.github/workflows/release-windows-msix.yml`) para `Yokerman.StreamDockPro` (`9NPG5ZWC1P77`), generando `StreamDockPro_3.0.0.0_x64.msix` enviado a certificación de Microsoft Store.
+   - Plantilla y empaquetado MSIX (`packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat`, `.github/workflows/release-windows-msix.yml`) para `Yokerman.StreamDockPro` (`9NPG5ZWC1P77`): certificado, firmado oficialmente por Microsoft y **publicado en Microsoft Store** (`https://apps.microsoft.com/detail/9NPG5ZWC1P77`).
    - Infraestructura de firma digital abierta con **SignPath Foundation** (`LICENSE` MIT, `CODE_SIGNING_POLICY.md`, `.github/workflows/release-windows-signpath.yml`, `packaging/inno/StreamDockPro.iss`) y firma local con certificado (`packaging/sign-local.ps1`, `firmar_local_inno.bat`), documentado en `packaging/GUIA_FIRMA_DIGITAL.md`.
 
 
