@@ -272,6 +272,30 @@ Tras auditar el ecosistema completo (Servidor Rust, Editor PC .NET 8 y App Andro
 - **Landing Page (`index.html`) y Manuales (`MANUAL_USUARIO.md` + `manual.html`)**:
   - Renovados con el simulador interactivo de 3 barras de volumen (PC, Spotify, Voicemeeter), Web Deck LAN con PIN permanente de 6 dígitos, cuadrículas `1×1`–`8×8`, arrastrar y soltar universal + guardado en lote, 104 atajos Windows, Deck Flotante (`Ctrl+Alt+Space`) y Acciones Secundarias/Doble Toque universales para juegos y launchers con selector en vivo `🎯 Abierto`.
 
+---
+
+### Fase 18: Firma Digital de Producción Multiplataforma (Microsoft Store MSIX, SignPath Foundation y Android APK/AAB) + CI/CD
+1. **Capturas Oficiales del Servidor v3.0.0 en Web y Manuales**:
+   - Integración de 9 capturas reales del servidor `v3.0.0` (`assets/screenshots/pc-server-*.png`) en `index.html`, `manual.html` y `MANUAL_USUARIO.md`.
+2. **Empaquetado y Firma Windows para Microsoft Store (MSIX)**:
+   - Identidad configurada: `Yokerman.StreamDockPro` (`Publisher`: `CN=8998D2E0-78ED-4C52-A35D-37BC65119957`, `PublisherDisplayName`: `Yokerman`, Store ID `9NPG5ZWC1P77`).
+   - Scripts y automatización: `packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat` y workflow `.github/workflows/release-windows-msix.yml` (variables configuradas en GitHub Actions; artefacto `StreamDockPro_3.0.0.0_x64.msix` validado y enviado a certificación en Microsoft Partner Center).
+3. **Firma Open-Source Windows (SignPath Foundation) e Instalador Inno Setup**:
+   - Requisitos cumplidos y solicitud enviada a **SignPath Foundation**: `LICENSE` (MIT), `CODE_SIGNING_POLICY.md`, workflow `.github/workflows/release-windows-signpath.yml`, instalador `packaging/inno/StreamDockPro.iss`, script local `packaging/sign-local.ps1` y lanzador `firmar_local_inno.bat`.
+4. **Firma Digital de Producción Android (`APK` + `AAB` Google Play) y GitHub Actions**:
+   - `app/app/build.gradle.kts` configurado con `signingConfigs.release` (esquemas **v1 + v2 + v3**), leyendo credenciales desde `app/keystore.properties` (ignorado en `.gitignore`) o variables de entorno de CI.
+   - Keystore RSA 4096-bit PKCS12 generado fuera del repositorio en `C:\Users\yorke\StreamDockPro-Keys\streamdockpro-release.jks` (respaldar externamente; nunca subir a Git):
+     - **Certificado:** `CN=Yokerman, O=StreamDockPro, C=ES`
+     - **SHA-256:** `07de9c35d4035170fdcd434acdb9b90a2470f4d64ebef56ea7ee97df32cbab01`
+     - **SHA-1:** `2a4ec5c0b0254d2b12391bae81b7aaf612d6dad3`
+   - Artefactos locales y scripts: `dist/Android/StreamDockPro.apk` (`1.62 MB`, firmado en producción y publicado en `main`/`gh-pages`), `dist/Android/StreamDockPro.aab` (`3.99 MB`, listo para Google Play Console, ignorado por Git), `packaging/android/crear_keystore.ps1`, `packaging/android/build-android-release.ps1`, `crear_aab_playstore.bat` y guía actualizada en `packaging/GUIA_FIRMA_DIGITAL.md`.
+   - Workflow `.github/workflows/release-android.yml` (JDK 21) con los 4 secretos cifrados configurados en GitHub Actions (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), verificado en verde (`Run #49436589699`) generando `streamdockpro-android-3.0.0` (`.apk` + `.aab` + `SHA256SUMS.txt`) con la huella de producción exacta.
+5. **Convención de Scripts `.bat` de Instalación Android**:
+   - **`crear_apk_android.bat`**: compila `:app:assembleRelease` con la clave de producción (`app/keystore.properties`), exporta `dist/Android/StreamDockPro.apk` y, si hay teléfono conectado por USB, **instala el APK Release firmado en producción** (desinstalando automáticamente firmas `debug` previas si hay `INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
+   - **`instalar_app.bat`** (`app/instalar_app.bat`): compila `:app:assembleDebug` e instala `app-debug.apk` únicamente para pruebas rápidas de desarrollo.
+   - **`crear_aab_playstore.bat`**: genera y verifica con `apksigner` tanto `dist/Android/StreamDockPro.apk` como `dist/Android/StreamDockPro.aab` firmados en producción.
+
+
 
 
 
