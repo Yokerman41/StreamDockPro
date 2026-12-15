@@ -282,7 +282,8 @@ Tras auditar el ecosistema completo (Servidor Rust, Editor PC .NET 8 y App Andro
    - Scripts y automatización: `packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat` y workflow `.github/workflows/release-windows-msix.yml`.
    - **Estado:** Aprobado, firmado oficialmente por Microsoft y **publicado en Microsoft Store** (`https://apps.microsoft.com/detail/9NPG5ZWC1P77`), destacado como descarga principal en `index.html`, `README.md`, `manual.html` y `MANUAL_USUARIO.md`.
 3. **Firma Open-Source Windows (SignPath Foundation) e Instalador Inno Setup**:
-   - Requisitos cumplidos y solicitud enviada a **SignPath Foundation**: `LICENSE` (MIT), `CODE_SIGNING_POLICY.md`, workflow `.github/workflows/release-windows-signpath.yml`, instalador `packaging/inno/StreamDockPro.iss`, script local `packaging/sign-local.ps1` y lanzador `firmar_local_inno.bat`.
+   - Infraestructura preparada (`LICENSE` MIT, `CODE_SIGNING_POLICY.md`, `.github/workflows/release-windows-signpath.yml`, `packaging/inno/StreamDockPro.iss`, `packaging/sign-local.ps1`, `firmar_local_inno.bat`).
+   - SignPath Foundation pospuso la aprobación gratuita hasta alcanzar mayor tracción comunitaria (estrellas/menciones), por lo que la distribución oficial firmada en Windows se realiza vía **Microsoft Store** y se limpió la mención de SignPath de `index.html`, `README.md` y `CODE_SIGNING_POLICY.md`.
 4. **Firma Digital de Producción Android (`APK` + `AAB` Google Play) y GitHub Actions**:
    - `app/app/build.gradle.kts` configurado con `signingConfigs.release` (esquemas **v1 + v2 + v3**), leyendo credenciales desde `app/keystore.properties` (ignorado en `.gitignore`) o variables de entorno de CI.
    - Keystore RSA 4096-bit PKCS12 generado fuera del repositorio en `C:\Users\yorke\StreamDockPro-Keys\streamdockpro-release.jks` (respaldar externamente; nunca subir a Git):
