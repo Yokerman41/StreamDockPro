@@ -18,9 +18,24 @@ app/local.properties
 .idea/
 .vscode/
 
+# Signing keys & secrets (NEVER commit!)
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+app/keystore.properties
+
 # Intermediate dist folders (keep final release binaries)
 dist/tmp_publish/
 dist/StreamDockPro-PC/
 dist/Android/StreamDockPro-debug.apk
+dist/Android/*.aab
+dist/store_listing/
+dist/inno_stage/
+dist/msix_stage/
+dist/signed_release/
+dist/unsigned_release/
+dist/*.msix
 dist/*.pdb
 dist/pc-companion-rust.exe
