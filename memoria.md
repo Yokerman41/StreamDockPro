@@ -277,9 +277,10 @@ Tras auditar el ecosistema completo (Servidor Rust, Editor PC .NET 8 y App Andro
 ### Fase 18: Firma Digital de Producción Multiplataforma (Microsoft Store MSIX, SignPath Foundation y Android APK/AAB) + CI/CD
 1. **Capturas Oficiales del Servidor v3.0.0 en Web y Manuales**:
    - Integración de 9 capturas reales del servidor `v3.0.0` (`assets/screenshots/pc-server-*.png`) en `index.html`, `manual.html` y `MANUAL_USUARIO.md`.
-2. **Empaquetado y Firma Windows para Microsoft Store (MSIX)**:
+2. **Empaquetado, Certificación y Publicación Oficial en Microsoft Store (MSIX)**:
    - Identidad configurada: `Yokerman.StreamDockPro` (`Publisher`: `CN=8998D2E0-78ED-4C52-A35D-37BC65119957`, `PublisherDisplayName`: `Yokerman`, Store ID `9NPG5ZWC1P77`).
-   - Scripts y automatización: `packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat` y workflow `.github/workflows/release-windows-msix.yml` (variables configuradas en GitHub Actions; artefacto `StreamDockPro_3.0.0.0_x64.msix` validado y enviado a certificación en Microsoft Partner Center).
+   - Scripts y automatización: `packaging/msix/AppxManifest.template.xml`, `packaging/build-msix.ps1`, `crear_msix_store.bat` y workflow `.github/workflows/release-windows-msix.yml`.
+   - **Estado:** Aprobado, firmado oficialmente por Microsoft y **publicado en Microsoft Store** (`https://apps.microsoft.com/detail/9NPG5ZWC1P77`), destacado como descarga principal en `index.html`, `README.md`, `manual.html` y `MANUAL_USUARIO.md`.
 3. **Firma Open-Source Windows (SignPath Foundation) e Instalador Inno Setup**:
    - Requisitos cumplidos y solicitud enviada a **SignPath Foundation**: `LICENSE` (MIT), `CODE_SIGNING_POLICY.md`, workflow `.github/workflows/release-windows-signpath.yml`, instalador `packaging/inno/StreamDockPro.iss`, script local `packaging/sign-local.ps1` y lanzador `firmar_local_inno.bat`.
 4. **Firma Digital de Producción Android (`APK` + `AAB` Google Play) y GitHub Actions**:

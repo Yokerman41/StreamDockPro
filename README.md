@@ -12,15 +12,22 @@ Plataforma profesional de control remoto, automatización de escritorio y superf
 
 ---
 
-## 📦 Descargas Directas (`v3.0.0`)
+## 📦 Descargas Oficiales (`v3.0.0`)
 
-Descarga el instalador oficial de Windows y el APK de Android desde [**Releases**](https://github.com/Yokerman41/StreamDockPro/releases/latest) o desde la carpeta [`dist/`](./dist):
+<p>
+  <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77">
+    <img src="https://get.microsoft.com/images/es-es%20dark.svg" width="200" alt="Descargar en Microsoft Store" />
+  </a>
+</p>
 
-| Plataforma | Archivo | Descripción |
+Instala **Stream Dock Pro** desde [**Microsoft Store (Recomendado)**](https://apps.microsoft.com/detail/9NPG5ZWC1P77), o descarga los binarios directos desde [**Releases**](https://github.com/Yokerman41/StreamDockPro/releases/latest) y la carpeta [`dist/`](./dist):
+
+| Plataforma | Descarga | Descripción |
 | :--- | :--- | :--- |
-| **Windows (Instalador)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico `v3.0.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos. |
+| **Windows (Microsoft Store · Recomendado)** | [**Descargar en Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) | Versión oficial `v3.0.0` certificada y firmada por Microsoft (sin avisos de SmartScreen, actualizaciones automáticas y ADB USB integrado). |
+| **Windows (Instalador Directo)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico `v3.0.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos. |
 | **Windows (Portable)** | [`StreamDockPro.exe`](./dist/StreamDockPro.exe) | Ejecutable único portable `v3.0.0` con el Servidor Rust y Web Deck embebidos automáticamente. |
-| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android `v3.0.0` (`1.61 MB`, R8 optimizada) lista para instalar en teléfonos o tablets. |
+| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android `v3.0.0` (`1.62 MB`, firmada en producción, R8 optimizada) lista para instalar en teléfonos o tablets. |
 | **Web Deck (Cero Instalación)** | `http://<IP-DE-TU-PC>:8081/` | Incluido en el servidor de Windows: úsalo en cualquier teléfono, tablet, iPad o navegador en tu red Wi-Fi con PIN permanente de 6 dígitos. |
 
 ---
@@ -63,8 +70,8 @@ StreamDockPro/
   Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-signpath.yml` en GitHub Actions).
 * **Compilar y Firmar Localmente con Certum SimplySign / `signtool` + Inno Setup 6**:
   Ejecuta `firmar_local_inno.bat` o `packaging\sign-local.ps1`.
-* **Generar APK Firmado de Android (`v3.0.0`)**:
-  Ejecuta `crear_apk_android.bat` (genera `dist\Android\StreamDockPro.apk` y lo instala por ADB si hay un teléfono conectado).
+* **Generar APK y AAB Firmados de Android (`v3.0.0`)**:
+  Ejecuta `crear_apk_android.bat` (genera `dist\Android\StreamDockPro.apk` firmado en producción y lo instala por ADB si hay un teléfono conectado) o `crear_aab_playstore.bat` (genera además `dist\Android\StreamDockPro.aab` para Google Play).
 * Consulta la guía paso a paso completa en [`packaging/GUIA_FIRMA_DIGITAL.md`](./packaging/GUIA_FIRMA_DIGITAL.md).
 
 ---
