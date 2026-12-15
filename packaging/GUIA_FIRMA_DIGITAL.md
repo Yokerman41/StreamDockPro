@@ -93,3 +93,42 @@ winget install JRSoftware.InnoSetup
 
 Cuando publiques cada nueva versión firmada fuera de Microsoft Store (Opción 2 u Opción 3), sube el instalador firmado en:
 * [Microsoft Security Intelligence — Submit a file for malware analysis](https://www.microsoft.com/en-us/wdsi/filesubmission) → selecciona **Software developer** → marca que es software legítimo (falso positivo / nueva versión firmada). Esto acelera drásticamente la reputación en Windows SmartScreen y Defender.
+
+---
+
+## Android — Firma de Producción (`.APK` y `.AAB`) para Google Play, F-Droid y GitHub
+
+A diferencia de Windows, en Android **no** necesitas comprar un certificado comercial: usas tu propio **Keystore de producción (`streamdockpro-release.jks`, RSA 4096-bit)** con firma **v1 + v2 + v3**.
+
+> **Respaldo obligatorio:** Guarda tu carpeta `C:\Users\<TuUsuario>\StreamDockPro-Keys\` en un gestor de contraseñas o nube privada. **Nunca** la subas a Git (ya está bloqueada en `.gitignore`).
+
+### 1. Generar el Keystore local (una sola vez)
+```powershell
+.\packaging\android\crear_keystore.ps1
+```
+Esto crea:
+* `C:\Users\<TuUsuario>\StreamDockPro-Keys\streamdockpro-release.jks`
+* `C:\Users\<TuUsuario>\StreamDockPro-Keys\RESPALDO_IMPORTANTE.txt` (con huella SHA-256 y credenciales)
+* `C:\Users\<TuUsuario>\StreamDockPro-Keys\ANDROID_KEYSTORE_BASE64.txt` (para GitHub Secrets)
+* `app/keystore.properties` (ignorado por `.gitignore`)
+
+### 2. Compilar `.APK` y `.AAB` firmados en producción
+```powershell
+.\packaging\android\build-android-release.ps1
+```
+*(o doble clic en `crear_aab_playstore.bat` / `crear_apk_android.bat`)*:
+* `dist\Android\StreamDockPro.apk` — Firmado con tu clave `release` (listo para GitHub Releases, Samsung Galaxy Store e instalación directa).
+* `dist\Android\StreamDockPro.aab` — Android App Bundle firmado con tu clave `release` (listo para **Google Play Console**).
+
+### 3. Activar firma automática en GitHub Actions (`.github/workflows/release-android.yml`)
+Agrega estos 4 **Secrets** en **GitHub → Settings → Secrets and variables → Actions → Secrets**:
+* `ANDROID_KEYSTORE_BASE64` — Contenido exacto de `ANDROID_KEYSTORE_BASE64.txt`
+* `ANDROID_KEYSTORE_PASSWORD` — Tu contraseña del keystore
+* `ANDROID_KEY_ALIAS` — `streamdockpro`
+* `ANDROID_KEY_PASSWORD` — Tu contraseña de la clave (igual que el keystore)
+
+### 4. Canales recomendados para evitar alertas de Play Protect
+* **Google Play Console (`.aab`):** Pago único de \$25 USD. Sube `StreamDockPro.aab` con **Play App Signing** activo → 0 avisos de Play Protect en todos los Android.
+* **F-Droid / IzzyOnDroid (Gratis Open Source):** Licencia MIT + repo público en GitHub.
+* **Samsung Galaxy Store (Gratis):** Acepta directamente tu `StreamDockPro.apk` firmado con clave `release`.
+
