@@ -3,15 +3,9 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
 use tracing::{info, warn};
 
 static ALIAS_COUNTER: AtomicU64 = AtomicU64::new(1);
-static ACTIVE_ALIASES: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
-
-fn aliases_store() -> &'static Mutex<Vec<String>> {
-    ACTIVE_ALIASES.get_or_init(|| Mutex::new(Vec::new()))
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SoundboardPlayRequest {
@@ -19,7 +13,7 @@ pub struct SoundboardPlayRequest {
     #[serde(default = "default_vol")]
     pub volume: u8,
     #[serde(default = "default_mode")]
-    pub mode: String, // "overlap" | "cut" | "toggle"
+    pub mode: String, // "cut" (default, single-channel restart) | "restart" | "toggle" | legacy "overlap"
     #[serde(default)]
     pub output_device: Option<String>,
 }
@@ -29,7 +23,7 @@ fn default_vol() -> u8 {
 }
 
 fn default_mode() -> String {
-    "overlap".to_string()
+    "cut".to_string()
 }
 
 pub struct SoundboardPlugin;
@@ -81,11 +75,11 @@ impl SoundboardPlugin {
     }
 
     pub fn parse_params(raw: &str) -> (String, u8, String, Option<String>) {
-        // Format: C:\sounds\airhorn.mp3|vol=85|mode=overlap|device=CABLE Input
+        // Format: C:\sounds\airhorn.mp3|vol=85|mode=cut|device=CABLE Input
         let mut parts = raw.split('|');
         let path = parts.next().unwrap_or("").trim().trim_matches('"').to_string();
         let mut vol = 90u8;
-        let mut mode = "overlap".to_string();
+        let mut mode = "cut".to_string();
         let mut device: Option<String> = None;
 
         for part in parts {
@@ -99,7 +93,7 @@ impl SoundboardPlugin {
                     }
                     "mode" => {
                         let m = v.trim().to_lowercase();
-                        if matches!(m.as_str(), "overlap" | "cut" | "toggle") {
+                        if matches!(m.as_str(), "cut" | "restart" | "toggle" | "overlap") {
                             mode = m;
                         }
                     }
@@ -151,18 +145,19 @@ impl SoundboardPlugin {
         if !Path::new(path).exists() {
             return Err(format!("Archivo de sonido no encontrado: {path}"));
         }
-        if mode.eq_ignore_ascii_case("cut") {
-            let _ = Self::stop_all();
-        }
-        info!("Soundboard play: '{path}' (vol={volume}%, mode={mode}, device={output_device:?})");
+        // Single-channel Soundboard engine: any new trigger immediately cancels any currently
+        // playing sound and restarts the requested clip from 0:00 (including legacy mode=overlap
+        // buttons so sounds never stack/overlap). Explicit mode=toggle stops if same clip plays.
+        let toggle = mode.eq_ignore_ascii_case("toggle");
+        info!("Soundboard play: '{path}' (vol={volume}%, mode={mode}, toggle={toggle}, device={output_device:?})");
 
         #[cfg(windows)]
         {
-            win_soundboard::play_windows(path, volume, output_device)
+            win_soundboard::play_windows(path, volume, output_device, toggle)
         }
         #[cfg(not(windows))]
         {
-            let _ = (path, volume, mode, output_device);
+            let _ = (path, volume, mode, output_device, toggle);
             Ok(())
         }
     }
@@ -191,6 +186,9 @@ impl SoundboardPlugin {
 #[cfg(windows)]
 mod win_soundboard {
     use super::*;
+    use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+    use std::sync::OnceLock;
+    use std::time::Duration;
 
     #[repr(C)]
     struct WAVEOUTCAPSW {
@@ -216,6 +214,24 @@ mod win_soundboard {
         fn waveOutGetDevCapsW(u_device_id: usize, pwoc: *mut WAVEOUTCAPSW, cbwoc: u32) -> u32;
     }
 
+    enum SoundboardCmd {
+        Play {
+            path: String,
+            volume: u8,
+            output_device: Option<String>,
+            toggle: bool,
+        },
+        StopAll,
+    }
+
+    struct ActiveSound {
+        alias: String,
+        path_key: String,
+        device_id: Option<u32>,
+    }
+
+    static WORKER_TX: OnceLock<Sender<SoundboardCmd>> = OnceLock::new();
+
     fn mci_send(cmd: &str) -> Result<String, u32> {
         let wide: Vec<u16> = cmd.encode_utf16().chain(std::iter::once(0)).collect();
         let mut ret = [0u16; 256];
@@ -225,6 +241,152 @@ mod win_soundboard {
         }
         let len = ret.iter().position(|&c| c == 0).unwrap_or(ret.len());
         Ok(String::from_utf16_lossy(&ret[..len]))
+    }
+
+    fn normalize_path_key(path: &str) -> String {
+        path.trim().replace('/', "\\").to_lowercase()
+    }
+
+    fn is_alias_playing(alias: &str) -> bool {
+        mci_send(&format!("status {alias} mode"))
+            .map(|s| s.trim().eq_ignore_ascii_case("playing"))
+            .unwrap_or(false)
+    }
+
+    fn stop_and_close_active(active: &mut Option<ActiveSound>) {
+        if let Some(snd) = active.take() {
+            let _ = mci_send(&format!("stop {}", snd.alias));
+            let _ = mci_send(&format!("close {}", snd.alias));
+        }
+    }
+
+    fn worker_sender() -> &'static Sender<SoundboardCmd> {
+        WORKER_TX.get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<SoundboardCmd>();
+            std::thread::Builder::new()
+                .name("soundboard-mci-worker".to_string())
+                .spawn(move || {
+                    // Single dedicated MCI thread: Windows WinMM ties MCI device aliases to the
+                    // thread that opened them, so running all open/play/stop/close calls here
+                    // guarantees instant cancellation & restart with zero overlap.
+                    let mut active: Option<ActiveSound> = None;
+
+                    loop {
+                        let first_cmd = if active.is_some() {
+                            match rx.recv_timeout(Duration::from_millis(450)) {
+                                Ok(cmd) => Some(cmd),
+                                Err(RecvTimeoutError::Timeout) => {
+                                    // Release the audio file handle as soon as natural playback ends
+                                    if let Some(ref snd) = active {
+                                        if !is_alias_playing(&snd.alias) {
+                                            stop_and_close_active(&mut active);
+                                        }
+                                    }
+                                    None
+                                }
+                                Err(RecvTimeoutError::Disconnected) => break,
+                            }
+                        } else {
+                            match rx.recv() {
+                                Ok(cmd) => Some(cmd),
+                                Err(_) => break,
+                            }
+                        };
+
+                        let Some(mut latest_cmd) = first_cmd else {
+                            continue;
+                        };
+
+                        // Coalesce burst clicks so rapid tapping jumps immediately to the latest press
+                        while let Ok(next_cmd) = rx.try_recv() {
+                            latest_cmd = next_cmd;
+                        }
+
+                        match latest_cmd {
+                            SoundboardCmd::StopAll => {
+                                stop_and_close_active(&mut active);
+                                let _ = mci_send("stop all");
+                                let _ = mci_send("close all");
+                            }
+                            SoundboardCmd::Play {
+                                path,
+                                volume,
+                                output_device,
+                                toggle,
+                            } => {
+                                let vol_mci = ((volume.min(100) as u32) * 10).min(1000);
+                                let device_id = output_device.as_deref().and_then(find_wave_out_id);
+                                let path_key = normalize_path_key(&path);
+
+                                if let Some(ref cur) = active {
+                                    let same_clip = cur.path_key == path_key && cur.device_id == device_id;
+                                    if toggle && same_clip && is_alias_playing(&cur.alias) {
+                                        stop_and_close_active(&mut active);
+                                        continue;
+                                    }
+
+                                    // Fast-path restart from 0:00 if same clip & device is already open
+                                    if same_clip {
+                                        let alias = cur.alias.clone();
+                                        let _ = mci_send(&format!("stop {alias}"));
+                                        let _ = mci_send(&format!("setaudio {alias} volume to {vol_mci}"));
+                                        if mci_send(&format!("play {alias} from 0")).is_ok() {
+                                            continue;
+                                        }
+                                        // Fallback if codec/driver doesn't support `from 0`: reopen cleanly
+                                        stop_and_close_active(&mut active);
+                                    } else {
+                                        // Option 2: cut any previously playing sound before starting the new one
+                                        stop_and_close_active(&mut active);
+                                    }
+                                }
+
+                                let alias = format!("sdp_snd_{}", ALIAS_COUNTER.fetch_add(1, Ordering::Relaxed));
+                                let escaped = path.replace('"', "");
+                                let is_wav = path_key.ends_with(".wav");
+                                let media_type = if is_wav && device_id.is_some() {
+                                    "waveaudio"
+                                } else {
+                                    "mpegvideo"
+                                };
+
+                                let open_cmd = format!("open \"{escaped}\" type {media_type} alias {alias}");
+                                if let Err(err) = mci_send(&open_cmd) {
+                                    warn!("MCI open failed ({err}) for '{escaped}', trying fallback without type");
+                                    let fallback = format!("open \"{escaped}\" alias {alias}");
+                                    if let Err(err2) = mci_send(&fallback) {
+                                        warn!("MCI fallback open failed ({err2}) for '{escaped}'");
+                                        continue;
+                                    }
+                                }
+
+                                if let Some(dev_id) = device_id {
+                                    let _ = mci_send(&format!("set {alias} output {dev_id}"));
+                                }
+                                let _ = mci_send(&format!("setaudio {alias} volume to {vol_mci}"));
+
+                                if let Err(err) = mci_send(&format!("play {alias} from 0")) {
+                                    if let Err(err2) = mci_send(&format!("play {alias}")) {
+                                        warn!("MCI play failed ({err} / {err2}) for {alias}");
+                                        let _ = mci_send(&format!("close {alias}"));
+                                        continue;
+                                    }
+                                }
+
+                                active = Some(ActiveSound {
+                                    alias,
+                                    path_key,
+                                    device_id,
+                                });
+                            }
+                        }
+                    }
+
+                    stop_and_close_active(&mut active);
+                })
+                .expect("failed to spawn soundboard MCI worker thread");
+            tx
+        })
     }
 
     pub fn list_wave_out_names() -> Vec<String> {
@@ -259,68 +421,24 @@ mod win_soundboard {
             .map(|i| i as u32)
     }
 
-    pub fn play_windows(path: &str, volume: u8, output_device: Option<&str>) -> Result<(), String> {
-        // Spawn a dedicated short-lived thread so MCI commands run on a single STA thread
-        // and clean up their alias when playback completes.
-        let path_owned = path.to_string();
-        let vol_mci = ((volume.min(100) as u32) * 10).min(1000);
-        let device_id = output_device.and_then(find_wave_out_id);
-        let alias = format!("sdp_snd_{}", ALIAS_COUNTER.fetch_add(1, Ordering::Relaxed));
-
-        if let Ok(mut guard) = aliases_store().lock() {
-            if guard.len() > 32 {
-                guard.drain(0..16);
-            }
-            guard.push(alias.clone());
-        }
-
-        let is_wav = path_owned.to_lowercase().ends_with(".wav");
-        let media_type = if is_wav && device_id.is_some() {
-            "waveaudio"
-        } else {
-            "mpegvideo"
-        };
-
-        std::thread::spawn(move || {
-            let escaped = path_owned.replace('"', "");
-            let open_cmd = format!("open \"{escaped}\" type {media_type} alias {alias}");
-            if let Err(err) = mci_send(&open_cmd) {
-                warn!("MCI open failed ({err}) for '{escaped}', trying fallback without type");
-                let fallback = format!("open \"{escaped}\" alias {alias}");
-                if let Err(err2) = mci_send(&fallback) {
-                    warn!("MCI fallback open failed ({err2}) for '{escaped}'");
-                    return;
-                }
-            }
-
-            if let Some(dev_id) = device_id {
-                let _ = mci_send(&format!("set {alias} output {dev_id}"));
-            }
-            let _ = mci_send(&format!("setaudio {alias} volume to {vol_mci}"));
-
-            if let Err(err) = mci_send(&format!("play {alias} wait")) {
-                warn!("MCI play wait failed ({err}) for {alias}");
-            }
-            let _ = mci_send(&format!("close {alias}"));
-            if let Ok(mut guard) = aliases_store().lock() {
-                guard.retain(|a| a != &alias);
-            }
-        });
-
-        Ok(())
+    pub fn play_windows(
+        path: &str,
+        volume: u8,
+        output_device: Option<&str>,
+        toggle: bool,
+    ) -> Result<(), String> {
+        worker_sender()
+            .send(SoundboardCmd::Play {
+                path: path.to_string(),
+                volume,
+                output_device: output_device.map(|s| s.to_string()),
+                toggle,
+            })
+            .map_err(|e| format!("Error enviando comando al motor Soundboard: {e}"))
     }
 
     pub fn stop_all_windows() {
-        let aliases: Vec<String> = aliases_store()
-            .lock()
-            .map(|mut g| g.drain(..).collect())
-            .unwrap_or_default();
-        for alias in aliases {
-            let _ = mci_send(&format!("stop {alias}"));
-            let _ = mci_send(&format!("close {alias}"));
-        }
-        let _ = mci_send("stop all");
-        let _ = mci_send("close all");
+        let _ = worker_sender().send(SoundboardCmd::StopAll);
     }
 }
 
@@ -336,5 +454,14 @@ mod tests {
         assert_eq!(vol, 75);
         assert_eq!(mode, "cut");
         assert_eq!(dev.as_deref(), Some("Voicemeeter Input"));
+    }
+
+    #[test]
+    fn defaults_to_cut_mode_without_explicit_mode() {
+        let (path, vol, mode, dev) = SoundboardPlugin::parse_params(r#"C:\Sounds\applause.mp3|vol=80"#);
+        assert_eq!(path, r#"C:\Sounds\applause.mp3"#);
+        assert_eq!(vol, 80);
+        assert_eq!(mode, "cut");
+        assert_eq!(dev, None);
     }
 }

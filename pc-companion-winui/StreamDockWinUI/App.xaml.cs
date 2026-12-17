@@ -4,14 +4,23 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Windows;
 using StreamDockWinUI.Services;
 using Application = System.Windows.Application;
+using MessageBox = System.Windows.MessageBox;
 
 namespace StreamDockWinUI
 {
     public partial class App : Application
     {
+        private const string SingleInstanceMutexName = @"Local\StreamDockPro_SingleInstance_Mutex_v1";
+        private const string ActivateInstanceEventName = @"Local\StreamDockPro_ActivateInstance_Event_v1";
+
+        private Mutex? _singleInstanceMutex;
+        private bool _ownsSingleInstanceMutex;
+        private EventWaitHandle? _activateInstanceEvent;
+        private CancellationTokenSource? _activateListenerCts;
         private UsbAdbMonitor? _adbMonitor;
 
         public static bool StartMinimized { get; private set; }
@@ -19,13 +28,33 @@ namespace StreamDockWinUI
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            LocalizationService.LoadSavedOrSystemLanguage();
+
+            if (!TryAcquireSingleInstanceLock())
+            {
+                var title = LocalizationService.Get("Str_AlreadyRunningTitle", "Stream Dock Pro ya está activo");
+                var message = LocalizationService.Get(
+                    "Str_AlreadyRunningMessage",
+                    "Stream Dock Pro ya se encuentra activo en ejecución.\n\nSolo se permite una instancia a la vez. Si estaba oculto en la bandeja del sistema, la ventana principal se restaurará al aceptar.");
+
+                MessageBox.Show(
+                    message,
+                    title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                SignalExistingInstanceToRestore();
+                Shutdown(0);
+                return;
+            }
+
             StartMinimized = e.Args.Any(arg =>
                 string.Equals(arg, WindowsStartupService.MinimizedArgument, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(arg, "--autostart", StringComparison.OrdinalIgnoreCase));
 
             WindowsStartupService.RefreshAutoStartPathIfEnabled();
-            LocalizationService.LoadSavedOrSystemLanguage();
             EnsureRustServerRunning();
+            StartActivateInstanceListener();
 
             _adbMonitor = new UsbAdbMonitor();
             _adbMonitor.StartUsbAdbMonitor();
@@ -38,10 +67,135 @@ namespace StreamDockWinUI
             }
         }
 
+        private bool TryAcquireSingleInstanceLock()
+        {
+            try
+            {
+                _singleInstanceMutex = new Mutex(initiallyOwned: false, name: SingleInstanceMutexName);
+                try
+                {
+                    _ownsSingleInstanceMutex = _singleInstanceMutex.WaitOne(0, exitContext: false);
+                }
+                catch (AbandonedMutexException)
+                {
+                    // La instancia anterior terminó abruptamente; heredamos la propiedad de forma segura
+                    _ownsSingleInstanceMutex = true;
+                }
+
+                if (!_ownsSingleInstanceMutex)
+                {
+                    _singleInstanceMutex.Dispose();
+                    _singleInstanceMutex = null;
+                }
+
+                return _ownsSingleInstanceMutex;
+            }
+            catch
+            {
+                // Si el sistema no permite crear el mutex, permitimos arrancar para no bloquear la app
+                _ownsSingleInstanceMutex = true;
+                return true;
+            }
+        }
+
+        private static void SignalExistingInstanceToRestore()
+        {
+            try
+            {
+                if (EventWaitHandle.TryOpenExisting(ActivateInstanceEventName, out var activateEvent))
+                {
+                    using (activateEvent)
+                    {
+                        activateEvent.Set();
+                    }
+                }
+            }
+            catch
+            {
+                // Ignorar si la instancia previa aún no creó el evento
+            }
+        }
+
+        private void StartActivateInstanceListener()
+        {
+            try
+            {
+                _activateInstanceEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateInstanceEventName);
+                _activateListenerCts = new CancellationTokenSource();
+                var waitHandles = new WaitHandle[] { _activateInstanceEvent, _activateListenerCts.Token.WaitHandle };
+
+                var listenerThread = new Thread(() =>
+                {
+                    try
+                    {
+                        while (!_activateListenerCts.IsCancellationRequested)
+                        {
+                            int signaled = WaitHandle.WaitAny(waitHandles);
+                            if (signaled != 0) break;
+
+                            Dispatcher.BeginInvoke(() =>
+                            {
+                                if (MainWindow is MainWindow mw)
+                                {
+                                    mw.RestoreFromTray();
+                                }
+                            });
+                        }
+                    }
+                    catch
+                    {
+                        // Hilo finalizado al cerrar la aplicación
+                    }
+                })
+                {
+                    IsBackground = true,
+                    Name = "StreamDockPro.SingleInstanceListener"
+                };
+
+                listenerThread.Start();
+            }
+            catch
+            {
+                // No bloquear arranque si falla el listener de activación
+            }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
+            // IMPORTANTE: Si esta instancia fue rechazada por ser duplicada, no cerrar el servidor ni recursos de la instancia activa.
+            if (!_ownsSingleInstanceMutex)
+            {
+                base.OnExit(e);
+                return;
+            }
+
+            try
+            {
+                _activateListenerCts?.Cancel();
+                _activateListenerCts?.Dispose();
+                _activateInstanceEvent?.Dispose();
+            }
+            catch
+            {
+            }
+
             _adbMonitor?.Stop();
             StopRustServer();
+
+            try
+            {
+                _singleInstanceMutex?.ReleaseMutex();
+            }
+            catch
+            {
+            }
+            finally
+            {
+                _singleInstanceMutex?.Dispose();
+                _singleInstanceMutex = null;
+                _ownsSingleInstanceMutex = false;
+            }
+
             base.OnExit(e);
         }
 

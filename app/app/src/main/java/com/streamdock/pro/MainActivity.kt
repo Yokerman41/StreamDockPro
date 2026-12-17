@@ -151,6 +151,9 @@ class MainActivity : ComponentActivity() {
                             onSetMicVolume = viewModel::setMicVolume,
                             onSelectAudioOutput = viewModel::setAudioOutput,
                             onCycleAudioOutput = viewModel::cycleAudioOutput,
+                            onSetDeviceVolume = viewModel::setDeviceVolume,
+                            onToggleDeviceMute = viewModel::toggleDeviceMute,
+                            onRemoveCustomVolumeBar = viewModel::removeCustomVolumeBarFromProfile,
                             onButtonToggleOrAction = viewModel::triggerButtonToggleOrAction,
                             onButtonDoubleTap = { btn -> viewModel.triggerButtonDoubleTap(btn) },
                         )

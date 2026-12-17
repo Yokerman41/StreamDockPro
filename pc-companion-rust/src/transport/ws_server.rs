@@ -564,6 +564,17 @@ pub fn is_web_viewer_command_allowed(msg_type: &str) -> bool {
             | "action"
             | "get_system_metrics"
             | "get_audio_state"
+            | "get_audio_mixer"
+            | "set_device_volume"
+            | "toggle_device_mute"
+            | "set_app_volume"
+            | "toggle_app_mute"
+            | "set_mic_volume"
+            | "toggle_mic_mute"
+            | "set_audio_output"
+            | "cycle_audio_output"
+            | "set_audio_input"
+            | "cycle_audio_input"
             | "voicemeeter_get_state"
             | "voicemeeter_set_param"
             | "get_live_state"
@@ -1551,7 +1562,16 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
 
                                     let is_continuous_slider = action_value.starts_with("PC_SET_VOL:")
                                         || action_value.starts_with("SPOTIFY_SET_VOL:")
-                                        || action_value.starts_with("VOLUME_SLIDER_VM_");
+                                        || action_value.starts_with("VOLUME_SLIDER_VM_")
+                                        || action_value.starts_with("DEVICE_VOL:")
+                                        || action_value.starts_with("APP_VOL:")
+                                        || action_value.starts_with("MIC_SET_VOL:")
+                                        || (action_value.starts_with("VOLUME_SLIDER_DEVICE:")
+                                            && action_value.rsplit_once(':').and_then(|(_, p)| p.parse::<u8>().ok()).is_some())
+                                        || (action_value.starts_with("VOLUME_SLIDER_APP:")
+                                            && action_value.rsplit_once(':').and_then(|(_, p)| p.parse::<u8>().ok()).is_some())
+                                        || (action_value.starts_with("VOLUME_SLIDER_MIC:")
+                                            && action_value.rsplit_once(':').and_then(|(_, p)| p.parse::<u8>().ok()).is_some());
 
                                     match &exec_result {
                                         Ok(_) => {
@@ -1595,6 +1615,16 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                                 action_value.as_str(),
                                                 "VOLUME_MUTE" | "SPOTIFY_MUTE" | "VOLUME_UP" | "VOLUME_DOWN" | "SPOTIFY_VOL_UP" | "SPOTIFY_VOL_DOWN"
                                             );
+                                        let is_audio_mixer_change = (action_type == "AUDIO_MIXER"
+                                            || action_value.starts_with("CYCLE_AUDIO_")
+                                            || action_value.starts_with("SET_AUDIO_")
+                                            || action_value.starts_with("DEVICE_MUTE:")
+                                            || action_value.starts_with("APP_MUTE:")
+                                            || action_value == "MIC_MUTE_TOGGLE"
+                                            || action_value.starts_with("VOLUME_SLIDER_DEVICE:")
+                                            || action_value.starts_with("VOLUME_SLIDER_APP:")
+                                            || action_value.starts_with("VOLUME_SLIDER_MIC"))
+                                            && !is_continuous_slider;
 
                                         if is_tiktok {
                                             tokio::time::sleep(tokio::time::Duration::from_millis(120)).await;
@@ -1634,12 +1664,27 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                             if let Some(audio_json) = audio {
                                                 let reply = WsEnvelope {
                                                     r#type: "audio_state".to_string(),
-                                                    uuid: target_uuid,
+                                                    uuid: target_uuid.clone(),
                                                     timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                                     payload: Some(audio_json),
                                                 };
                                                 state_clone.broadcast_all(&reply);
                                             }
+                                        }
+                                        if is_audio_mixer_change {
+                                            tokio::time::sleep(tokio::time::Duration::from_millis(60)).await;
+                                            let snap = tokio::task::spawn_blocking(
+                                                crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                            )
+                                            .await
+                                            .unwrap_or_default();
+                                            let reply = WsEnvelope {
+                                                r#type: "audio_mixer_state".to_string(),
+                                                uuid: target_uuid,
+                                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                                payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                            };
+                                            state_clone.broadcast_all(&reply);
                                         }
                                     }
                                 });
@@ -1777,6 +1822,88 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 };
                                 state_clone.broadcast_all(&reply);
                             });
+                        }
+                        "set_audio_input" => {
+                            if let Some(p) = envelope.payload {
+                                let device_id = p.get("device_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let state_clone = state.clone();
+                                let target_uuid = envelope.uuid.clone();
+                                tokio::spawn(async move {
+                                    let _ = tokio::task::spawn_blocking(move || {
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::set_default_input(&device_id)
+                                    })
+                                    .await;
+                                    let snap = tokio::task::spawn_blocking(
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                    )
+                                    .await
+                                    .unwrap_or_default();
+                                    let reply = WsEnvelope {
+                                        r#type: "audio_mixer_state".to_string(),
+                                        uuid: target_uuid,
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                    };
+                                    state_clone.broadcast_all(&reply);
+                                });
+                            }
+                        }
+                        "cycle_audio_input" => {
+                            let state_clone = state.clone();
+                            let target_uuid = envelope.uuid.clone();
+                            tokio::spawn(async move {
+                                let _ = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::cycle_default_input,
+                                )
+                                .await;
+                                let snap = tokio::task::spawn_blocking(
+                                    crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                )
+                                .await
+                                .unwrap_or_default();
+                                let reply = WsEnvelope {
+                                    r#type: "audio_mixer_state".to_string(),
+                                    uuid: target_uuid,
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                };
+                                state_clone.broadcast_all(&reply);
+                            });
+                        }
+                        "set_device_volume" => {
+                            if let Some(p) = envelope.payload {
+                                let device_id = p.get("device_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let vol = p.get("volume").and_then(|v| v.as_u64()).unwrap_or(50) as u8;
+                                tokio::task::spawn_blocking(move || {
+                                    let _ = crate::plugins::audio_mixer::AudioMixerPlugin::set_device_volume(&device_id, vol);
+                                });
+                            }
+                        }
+                        "toggle_device_mute" => {
+                            if let Some(p) = envelope.payload {
+                                let device_id = p.get("device_id").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+                                let explicit_mute = p.get("muted").and_then(|v| v.as_bool());
+                                let state_clone = state.clone();
+                                let target_uuid = envelope.uuid.clone();
+                                tokio::spawn(async move {
+                                    let _ = tokio::task::spawn_blocking(move || {
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::toggle_device_mute(&device_id, explicit_mute)
+                                    })
+                                    .await;
+                                    let snap = tokio::task::spawn_blocking(
+                                        crate::plugins::audio_mixer::AudioMixerPlugin::get_snapshot,
+                                    )
+                                    .await
+                                    .unwrap_or_default();
+                                    let reply = WsEnvelope {
+                                        r#type: "audio_mixer_state".to_string(),
+                                        uuid: target_uuid,
+                                        timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                        payload: Some(serde_json::to_value(&snap).unwrap_or_default()),
+                                    };
+                                    state_clone.broadcast_all(&reply);
+                                });
+                            }
                         }
                         "list_soundboard_devices" => {
                             let state_clone = state.clone();
@@ -2174,6 +2301,17 @@ mod tests {
             "action",
             "get_system_metrics",
             "get_audio_state",
+            "get_audio_mixer",
+            "set_device_volume",
+            "toggle_device_mute",
+            "set_app_volume",
+            "toggle_app_mute",
+            "set_mic_volume",
+            "toggle_mic_mute",
+            "set_audio_output",
+            "cycle_audio_output",
+            "set_audio_input",
+            "cycle_audio_input",
             "voicemeeter_get_state",
             "voicemeeter_set_param",
             "get_live_state",

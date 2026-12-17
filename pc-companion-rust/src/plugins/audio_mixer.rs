@@ -7,11 +7,19 @@ use tracing::info;
 pub struct AudioSessionInfo {
     pub pid: u32,
     pub app_name: String,
+    #[serde(default)]
+    pub process_name: String,
     pub display_name: String,
     pub volume_percent: u8,
     pub muted: bool,
     pub peak_percent: u8,
+    #[serde(default)]
+    pub peak_level: f32,
     pub is_active: bool,
+    #[serde(default)]
+    pub device_id: String,
+    #[serde(default)]
+    pub device_name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,6 +27,30 @@ pub struct AudioOutputDevice {
     pub id: String,
     pub name: String,
     pub is_default: bool,
+    #[serde(default = "default_flow_output")]
+    pub flow: String,
+    #[serde(default = "default_volume_100")]
+    pub volume_percent: u8,
+    #[serde(default)]
+    pub muted: bool,
+    #[serde(default)]
+    pub peak_percent: u8,
+    #[serde(default)]
+    pub is_virtual: bool,
+    #[serde(default = "default_device_kind")]
+    pub device_kind: String,
+}
+
+fn default_flow_output() -> String {
+    "output".to_string()
+}
+
+fn default_volume_100() -> u8 {
+    100
+}
+
+fn default_device_kind() -> String {
+    "speaker".to_string()
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -29,8 +61,75 @@ pub struct AudioMixerSnapshot {
     pub mic_muted: bool,
     pub default_output_id: String,
     pub default_output_name: String,
+    #[serde(default)]
+    pub default_input_id: String,
+    #[serde(default)]
+    pub default_input_name: String,
     pub outputs: Vec<AudioOutputDevice>,
+    #[serde(default)]
+    pub inputs: Vec<AudioOutputDevice>,
+    #[serde(default)]
+    pub virtual_cables: Vec<AudioOutputDevice>,
     pub sessions: Vec<AudioSessionInfo>,
+}
+
+/// Clasifica un dispositivo de audio de Windows en físico o cable virtual / router.
+pub fn classify_audio_device(name: &str, flow: &str) -> (bool, String) {
+    let lower = name.to_lowercase();
+
+    if lower.contains("voicemeeter") || lower.contains("vb-audio voicemeeter") {
+        return (true, "voicemeeter".to_string());
+    }
+
+    let virtual_keywords = [
+        "vb-audio",
+        "vb-cable",
+        "cable input",
+        "cable output",
+        "cable-a",
+        "cable-b",
+        "cable-c",
+        "cable-d",
+        "hi-fi cable",
+        "virtual audio",
+        "virtual cable",
+        "line 1 (virtual",
+        "elgato wave",
+        "wave link",
+        "wavelink",
+        "steelseries sonar",
+        "sonar -",
+        "nvidia broadcast",
+        "krisp",
+        "obs virtual",
+        "steam streaming",
+        "oculus virtual",
+        "scream",
+        "blackhole",
+        "voicechanger",
+        "voicemod",
+        "virtual desktop audio",
+        "vb-matrix",
+        "asio link",
+        "vac ",
+    ];
+    if virtual_keywords.iter().any(|kw| lower.contains(kw)) {
+        return (true, "virtual_cable".to_string());
+    }
+
+    if lower.contains("bluetooth") || lower.contains("hands-free") || lower.contains("airpods") || lower.contains("buds") {
+        return (false, "bluetooth".to_string());
+    }
+    if lower.contains("hdmi") || lower.contains("displayport") || lower.contains("nvidia high definition") || lower.contains("amd high definition") {
+        return (false, "hdmi".to_string());
+    }
+    if flow == "input" {
+        return (false, "microphone".to_string());
+    }
+    if lower.contains("headset") || lower.contains("headphone") || lower.contains("auricular") || lower.contains("earphone") {
+        return (false, "headset".to_string());
+    }
+    (false, "speaker".to_string())
 }
 
 pub struct AudioMixerPlugin;
@@ -50,7 +149,11 @@ impl AudioMixerPlugin {
                 mic_muted: false,
                 default_output_id: String::new(),
                 default_output_name: "Default".to_string(),
+                default_input_id: String::new(),
+                default_input_name: "Microphone".to_string(),
                 outputs: Vec::new(),
+                inputs: Vec::new(),
+                virtual_cables: Vec::new(),
                 sessions: Vec::new(),
             }
         }
@@ -106,11 +209,48 @@ impl AudioMixerPlugin {
     pub fn list_outputs() -> Vec<AudioOutputDevice> {
         #[cfg(windows)]
         {
-            Self::enumerate_output_devices_windows()
+            Self::enumerate_devices_windows(0)
         }
         #[cfg(not(windows))]
         {
             Vec::new()
+        }
+    }
+
+    pub fn list_inputs() -> Vec<AudioOutputDevice> {
+        #[cfg(windows)]
+        {
+            Self::enumerate_devices_windows(1)
+        }
+        #[cfg(not(windows))]
+        {
+            Vec::new()
+        }
+    }
+
+    pub fn set_device_volume(device_id_or_name: &str, volume_percent: u8) -> Result<(), String> {
+        #[cfg(windows)]
+        {
+            let id = Self::resolve_device_id_windows(device_id_or_name)?;
+            Self::set_device_volume_by_id_windows(&id, volume_percent.min(100))
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (device_id_or_name, volume_percent);
+            Ok(())
+        }
+    }
+
+    pub fn toggle_device_mute(device_id_or_name: &str, explicit_mute: Option<bool>) -> Result<bool, String> {
+        #[cfg(windows)]
+        {
+            let id = Self::resolve_device_id_windows(device_id_or_name)?;
+            Self::toggle_device_mute_by_id_windows(&id, explicit_mute)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (device_id_or_name, explicit_mute);
+            Ok(false)
         }
     }
 
@@ -121,7 +261,7 @@ impl AudioMixerPlugin {
             if target.is_empty() {
                 return Self::cycle_default_output();
             }
-            let outputs = Self::enumerate_output_devices_windows();
+            let outputs = Self::enumerate_devices_windows(0);
             let chosen = outputs
                 .iter()
                 .find(|d| d.id.eq_ignore_ascii_case(target))
@@ -129,7 +269,7 @@ impl AudioMixerPlugin {
                     let lower = target.to_lowercase();
                     outputs.iter().find(|d| d.name.to_lowercase().contains(&lower))
                 })
-                .ok_or_else(|| format!("Dispositivo de audio no encontrado: {target}"))?;
+                .ok_or_else(|| format!("Dispositivo de salida no encontrado: {target}"))?;
 
             Self::apply_default_endpoint_windows(&chosen.id)?;
             info!("Audio output switched to: {}", chosen.name);
@@ -141,10 +281,37 @@ impl AudioMixerPlugin {
         }
     }
 
+    pub fn set_default_input(device_id_or_name: &str) -> Result<String, String> {
+        #[cfg(windows)]
+        {
+            let target = device_id_or_name.trim();
+            if target.is_empty() {
+                return Self::cycle_default_input();
+            }
+            let inputs = Self::enumerate_devices_windows(1);
+            let chosen = inputs
+                .iter()
+                .find(|d| d.id.eq_ignore_ascii_case(target))
+                .or_else(|| {
+                    let lower = target.to_lowercase();
+                    inputs.iter().find(|d| d.name.to_lowercase().contains(&lower))
+                })
+                .ok_or_else(|| format!("Dispositivo de entrada no encontrado: {target}"))?;
+
+            Self::apply_default_endpoint_windows(&chosen.id)?;
+            info!("Audio input switched to: {}", chosen.name);
+            Ok(chosen.name.clone())
+        }
+        #[cfg(not(windows))]
+        {
+            Ok(device_id_or_name.to_string())
+        }
+    }
+
     pub fn cycle_default_output() -> Result<String, String> {
         #[cfg(windows)]
         {
-            let outputs = Self::enumerate_output_devices_windows();
+            let outputs = Self::enumerate_devices_windows(0);
             if outputs.is_empty() {
                 return Err("No hay dispositivos de salida de audio activos".to_string());
             }
@@ -163,31 +330,95 @@ impl AudioMixerPlugin {
         }
     }
 
+    pub fn cycle_default_input() -> Result<String, String> {
+        #[cfg(windows)]
+        {
+            let inputs = Self::enumerate_devices_windows(1);
+            if inputs.is_empty() {
+                return Err("No hay dispositivos de entrada/micrófono activos".to_string());
+            }
+            if inputs.len() == 1 {
+                return Ok(inputs[0].name.clone());
+            }
+            let current_idx = inputs.iter().position(|d| d.is_default).unwrap_or(0);
+            let next = &inputs[(current_idx + 1) % inputs.len()];
+            Self::apply_default_endpoint_windows(&next.id)?;
+            info!("Cycled default audio input to: {}", next.name);
+            Ok(next.name.clone())
+        }
+        #[cfg(not(windows))]
+        {
+            Ok("Microphone".to_string())
+        }
+    }
+
+    /// Parsea un valor `<target>` o `<target>:<0..100>` devolviendo `(target, Option<percent>)`.
+    pub fn split_target_and_percent(rest: &str) -> (&str, Option<u8>) {
+        if let Some((target, tail)) = rest.rsplit_once(':') {
+            if let Ok(pct) = tail.trim().parse::<u8>() {
+                if pct <= 100 && !target.trim().is_empty() {
+                    return (target.trim(), Some(pct));
+                }
+            }
+        }
+        (rest.trim(), None)
+    }
+
     pub fn execute_action(action_value: &str) -> Result<(), String> {
         let trimmed = action_value.trim();
         let upper = trimmed.to_uppercase();
+
         if upper == "CYCLE_AUDIO_OUTPUT" || upper == "SWITCH_AUDIO_OUTPUT" {
             Self::cycle_default_output()?;
             return Ok(());
         }
-        if upper == "MIC_MUTE_TOGGLE" || upper == "TOGGLE_MIC_MUTE" {
+        if upper == "CYCLE_AUDIO_INPUT" || upper == "SWITCH_AUDIO_INPUT" {
+            Self::cycle_default_input()?;
+            return Ok(());
+        }
+        if upper == "MIC_MUTE_TOGGLE" || upper == "TOGGLE_MIC_MUTE" || upper == "VOLUME_SLIDER_MIC" {
             Self::toggle_mic_mute()?;
             return Ok(());
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("MIC_SET_VOL:")
+            .or_else(|| trimmed.strip_prefix("VOLUME_SLIDER_MIC:"))
+        {
+            let pct = rest.trim().parse::<u8>().unwrap_or(100);
+            return Self::set_mic_volume(pct);
         }
         if let Some(rest) = trimmed.strip_prefix("SET_AUDIO_OUTPUT:") {
             Self::set_default_output(rest)?;
             return Ok(());
         }
-        if let Some(rest) = trimmed.strip_prefix("MIC_SET_VOL:") {
-            let pct = rest.trim().parse::<u8>().unwrap_or(100);
-            return Self::set_mic_volume(pct);
+        if let Some(rest) = trimmed.strip_prefix("SET_AUDIO_INPUT:") {
+            Self::set_default_input(rest)?;
+            return Ok(());
         }
-        if let Some(rest) = trimmed.strip_prefix("APP_VOL:") {
-            // Format: APP_VOL:chrome.exe:75
-            if let Some((app, val)) = rest.rsplit_once(':') {
-                let pct = val.trim().parse::<u8>().unwrap_or(80);
-                return Self::set_app_volume(None, Some(app.trim()), pct);
+        if let Some(rest) = trimmed.strip_prefix("DEVICE_MUTE:") {
+            Self::toggle_device_mute(rest, None)?;
+            return Ok(());
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("DEVICE_VOL:")
+            .or_else(|| trimmed.strip_prefix("VOLUME_SLIDER_DEVICE:"))
+        {
+            let (target, pct_opt) = Self::split_target_and_percent(rest);
+            if let Some(pct) = pct_opt {
+                return Self::set_device_volume(target, pct);
             }
+            Self::toggle_device_mute(target, None)?;
+            return Ok(());
+        }
+        if let Some(rest) = trimmed
+            .strip_prefix("APP_VOL:")
+            .or_else(|| trimmed.strip_prefix("VOLUME_SLIDER_APP:"))
+        {
+            let (target, pct_opt) = Self::split_target_and_percent(rest);
+            if let Some(pct) = pct_opt {
+                return Self::set_app_volume(None, Some(target), pct);
+            }
+            return Self::toggle_app_mute(None, Some(target), None);
         }
         if let Some(rest) = trimmed.strip_prefix("APP_MUTE:") {
             let spec = crate::plugins::win32_input::Win32InputPlugin::parse_app_target_spec(rest);
@@ -434,6 +665,56 @@ mod win_audio {
         name
     }
 
+    unsafe fn read_device_volume_mute_peak(device: *mut c_void) -> (u8, bool, u8) {
+        let dev_vtbl = *(device as *mut *mut usize);
+        let activate: unsafe extern "system" fn(
+            *mut c_void,
+            *const GUID,
+            u32,
+            *const usize,
+            *mut *mut c_void,
+        ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
+
+        let mut vol_pct = 100u8;
+        let mut muted = false;
+        let mut ep_vol: *mut c_void = std::ptr::null_mut();
+        if activate(device, &IID_IAUDIO_ENDPOINT_VOLUME, 23, std::ptr::null(), &mut ep_vol) >= 0
+            && !ep_vol.is_null()
+        {
+            let ep_vtbl = *(ep_vol as *mut *mut usize);
+            let get_scalar: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
+                std::mem::transmute(*ep_vtbl.add(9));
+            let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+                std::mem::transmute(*ep_vtbl.add(15));
+            let mut scalar = 1.0f32;
+            let mut m = 0i32;
+            if get_scalar(ep_vol, &mut scalar) >= 0 {
+                vol_pct = (scalar.clamp(0.0, 1.0) * 100.0).round() as u8;
+            }
+            if get_mute(ep_vol, &mut m) >= 0 {
+                muted = m != 0;
+            }
+            release_com(ep_vol);
+        }
+
+        let mut peak_pct = 0u8;
+        let mut meter: *mut c_void = std::ptr::null_mut();
+        if activate(device, &IID_IAUDIO_METER_INFORMATION, 23, std::ptr::null(), &mut meter) >= 0
+            && !meter.is_null()
+        {
+            let meter_vtbl = *(meter as *mut *mut usize);
+            let get_peak: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
+                std::mem::transmute(*meter_vtbl.add(3));
+            let mut peak = 0.0f32;
+            if get_peak(meter, &mut peak) >= 0 {
+                peak_pct = (peak.clamp(0.0, 1.0) * 100.0).round() as u8;
+            }
+            release_com(meter);
+        }
+
+        (vol_pct, muted, peak_pct)
+    }
+
     unsafe fn get_endpoint_state(data_flow: u32) -> (u8, bool) {
         let _ = CoInitializeEx(std::ptr::null_mut(), 0);
         let mut enumerator: *mut c_void = std::ptr::null_mut();
@@ -457,6 +738,12 @@ mod win_audio {
         if hr < 0 || device.is_null() {
             return (80, false);
         }
+        let (vol, muted, _) = read_device_volume_mute_peak(device);
+        release_com(device);
+        (vol, muted)
+    }
+
+    unsafe fn apply_volume_on_device(device: *mut c_void, volume_percent: u8) -> Result<(), String> {
         let dev_vtbl = *(device as *mut *mut usize);
         let activate: unsafe extern "system" fn(
             *mut c_void,
@@ -467,21 +754,324 @@ mod win_audio {
         ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
         let mut ep_vol: *mut c_void = std::ptr::null_mut();
         let hr_ep = activate(device, &IID_IAUDIO_ENDPOINT_VOLUME, 23, std::ptr::null(), &mut ep_vol);
-        release_com(device);
         if hr_ep < 0 || ep_vol.is_null() {
-            return (80, false);
+            return Err("No se pudo activar IAudioEndpointVolume".to_string());
         }
         let ep_vtbl = *(ep_vol as *mut *mut usize);
-        let get_scalar: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
-            std::mem::transmute(*ep_vtbl.add(9));
+        let set_scalar: unsafe extern "system" fn(*mut c_void, f32, *const GUID) -> i32 =
+            std::mem::transmute(*ep_vtbl.add(7));
+        let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
+            std::mem::transmute(*ep_vtbl.add(14));
+        let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
+        let target = (volume_percent as f32 / 100.0).clamp(0.0, 1.0);
+        let _ = set_scalar(ep_vol, target, &empty);
+        if target > 0.0 {
+            let _ = set_mute(ep_vol, 0, &empty);
+        }
+        release_com(ep_vol);
+        Ok(())
+    }
+
+    unsafe fn apply_mute_on_device(device: *mut c_void, explicit_mute: Option<bool>) -> Result<bool, String> {
+        let dev_vtbl = *(device as *mut *mut usize);
+        let activate: unsafe extern "system" fn(
+            *mut c_void,
+            *const GUID,
+            u32,
+            *const usize,
+            *mut *mut c_void,
+        ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
+        let mut ep_vol: *mut c_void = std::ptr::null_mut();
+        let hr_ep = activate(device, &IID_IAUDIO_ENDPOINT_VOLUME, 23, std::ptr::null(), &mut ep_vol);
+        if hr_ep < 0 || ep_vol.is_null() {
+            return Err("No se pudo activar IAudioEndpointVolume".to_string());
+        }
+        let ep_vtbl = *(ep_vol as *mut *mut usize);
+        let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
+            std::mem::transmute(*ep_vtbl.add(14));
         let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
             std::mem::transmute(*ep_vtbl.add(15));
-        let mut scalar = 0.8f32;
-        let mut muted = 0i32;
-        let _ = get_scalar(ep_vol, &mut scalar);
-        let _ = get_mute(ep_vol, &mut muted);
+        let next = match explicit_mute {
+            Some(b) => if b { 1 } else { 0 },
+            None => {
+                let mut cur = 0i32;
+                let _ = get_mute(ep_vol, &mut cur);
+                if cur == 0 { 1 } else { 0 }
+            }
+        };
+        let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
+        let _ = set_mute(ep_vol, next, &empty);
         release_com(ep_vol);
-        ((scalar.clamp(0.0, 1.0) * 100.0).round() as u8, muted != 0)
+        Ok(next != 0)
+    }
+
+    unsafe fn collect_sessions_from_device(
+        device: *mut c_void,
+        device_id: &str,
+        device_name: &str,
+        by_app: &mut HashMap<String, AudioSessionInfo>,
+    ) {
+        let dev_vtbl = *(device as *mut *mut usize);
+        let activate: unsafe extern "system" fn(
+            *mut c_void,
+            *const GUID,
+            u32,
+            *const usize,
+            *mut *mut c_void,
+        ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
+        let mut mgr2: *mut c_void = std::ptr::null_mut();
+        if activate(device, &IID_IAUDIO_SESSION_MANAGER2, 23, std::ptr::null(), &mut mgr2) < 0
+            || mgr2.is_null()
+        {
+            return;
+        }
+
+        let mgr_vtbl = *(mgr2 as *mut *mut usize);
+        let get_session_enum: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+            std::mem::transmute(*mgr_vtbl.add(5));
+        let mut session_enum: *mut c_void = std::ptr::null_mut();
+        let hr_se = get_session_enum(mgr2, &mut session_enum);
+        release_com(mgr2);
+        if hr_se < 0 || session_enum.is_null() {
+            return;
+        }
+
+        let se_vtbl = *(session_enum as *mut *mut usize);
+        let get_count: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+            std::mem::transmute(*se_vtbl.add(3));
+        let get_session: unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> i32 =
+            std::mem::transmute(*se_vtbl.add(4));
+
+        let mut count = 0i32;
+        let _ = get_count(session_enum, &mut count);
+
+        for i in 0..count {
+            let mut ctl: *mut c_void = std::ptr::null_mut();
+            if get_session(session_enum, i, &mut ctl) < 0 || ctl.is_null() {
+                continue;
+            }
+            let ctl_vtbl = *(ctl as *mut *mut usize);
+            let qi: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> i32 =
+                std::mem::transmute(*ctl_vtbl.add(0));
+            let get_state: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                std::mem::transmute(*ctl_vtbl.add(3));
+            let get_display: unsafe extern "system" fn(*mut c_void, *mut *mut u16) -> i32 =
+                std::mem::transmute(*ctl_vtbl.add(4));
+
+            let mut state = 0u32;
+            let _ = get_state(ctl, &mut state);
+            if state == 2 {
+                release_com(ctl);
+                continue;
+            }
+
+            let mut disp_ptr: *mut u16 = std::ptr::null_mut();
+            let mut disp_str = String::new();
+            if get_display(ctl, &mut disp_ptr) >= 0 && !disp_ptr.is_null() {
+                disp_str = pwstr_to_string(disp_ptr);
+                CoTaskMemFree(disp_ptr as *mut c_void);
+            }
+
+            let mut pid = 0u32;
+            let mut ctl2: *mut c_void = std::ptr::null_mut();
+            if qi(ctl, &IID_IAUDIO_SESSION_CONTROL2, &mut ctl2) >= 0 && !ctl2.is_null() {
+                let ctl2_vtbl = *(ctl2 as *mut *mut usize);
+                let get_pid: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                    std::mem::transmute(*ctl2_vtbl.add(14));
+                let _ = get_pid(ctl2, &mut pid);
+                release_com(ctl2);
+            }
+
+            let app_name = process_name_from_pid(pid);
+            if pid == 0 && state != 1 {
+                release_com(ctl);
+                continue;
+            }
+
+            let mut vol_pct = 100u8;
+            let mut muted = false;
+            let mut simple_vol: *mut c_void = std::ptr::null_mut();
+            if qi(ctl, &IID_ISIMPLE_AUDIO_VOLUME, &mut simple_vol) >= 0 && !simple_vol.is_null() {
+                let vol_vtbl = *(simple_vol as *mut *mut usize);
+                let get_vol: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
+                    std::mem::transmute(*vol_vtbl.add(4));
+                let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+                    std::mem::transmute(*vol_vtbl.add(6));
+                let mut v = 1.0f32;
+                let mut m = 0i32;
+                if get_vol(simple_vol, &mut v) >= 0 {
+                    vol_pct = (v.clamp(0.0, 1.0) * 100.0).round() as u8;
+                }
+                if get_mute(simple_vol, &mut m) >= 0 {
+                    muted = m != 0;
+                }
+                release_com(simple_vol);
+            }
+
+            let mut peak_pct = 0u8;
+            let mut meter: *mut c_void = std::ptr::null_mut();
+            if qi(ctl, &IID_IAUDIO_METER_INFORMATION, &mut meter) >= 0 && !meter.is_null() {
+                let meter_vtbl = *(meter as *mut *mut usize);
+                let get_peak: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
+                    std::mem::transmute(*meter_vtbl.add(3));
+                let mut peak = 0.0f32;
+                if get_peak(meter, &mut peak) >= 0 {
+                    peak_pct = (peak.clamp(0.0, 1.0) * 100.0).round() as u8;
+                }
+                release_com(meter);
+            }
+
+            release_com(ctl);
+
+            let display_name = friendly_display_name(&app_name, &disp_str);
+            let key = app_name.to_lowercase();
+            let is_active = state == 1;
+            let info = AudioSessionInfo {
+                pid,
+                process_name: app_name.clone(),
+                app_name,
+                display_name,
+                volume_percent: vol_pct,
+                muted,
+                peak_percent: peak_pct,
+                peak_level: peak_pct as f32 / 100.0,
+                is_active,
+                device_id: device_id.to_string(),
+                device_name: device_name.to_string(),
+            };
+
+            by_app
+                .entry(key)
+                .and_modify(|existing| {
+                    if info.peak_percent > existing.peak_percent {
+                        existing.peak_percent = info.peak_percent;
+                        existing.peak_level = info.peak_level;
+                    }
+                    if info.is_active && !existing.is_active {
+                        existing.is_active = true;
+                        existing.pid = info.pid;
+                        existing.volume_percent = info.volume_percent;
+                        existing.muted = info.muted;
+                        existing.device_id = info.device_id.clone();
+                        existing.device_name = info.device_name.clone();
+                    }
+                })
+                .or_insert(info);
+        }
+
+        release_com(session_enum);
+    }
+
+    unsafe fn modify_sessions_on_device(
+        device: *mut c_void,
+        target_pid: Option<u32>,
+        target_lower: Option<&str>,
+        new_volume: Option<u8>,
+        mute_action: Option<Option<bool>>,
+    ) -> usize {
+        let dev_vtbl = *(device as *mut *mut usize);
+        let activate: unsafe extern "system" fn(
+            *mut c_void,
+            *const GUID,
+            u32,
+            *const usize,
+            *mut *mut c_void,
+        ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
+        let mut mgr2: *mut c_void = std::ptr::null_mut();
+        if activate(device, &IID_IAUDIO_SESSION_MANAGER2, 23, std::ptr::null(), &mut mgr2) < 0
+            || mgr2.is_null()
+        {
+            return 0;
+        }
+
+        let mgr_vtbl = *(mgr2 as *mut *mut usize);
+        let get_session_enum: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
+            std::mem::transmute(*mgr_vtbl.add(5));
+        let mut session_enum: *mut c_void = std::ptr::null_mut();
+        let hr_se = get_session_enum(mgr2, &mut session_enum);
+        release_com(mgr2);
+        if hr_se < 0 || session_enum.is_null() {
+            return 0;
+        }
+
+        let se_vtbl = *(session_enum as *mut *mut usize);
+        let get_count: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+            std::mem::transmute(*se_vtbl.add(3));
+        let get_session: unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> i32 =
+            std::mem::transmute(*se_vtbl.add(4));
+
+        let mut count = 0i32;
+        let _ = get_count(session_enum, &mut count);
+        let mut matched = 0usize;
+        let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
+
+        for i in 0..count {
+            let mut ctl: *mut c_void = std::ptr::null_mut();
+            if get_session(session_enum, i, &mut ctl) < 0 || ctl.is_null() {
+                continue;
+            }
+            let ctl_vtbl = *(ctl as *mut *mut usize);
+            let qi: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> i32 =
+                std::mem::transmute(*ctl_vtbl.add(0));
+
+            let mut pid = 0u32;
+            let mut ctl2: *mut c_void = std::ptr::null_mut();
+            if qi(ctl, &IID_IAUDIO_SESSION_CONTROL2, &mut ctl2) >= 0 && !ctl2.is_null() {
+                let ctl2_vtbl = *(ctl2 as *mut *mut usize);
+                let get_pid: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                    std::mem::transmute(*ctl2_vtbl.add(14));
+                let _ = get_pid(ctl2, &mut pid);
+                release_com(ctl2);
+            }
+
+            let app_lower = process_name_from_pid(pid).to_lowercase();
+            let app_stem = app_lower.strip_suffix(".exe").unwrap_or(&app_lower);
+            let is_match = target_pid.map(|p| p == pid).unwrap_or(false)
+                || target_lower
+                    .map(|t| {
+                        let t_stem = t.strip_suffix(".exe").unwrap_or(t);
+                        app_lower == t || app_stem == t_stem || app_lower.contains(t)
+                    })
+                    .unwrap_or(false);
+
+            if is_match {
+                let mut simple_vol: *mut c_void = std::ptr::null_mut();
+                if qi(ctl, &IID_ISIMPLE_AUDIO_VOLUME, &mut simple_vol) >= 0 && !simple_vol.is_null() {
+                    let vol_vtbl = *(simple_vol as *mut *mut usize);
+                    let set_vol: unsafe extern "system" fn(*mut c_void, f32, *const GUID) -> i32 =
+                        std::mem::transmute(*vol_vtbl.add(3));
+                    let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
+                        std::mem::transmute(*vol_vtbl.add(5));
+                    let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
+                        std::mem::transmute(*vol_vtbl.add(6));
+
+                    if let Some(pct) = new_volume {
+                        let scalar = (pct as f32 / 100.0).clamp(0.0, 1.0);
+                        let _ = set_vol(simple_vol, scalar, &empty);
+                        if scalar > 0.0 {
+                            let _ = set_mute(simple_vol, 0, &empty);
+                        }
+                    }
+                    if let Some(explicit) = mute_action {
+                        let next_mute = match explicit {
+                            Some(b) => if b { 1 } else { 0 },
+                            None => {
+                                let mut cur = 0i32;
+                                let _ = get_mute(simple_vol, &mut cur);
+                                if cur == 0 { 1 } else { 0 }
+                            }
+                        };
+                        let _ = set_mute(simple_vol, next_mute, &empty);
+                    }
+                    matched += 1;
+                    release_com(simple_vol);
+                }
+            }
+            release_com(ctl);
+        }
+
+        release_com(session_enum);
+        matched
     }
 
     impl AudioMixerPlugin {
@@ -509,33 +1099,9 @@ mod win_audio {
                 if hr < 0 || device.is_null() {
                     return Err("No se encontró endpoint de audio".to_string());
                 }
-                let dev_vtbl = *(device as *mut *mut usize);
-                let activate: unsafe extern "system" fn(
-                    *mut c_void,
-                    *const GUID,
-                    u32,
-                    *const usize,
-                    *mut *mut c_void,
-                ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
-                let mut ep_vol: *mut c_void = std::ptr::null_mut();
-                let hr_ep = activate(device, &IID_IAUDIO_ENDPOINT_VOLUME, 23, std::ptr::null(), &mut ep_vol);
+                let res = apply_volume_on_device(device, volume_percent);
                 release_com(device);
-                if hr_ep < 0 || ep_vol.is_null() {
-                    return Err("No se pudo activar IAudioEndpointVolume".to_string());
-                }
-                let ep_vtbl = *(ep_vol as *mut *mut usize);
-                let set_scalar: unsafe extern "system" fn(*mut c_void, f32, *const GUID) -> i32 =
-                    std::mem::transmute(*ep_vtbl.add(7));
-                let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
-                    std::mem::transmute(*ep_vtbl.add(14));
-                let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
-                let target = (volume_percent as f32 / 100.0).clamp(0.0, 1.0);
-                let _ = set_scalar(ep_vol, target, &empty);
-                if target > 0.0 {
-                    let _ = set_mute(ep_vol, 0, &empty);
-                }
-                release_com(ep_vol);
-                Ok(())
+                res
             }
         }
 
@@ -563,36 +1129,98 @@ mod win_audio {
                 if hr < 0 || device.is_null() {
                     return Err("No se encontró endpoint de audio".to_string());
                 }
-                let dev_vtbl = *(device as *mut *mut usize);
-                let activate: unsafe extern "system" fn(
-                    *mut c_void,
-                    *const GUID,
-                    u32,
-                    *const usize,
-                    *mut *mut c_void,
-                ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
-                let mut ep_vol: *mut c_void = std::ptr::null_mut();
-                let hr_ep = activate(device, &IID_IAUDIO_ENDPOINT_VOLUME, 23, std::ptr::null(), &mut ep_vol);
+                let res = apply_mute_on_device(device, None);
                 release_com(device);
-                if hr_ep < 0 || ep_vol.is_null() {
-                    return Err("No se pudo activar IAudioEndpointVolume".to_string());
-                }
-                let ep_vtbl = *(ep_vol as *mut *mut usize);
-                let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
-                    std::mem::transmute(*ep_vtbl.add(14));
-                let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
-                    std::mem::transmute(*ep_vtbl.add(15));
-                let mut cur = 0i32;
-                let _ = get_mute(ep_vol, &mut cur);
-                let next = if cur == 0 { 1 } else { 0 };
-                let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
-                let _ = set_mute(ep_vol, next, &empty);
-                release_com(ep_vol);
-                Ok(next != 0)
+                res
             }
         }
 
-        pub(super) fn enumerate_output_devices_windows() -> Vec<AudioOutputDevice> {
+        pub(super) fn resolve_device_id_windows(device_id_or_name: &str) -> Result<String, String> {
+            let target = device_id_or_name.trim();
+            if target.is_empty() {
+                return Err("Dispositivo de audio vacío".to_string());
+            }
+            // Fast path: MMDevice IDs always start with '{'
+            if target.starts_with('{') {
+                return Ok(target.to_string());
+            }
+            let lower = target.to_lowercase();
+            let mut all = Self::enumerate_devices_windows(0);
+            all.extend(Self::enumerate_devices_windows(1));
+            all.into_iter()
+                .find(|d| d.id.eq_ignore_ascii_case(target) || d.name.to_lowercase().contains(&lower))
+                .map(|d| d.id)
+                .ok_or_else(|| format!("Dispositivo de audio no encontrado: {target}"))
+        }
+
+        pub(super) fn set_device_volume_by_id_windows(device_id: &str, volume_percent: u8) -> Result<(), String> {
+            unsafe {
+                let _ = CoInitializeEx(std::ptr::null_mut(), 0);
+                let mut enumerator: *mut c_void = std::ptr::null_mut();
+                if CoCreateInstance(
+                    &CLSID_MMDEVICE_ENUMERATOR,
+                    std::ptr::null_mut(),
+                    23,
+                    &IID_IMMDEVICE_ENUMERATOR,
+                    &mut enumerator,
+                ) < 0
+                    || enumerator.is_null()
+                {
+                    return Err("No se pudo abrir MMDeviceEnumerator".to_string());
+                }
+                let enum_vtbl = *(enumerator as *mut *mut usize);
+                // IMMDeviceEnumerator::GetDevice (slot 5)
+                let get_device: unsafe extern "system" fn(*mut c_void, *const u16, *mut *mut c_void) -> i32 =
+                    std::mem::transmute(*enum_vtbl.add(5));
+                let wide: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
+                let mut device: *mut c_void = std::ptr::null_mut();
+                let hr = get_device(enumerator, wide.as_ptr(), &mut device);
+                release_com(enumerator);
+                if hr < 0 || device.is_null() {
+                    return Err(format!("Dispositivo de audio no disponible: {device_id}"));
+                }
+                let res = apply_volume_on_device(device, volume_percent);
+                release_com(device);
+                res
+            }
+        }
+
+        pub(super) fn toggle_device_mute_by_id_windows(
+            device_id: &str,
+            explicit_mute: Option<bool>,
+        ) -> Result<bool, String> {
+            unsafe {
+                let _ = CoInitializeEx(std::ptr::null_mut(), 0);
+                let mut enumerator: *mut c_void = std::ptr::null_mut();
+                if CoCreateInstance(
+                    &CLSID_MMDEVICE_ENUMERATOR,
+                    std::ptr::null_mut(),
+                    23,
+                    &IID_IMMDEVICE_ENUMERATOR,
+                    &mut enumerator,
+                ) < 0
+                    || enumerator.is_null()
+                {
+                    return Err("No se pudo abrir MMDeviceEnumerator".to_string());
+                }
+                let enum_vtbl = *(enumerator as *mut *mut usize);
+                let get_device: unsafe extern "system" fn(*mut c_void, *const u16, *mut *mut c_void) -> i32 =
+                    std::mem::transmute(*enum_vtbl.add(5));
+                let wide: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
+                let mut device: *mut c_void = std::ptr::null_mut();
+                let hr = get_device(enumerator, wide.as_ptr(), &mut device);
+                release_com(enumerator);
+                if hr < 0 || device.is_null() {
+                    return Err(format!("Dispositivo de audio no disponible: {device_id}"));
+                }
+                let res = apply_mute_on_device(device, explicit_mute);
+                release_com(device);
+                res
+            }
+        }
+
+        pub(super) fn enumerate_devices_windows(data_flow: u32) -> Vec<AudioOutputDevice> {
+            let flow_str = if data_flow == 1 { "input" } else { "output" };
             unsafe {
                 let _ = CoInitializeEx(std::ptr::null_mut(), 0);
                 let mut enumerator: *mut c_void = std::ptr::null_mut();
@@ -616,14 +1244,14 @@ mod win_audio {
 
                 let mut default_id = String::new();
                 let mut def_dev: *mut c_void = std::ptr::null_mut();
-                if get_default(enumerator, 0, 1, &mut def_dev) >= 0 && !def_dev.is_null() {
+                if get_default(enumerator, data_flow, 1, &mut def_dev) >= 0 && !def_dev.is_null() {
                     default_id = read_device_id(def_dev);
                     release_com(def_dev);
                 }
 
                 let mut collection: *mut c_void = std::ptr::null_mut();
                 let mut out = Vec::new();
-                if enum_endpoints(enumerator, 0, DEVICE_STATE_ACTIVE, &mut collection) >= 0
+                if enum_endpoints(enumerator, data_flow, DEVICE_STATE_ACTIVE, &mut collection) >= 0
                     && !collection.is_null()
                 {
                     let col_vtbl = *(collection as *mut *mut usize);
@@ -639,12 +1267,20 @@ mod win_audio {
                         if item(collection, i, &mut dev) >= 0 && !dev.is_null() {
                             let id = read_device_id(dev);
                             let name = read_device_friendly_name(dev);
+                            let (volume_percent, muted, peak_percent) = read_device_volume_mute_peak(dev);
                             release_com(dev);
                             if !id.is_empty() {
+                                let (is_virtual, device_kind) = classify_audio_device(&name, flow_str);
                                 out.push(AudioOutputDevice {
                                     is_default: id.eq_ignore_ascii_case(&default_id),
                                     id,
                                     name,
+                                    flow: flow_str.to_string(),
+                                    volume_percent,
+                                    muted,
+                                    peak_percent,
+                                    is_virtual,
+                                    device_kind,
                                 });
                             }
                         }
@@ -652,6 +1288,13 @@ mod win_audio {
                     release_com(collection);
                 }
                 release_com(enumerator);
+                // Predeterminado primero, luego físicos, luego virtuales, orden alfabético
+                out.sort_by(|a, b| {
+                    b.is_default
+                        .cmp(&a.is_default)
+                        .then_with(|| a.is_virtual.cmp(&b.is_virtual))
+                        .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                });
                 out
             }
         }
@@ -681,7 +1324,7 @@ mod win_audio {
                 let _ = set_default_ep(policy, wide.as_ptr(), 2);
                 release_com(policy);
                 if r0 < 0 {
-                    return Err(format!("No se pudo cambiar la salida de audio (0x{r0:08X})"));
+                    return Err(format!("No se pudo cambiar el dispositivo predeterminado (0x{r0:08X})"));
                 }
                 Ok(())
             }
@@ -690,12 +1333,32 @@ mod win_audio {
         pub(super) fn get_snapshot_windows() -> AudioMixerSnapshot {
             let (master_vol, master_muted) = unsafe { get_endpoint_state(0) };
             let (mic_vol, mic_muted) = unsafe { get_endpoint_state(1) };
-            let outputs = Self::enumerate_output_devices_windows();
+            let outputs = Self::enumerate_devices_windows(0);
+            let inputs = Self::enumerate_devices_windows(1);
+
             let (default_output_id, default_output_name) = outputs
                 .iter()
                 .find(|d| d.is_default)
                 .map(|d| (d.id.clone(), d.name.clone()))
                 .unwrap_or_default();
+
+            let (default_input_id, default_input_name) = inputs
+                .iter()
+                .find(|d| d.is_default)
+                .map(|d| (d.id.clone(), d.name.clone()))
+                .unwrap_or_default();
+
+            let mut virtual_cables: Vec<AudioOutputDevice> = outputs
+                .iter()
+                .chain(inputs.iter())
+                .filter(|d| d.is_virtual)
+                .cloned()
+                .collect();
+            virtual_cables.sort_by(|a, b| {
+                a.flow
+                    .cmp(&b.flow)
+                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            });
 
             let sessions = Self::enumerate_sessions_windows();
 
@@ -706,7 +1369,11 @@ mod win_audio {
                 mic_muted,
                 default_output_id,
                 default_output_name,
+                default_input_id,
+                default_input_name,
                 outputs,
+                inputs,
+                virtual_cables,
                 sessions,
             }
         }
@@ -728,163 +1395,54 @@ mod win_audio {
                 }
 
                 let enum_vtbl = *(enumerator as *mut *mut usize);
+                let enum_endpoints: unsafe extern "system" fn(*mut c_void, u32, u32, *mut *mut c_void) -> i32 =
+                    std::mem::transmute(*enum_vtbl.add(3));
                 let get_default: unsafe extern "system" fn(*mut c_void, u32, u32, *mut *mut c_void) -> i32 =
                     std::mem::transmute(*enum_vtbl.add(4));
-                let mut device: *mut c_void = std::ptr::null_mut();
-                let hr_dev = get_default(enumerator, 0, 1, &mut device);
-                release_com(enumerator);
-                if hr_dev < 0 || device.is_null() {
-                    return Vec::new();
-                }
 
-                let dev_vtbl = *(device as *mut *mut usize);
-                let activate: unsafe extern "system" fn(
-                    *mut c_void,
-                    *const GUID,
-                    u32,
-                    *const usize,
-                    *mut *mut c_void,
-                ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
-                let mut mgr2: *mut c_void = std::ptr::null_mut();
-                let hr_mgr = activate(device, &IID_IAUDIO_SESSION_MANAGER2, 23, std::ptr::null(), &mut mgr2);
-                release_com(device);
-                if hr_mgr < 0 || mgr2.is_null() {
-                    return Vec::new();
-                }
-
-                let mgr_vtbl = *(mgr2 as *mut *mut usize);
-                let get_session_enum: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*mgr_vtbl.add(5));
-                let mut session_enum: *mut c_void = std::ptr::null_mut();
-                let hr_se = get_session_enum(mgr2, &mut session_enum);
-                release_com(mgr2);
-                if hr_se < 0 || session_enum.is_null() {
-                    return Vec::new();
-                }
-
-                let se_vtbl = *(session_enum as *mut *mut usize);
-                let get_count: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
-                    std::mem::transmute(*se_vtbl.add(3));
-                let get_session: unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*se_vtbl.add(4));
-
-                let mut count = 0i32;
-                let _ = get_count(session_enum, &mut count);
-
-                // Deduplicate sessions by lowercase app_name (keep highest peak/active)
                 let mut by_app: HashMap<String, AudioSessionInfo> = HashMap::new();
+                let mut visited_ids: Vec<String> = Vec::new();
 
-                for i in 0..count {
-                    let mut ctl: *mut c_void = std::ptr::null_mut();
-                    if get_session(session_enum, i, &mut ctl) < 0 || ctl.is_null() {
-                        continue;
-                    }
-                    let ctl_vtbl = *(ctl as *mut *mut usize);
-                    let qi: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> i32 =
-                        std::mem::transmute(*ctl_vtbl.add(0));
-                    // IAudioSessionControl::GetState (slot 3), GetDisplayName (slot 4)
-                    let get_state: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
-                        std::mem::transmute(*ctl_vtbl.add(3));
-                    let get_display: unsafe extern "system" fn(*mut c_void, *mut *mut u16) -> i32 =
-                        std::mem::transmute(*ctl_vtbl.add(4));
-
-                    let mut state = 0u32;
-                    let _ = get_state(ctl, &mut state);
-                    // AudioSessionStateExpired == 2 -> skip
-                    if state == 2 {
-                        release_com(ctl);
-                        continue;
-                    }
-
-                    let mut disp_ptr: *mut u16 = std::ptr::null_mut();
-                    let mut disp_str = String::new();
-                    if get_display(ctl, &mut disp_ptr) >= 0 && !disp_ptr.is_null() {
-                        disp_str = pwstr_to_string(disp_ptr);
-                        CoTaskMemFree(disp_ptr as *mut c_void);
-                    }
-
-                    let mut pid = 0u32;
-                    let mut ctl2: *mut c_void = std::ptr::null_mut();
-                    if qi(ctl, &IID_IAUDIO_SESSION_CONTROL2, &mut ctl2) >= 0 && !ctl2.is_null() {
-                        let ctl2_vtbl = *(ctl2 as *mut *mut usize);
-                        let get_pid: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
-                            std::mem::transmute(*ctl2_vtbl.add(14));
-                        let _ = get_pid(ctl2, &mut pid);
-                        release_com(ctl2);
-                    }
-
-                    let app_name = process_name_from_pid(pid);
-                    // Skip system sounds if PID == 0 unless explicitly active
-                    if pid == 0 && state != 1 {
-                        release_com(ctl);
-                        continue;
-                    }
-
-                    let mut vol_pct = 100u8;
-                    let mut muted = false;
-                    let mut simple_vol: *mut c_void = std::ptr::null_mut();
-                    if qi(ctl, &IID_ISIMPLE_AUDIO_VOLUME, &mut simple_vol) >= 0 && !simple_vol.is_null() {
-                        let vol_vtbl = *(simple_vol as *mut *mut usize);
-                        let get_vol: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
-                            std::mem::transmute(*vol_vtbl.add(4));
-                        let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
-                            std::mem::transmute(*vol_vtbl.add(6));
-                        let mut v = 1.0f32;
-                        let mut m = 0i32;
-                        if get_vol(simple_vol, &mut v) >= 0 {
-                            vol_pct = (v.clamp(0.0, 1.0) * 100.0).round() as u8;
-                        }
-                        if get_mute(simple_vol, &mut m) >= 0 {
-                            muted = m != 0;
-                        }
-                        release_com(simple_vol);
-                    }
-
-                    let mut peak_pct = 0u8;
-                    let mut meter: *mut c_void = std::ptr::null_mut();
-                    if qi(ctl, &IID_IAUDIO_METER_INFORMATION, &mut meter) >= 0 && !meter.is_null() {
-                        let meter_vtbl = *(meter as *mut *mut usize);
-                        let get_peak: unsafe extern "system" fn(*mut c_void, *mut f32) -> i32 =
-                            std::mem::transmute(*meter_vtbl.add(3));
-                        let mut peak = 0.0f32;
-                        if get_peak(meter, &mut peak) >= 0 {
-                            peak_pct = (peak.clamp(0.0, 1.0) * 100.0).round() as u8;
-                        }
-                        release_com(meter);
-                    }
-
-                    release_com(ctl);
-
-                    let display_name = friendly_display_name(&app_name, &disp_str);
-                    let key = app_name.to_lowercase();
-                    let is_active = state == 1;
-                    let info = AudioSessionInfo {
-                        pid,
-                        app_name,
-                        display_name,
-                        volume_percent: vol_pct,
-                        muted,
-                        peak_percent: peak_pct,
-                        is_active,
-                    };
-
-                    by_app
-                        .entry(key)
-                        .and_modify(|existing| {
-                            if info.peak_percent > existing.peak_percent {
-                                existing.peak_percent = info.peak_percent;
-                            }
-                            if info.is_active && !existing.is_active {
-                                existing.is_active = true;
-                                existing.pid = info.pid;
-                                existing.volume_percent = info.volume_percent;
-                                existing.muted = info.muted;
-                            }
-                        })
-                        .or_insert(info);
+                // 1) Escanear primero la salida predeterminada
+                let mut def_dev: *mut c_void = std::ptr::null_mut();
+                if get_default(enumerator, 0, 1, &mut def_dev) >= 0 && !def_dev.is_null() {
+                    let id = read_device_id(def_dev);
+                    let name = read_device_friendly_name(def_dev);
+                    collect_sessions_from_device(def_dev, &id, &name, &mut by_app);
+                    visited_ids.push(id.to_lowercase());
+                    release_com(def_dev);
                 }
 
-                release_com(session_enum);
+                // 2) Escanear también el resto de salidas activas y cables virtuales (VB-Cable, Voicemeeter, Sonar, etc.)
+                let mut collection: *mut c_void = std::ptr::null_mut();
+                if enum_endpoints(enumerator, 0, DEVICE_STATE_ACTIVE, &mut collection) >= 0
+                    && !collection.is_null()
+                {
+                    let col_vtbl = *(collection as *mut *mut usize);
+                    let get_count: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                        std::mem::transmute(*col_vtbl.add(3));
+                    let item: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32 =
+                        std::mem::transmute(*col_vtbl.add(4));
+
+                    let mut count = 0u32;
+                    let _ = get_count(collection, &mut count);
+                    for i in 0..count {
+                        let mut dev: *mut c_void = std::ptr::null_mut();
+                        if item(collection, i, &mut dev) >= 0 && !dev.is_null() {
+                            let id = read_device_id(dev);
+                            if !visited_ids.contains(&id.to_lowercase()) {
+                                let name = read_device_friendly_name(dev);
+                                collect_sessions_from_device(dev, &id, &name, &mut by_app);
+                                visited_ids.push(id.to_lowercase());
+                            }
+                            release_com(dev);
+                        }
+                    }
+                    release_com(collection);
+                }
+
+                release_com(enumerator);
+
                 let mut list: Vec<AudioSessionInfo> = by_app.into_values().collect();
                 list.sort_by(|a, b| {
                     b.is_active
@@ -919,115 +1477,40 @@ mod win_audio {
                 }
 
                 let enum_vtbl = *(enumerator as *mut *mut usize);
-                let get_default: unsafe extern "system" fn(*mut c_void, u32, u32, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*enum_vtbl.add(4));
-                let mut device: *mut c_void = std::ptr::null_mut();
-                let hr_dev = get_default(enumerator, 0, 1, &mut device);
-                release_com(enumerator);
-                if hr_dev < 0 || device.is_null() {
-                    return Err("No se encontró endpoint de salida".to_string());
-                }
+                let enum_endpoints: unsafe extern "system" fn(*mut c_void, u32, u32, *mut *mut c_void) -> i32 =
+                    std::mem::transmute(*enum_vtbl.add(3));
+                let mut collection: *mut c_void = std::ptr::null_mut();
+                let mut total_matched = 0usize;
 
-                let dev_vtbl = *(device as *mut *mut usize);
-                let activate: unsafe extern "system" fn(
-                    *mut c_void,
-                    *const GUID,
-                    u32,
-                    *const usize,
-                    *mut *mut c_void,
-                ) -> i32 = std::mem::transmute(*dev_vtbl.add(3));
-                let mut mgr2: *mut c_void = std::ptr::null_mut();
-                let hr_mgr = activate(device, &IID_IAUDIO_SESSION_MANAGER2, 23, std::ptr::null(), &mut mgr2);
-                release_com(device);
-                if hr_mgr < 0 || mgr2.is_null() {
-                    return Err("No se pudo activar IAudioSessionManager2".to_string());
-                }
+                if enum_endpoints(enumerator, 0, DEVICE_STATE_ACTIVE, &mut collection) >= 0
+                    && !collection.is_null()
+                {
+                    let col_vtbl = *(collection as *mut *mut usize);
+                    let get_count: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
+                        std::mem::transmute(*col_vtbl.add(3));
+                    let item: unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32 =
+                        std::mem::transmute(*col_vtbl.add(4));
 
-                let mgr_vtbl = *(mgr2 as *mut *mut usize);
-                let get_session_enum: unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*mgr_vtbl.add(5));
-                let mut session_enum: *mut c_void = std::ptr::null_mut();
-                let hr_se = get_session_enum(mgr2, &mut session_enum);
-                release_com(mgr2);
-                if hr_se < 0 || session_enum.is_null() {
-                    return Err("No se pudo enumerar sesiones de audio".to_string());
-                }
-
-                let se_vtbl = *(session_enum as *mut *mut usize);
-                let get_count: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
-                    std::mem::transmute(*se_vtbl.add(3));
-                let get_session: unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> i32 =
-                    std::mem::transmute(*se_vtbl.add(4));
-
-                let mut count = 0i32;
-                let _ = get_count(session_enum, &mut count);
-                let mut matched = 0usize;
-                let empty = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
-
-                for i in 0..count {
-                    let mut ctl: *mut c_void = std::ptr::null_mut();
-                    if get_session(session_enum, i, &mut ctl) < 0 || ctl.is_null() {
-                        continue;
-                    }
-                    let ctl_vtbl = *(ctl as *mut *mut usize);
-                    let qi: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> i32 =
-                        std::mem::transmute(*ctl_vtbl.add(0));
-
-                    let mut pid = 0u32;
-                    let mut ctl2: *mut c_void = std::ptr::null_mut();
-                    if qi(ctl, &IID_IAUDIO_SESSION_CONTROL2, &mut ctl2) >= 0 && !ctl2.is_null() {
-                        let ctl2_vtbl = *(ctl2 as *mut *mut usize);
-                        let get_pid: unsafe extern "system" fn(*mut c_void, *mut u32) -> i32 =
-                            std::mem::transmute(*ctl2_vtbl.add(14));
-                        let _ = get_pid(ctl2, &mut pid);
-                        release_com(ctl2);
-                    }
-
-                    let app_lower = process_name_from_pid(pid).to_lowercase();
-                    let is_match = target_pid.map(|p| p == pid).unwrap_or(false)
-                        || target_lower
-                            .as_ref()
-                            .map(|t| app_lower == *t || app_lower.contains(t))
-                            .unwrap_or(false);
-
-                    if is_match {
-                        let mut simple_vol: *mut c_void = std::ptr::null_mut();
-                        if qi(ctl, &IID_ISIMPLE_AUDIO_VOLUME, &mut simple_vol) >= 0 && !simple_vol.is_null() {
-                            let vol_vtbl = *(simple_vol as *mut *mut usize);
-                            let set_vol: unsafe extern "system" fn(*mut c_void, f32, *const GUID) -> i32 =
-                                std::mem::transmute(*vol_vtbl.add(3));
-                            let set_mute: unsafe extern "system" fn(*mut c_void, i32, *const GUID) -> i32 =
-                                std::mem::transmute(*vol_vtbl.add(5));
-                            let get_mute: unsafe extern "system" fn(*mut c_void, *mut i32) -> i32 =
-                                std::mem::transmute(*vol_vtbl.add(6));
-
-                            if let Some(pct) = new_volume {
-                                let scalar = (pct as f32 / 100.0).clamp(0.0, 1.0);
-                                let _ = set_vol(simple_vol, scalar, &empty);
-                                if scalar > 0.0 {
-                                    let _ = set_mute(simple_vol, 0, &empty);
-                                }
-                            }
-                            if let Some(explicit) = mute_action {
-                                let next_mute = match explicit {
-                                    Some(b) => if b { 1 } else { 0 },
-                                    None => {
-                                        let mut cur = 0i32;
-                                        let _ = get_mute(simple_vol, &mut cur);
-                                        if cur == 0 { 1 } else { 0 }
-                                    }
-                                };
-                                let _ = set_mute(simple_vol, next_mute, &empty);
-                            }
-                            matched += 1;
-                            release_com(simple_vol);
+                    let mut count = 0u32;
+                    let _ = get_count(collection, &mut count);
+                    for i in 0..count {
+                        let mut dev: *mut c_void = std::ptr::null_mut();
+                        if item(collection, i, &mut dev) >= 0 && !dev.is_null() {
+                            total_matched += modify_sessions_on_device(
+                                dev,
+                                target_pid,
+                                target_lower.as_deref(),
+                                new_volume,
+                                mute_action,
+                            );
+                            release_com(dev);
                         }
                     }
-                    release_com(ctl);
+                    release_com(collection);
                 }
 
-                release_com(session_enum);
-                if matched == 0 {
+                release_com(enumerator);
+                if total_matched == 0 {
                     return Err("No se encontró sesión de audio activa para esa aplicación".to_string());
                 }
                 Ok(())
@@ -1045,5 +1528,62 @@ mod tests {
         let snap = AudioMixerPlugin::get_snapshot();
         assert!(snap.master_volume_percent <= 100);
         assert!(snap.mic_volume_percent <= 100);
+        for d in snap.outputs.iter().chain(snap.inputs.iter()) {
+            assert!(d.volume_percent <= 100);
+            assert!(d.peak_percent <= 100);
+        }
+    }
+
+    #[test]
+    fn classifies_virtual_cables_and_physical_devices() {
+        assert_eq!(
+            classify_audio_device("CABLE Input (VB-Audio Virtual Cable)", "output"),
+            (true, "virtual_cable".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("CABLE Output (VB-Audio Virtual Cable)", "input"),
+            (true, "virtual_cable".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("VoiceMeeter Input (VB-Audio VoiceMeeter VAIO)", "output"),
+            (true, "voicemeeter".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)", "output"),
+            (true, "virtual_cable".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("Microphone (NVIDIA Broadcast)", "input"),
+            (true, "virtual_cable".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("Speakers (Realtek(R) Audio)", "output"),
+            (false, "speaker".to_string())
+        );
+        assert_eq!(
+            classify_audio_device("Microphone (HyperX QuadCast)", "input"),
+            (false, "microphone".to_string())
+        );
+    }
+
+    #[test]
+    fn splits_device_and_app_slider_targets_cleanly() {
+        let dev_id = "{0.0.0.00000000}.{11111111-2222-3333-4444-555555555555}";
+        assert_eq!(
+            AudioMixerPlugin::split_target_and_percent(&format!("{dev_id}:75")),
+            (dev_id, Some(75))
+        );
+        assert_eq!(
+            AudioMixerPlugin::split_target_and_percent(dev_id),
+            (dev_id, None)
+        );
+        assert_eq!(
+            AudioMixerPlugin::split_target_and_percent("chrome.exe:42"),
+            ("chrome.exe", Some(42))
+        );
+        assert_eq!(
+            AudioMixerPlugin::split_target_and_percent("chrome.exe"),
+            ("chrome.exe", None)
+        );
     }
 }

@@ -20,6 +20,22 @@ pub fn default_voicemeeter_dock_target() -> String {
     "STRIP0".to_string()
 }
 
+pub fn default_volume_bar_color() -> String {
+    "#3B82F6".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomVolumeBar {
+    pub id: String,
+    /// "output" | "input" | "virtual_cable" | "app" | "mic"
+    pub kind: String,
+    /// MMDevice ID for output/input/virtual_cable, process/app name for app, "DEFAULT_MIC" for mic
+    pub target: String,
+    pub label: String,
+    #[serde(default = "default_volume_bar_color")]
+    pub color: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MacroStep {
     pub action_type: String,
@@ -112,6 +128,8 @@ pub struct Profile {
     pub auto_return_seconds: u16,
     #[serde(default)]
     pub auto_return_profile_id: Option<String>,
+    #[serde(default)]
+    pub custom_volume_bars: Vec<CustomVolumeBar>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -146,6 +164,7 @@ impl Workspace {
             pinned_row_enabled: false,
             auto_return_seconds: 0,
             auto_return_profile_id: None,
+            custom_volume_bars: Vec::new(),
         };
 
         Self {
@@ -225,7 +244,22 @@ mod tests {
                     "show_pc_volume_dock": true,
                     "show_spotify_volume_dock": true,
                     "show_voicemeeter_volume_dock": true,
-                    "voicemeeter_dock_target": "BUSA1"
+                    "voicemeeter_dock_target": "BUSA1",
+                    "custom_volume_bars": [
+                        {
+                            "id": "bar-vc-1",
+                            "kind": "virtual_cable",
+                            "target": "{0.0.0.00000000}.{11111111}",
+                            "label": "CABLE Input",
+                            "color": "#A855F7"
+                        },
+                        {
+                            "id": "bar-app-discord",
+                            "kind": "app",
+                            "target": "Discord",
+                            "label": "Discord"
+                        }
+                    ]
                 }
             ],
             "buttons": [
@@ -252,6 +286,10 @@ mod tests {
         assert!(ws.profiles[0].show_spotify_volume_dock);
         assert!(ws.profiles[0].show_voicemeeter_volume_dock);
         assert_eq!(ws.profiles[0].voicemeeter_dock_target, "BUSA1");
+        assert_eq!(ws.profiles[0].custom_volume_bars.len(), 2);
+        assert_eq!(ws.profiles[0].custom_volume_bars[0].kind, "virtual_cable");
+        assert_eq!(ws.profiles[0].custom_volume_bars[0].color, "#A855F7");
+        assert_eq!(ws.profiles[0].custom_volume_bars[1].color, "#3B82F6");
         assert!(ws.buttons[0].require_confirmation);
         assert_eq!(ws.buttons[0].long_press_action_type.as_deref(), Some("MEDIA_CONTROL"));
         assert_eq!(ws.buttons[0].macro_steps.len(), 2);

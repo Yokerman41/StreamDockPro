@@ -3,6 +3,7 @@ package com.streamdock.pro.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,6 +64,7 @@ import com.streamdock.pro.network.dto.VoicemeeterState
 import com.streamdock.pro.network.websocket.WebSocketClient
 import com.streamdock.pro.ui.theme.LocalStreamDockColors
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 fun ApplicationsScreen(
@@ -262,29 +264,125 @@ private fun WindowsAudioMixerCard(
                 }
             }
 
-            // Available audio outputs quick chips
+            // Available audio outputs quick chips (scrollable so all devices & virtual cables are accessible)
             val outputs = mixerState?.outputs.orEmpty()
-            if (outputs.size > 1) {
+            if (outputs.isNotEmpty()) {
+                Text("🔊 Salidas de Audio", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    outputs.take(3).forEach { dev ->
+                    outputs.forEach { dev ->
                         Surface(
-                            color = if (dev.isDefault) Color(0xFF0284C7) else Color(0xFF1E293B),
+                            color = if (dev.isDefault) Color(0xFF0284C7) else if (dev.isVirtual) Color(0xFF3B1F5C) else Color(0xFF1E293B),
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(enabled = isConnected) { onSelectAudioOutput(dev.id) },
+                            modifier = Modifier.clickable(enabled = isConnected) { onSelectAudioOutput(dev.id) },
                         ) {
                             Text(
-                                text = dev.name,
+                                text = (if (dev.isVirtual) "🔌 " else "") + dev.name + " (${dev.volumePercent}%)",
                                 color = Color.White,
                                 fontSize = 10.5.sp,
                                 fontWeight = if (dev.isDefault) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Virtual cables live controls (mute + slider)
+            val virtualCables = mixerState?.virtualCables.orEmpty()
+            if (virtualCables.isNotEmpty()) {
+                Text("🔌 Cables Virtuales", color = Color(0xFFC084FC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                virtualCables.forEach { cable ->
+                    var cableVol by remember(cable.id, cable.volumePercent) {
+                        mutableFloatStateOf(cable.volumePercent.toFloat())
+                    }
+                    Surface(
+                        color = Color(0xFF1E1633),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "🔌 ${cable.name}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${cableVol.roundToInt()}%", color = Color(0xFFD8B4FE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Surface(
+                                        color = if (cable.muted) Color(0xFFDC2626) else Color(0xFF3B1F5C),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.clickable(enabled = isConnected) {
+                                            onQuickAction("AUDIO_MIXER", "DEVICE_MUTE:${cable.id}")
+                                        },
+                                    ) {
+                                        Text(
+                                            text = if (cable.muted) "🔇" else "🔊",
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Slider(
+                                value = cableVol,
+                                onValueChange = { next ->
+                                    cableVol = next
+                                    onQuickAction("AUDIO_MIXER", "DEVICE_VOL:${cable.id}:${next.roundToInt()}")
+                                },
+                                valueRange = 0f..100f,
+                                enabled = isConnected,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color(0xFFC084FC),
+                                    activeTrackColor = Color(0xFFA855F7),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Inputs / Microphones quick chips
+            val inputs = mixerState?.inputs.orEmpty()
+            if (inputs.isNotEmpty()) {
+                Text("🎙️ Micrófonos / Entradas", color = Color(0xFFFB923C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    inputs.forEach { dev ->
+                        Surface(
+                            color = if (dev.isDefault) Color(0xFFEA580C) else Color(0xFF1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable(enabled = isConnected) {
+                                onQuickAction("AUDIO_MIXER", "SET_AUDIO_INPUT:${dev.id}")
+                            },
+                        ) {
+                            Text(
+                                text = (if (dev.isVirtual) "🔌 " else "🎙️ ") + dev.name + " (${dev.volumePercent}%)",
+                                color = Color.White,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (dev.isDefault) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             )
                         }
                     }

@@ -237,6 +237,20 @@ namespace StreamDockWinUI.ViewModels
             }
         }
 
+        public bool HasBitmapIcon => IconImage != null;
+
+        public Geometry? VectorIconGeometry =>
+            HasBitmapIcon ? null : VectorIconCatalog.ResolveGeometry(IconName, ActionType, ActionValue);
+
+        public bool HasVectorIcon => VectorIconGeometry != null;
+
+        private void NotifyVisualIconChanged()
+        {
+            OnPropertyChanged(nameof(HasBitmapIcon));
+            OnPropertyChanged(nameof(VectorIconGeometry));
+            OnPropertyChanged(nameof(HasVectorIcon));
+        }
+
         public ButtonModel(int position, string label)
         {
             _id = $"btn-{position}";
@@ -254,12 +268,18 @@ namespace StreamDockWinUI.ViewModels
             OnPropertyChanged(nameof(ContrastForeground));
         }
 
+        partial void OnIconImageChanged(ImageSource? value)
+        {
+            NotifyVisualIconChanged();
+        }
+
         partial void OnActionTypeChanged(string value)
         {
             OnPropertyChanged(nameof(IsConfigured));
             OnPropertyChanged(nameof(ContrastForeground));
             OnPropertyChanged(nameof(HasProBadge));
             OnPropertyChanged(nameof(ProBadgeText));
+            NotifyVisualIconChanged();
         }
 
         partial void OnBackgroundColorChanged(string value)
@@ -274,13 +294,21 @@ namespace StreamDockWinUI.ViewModels
             {
                 TryExtractIcon(value);
             }
+            NotifyVisualIconChanged();
         }
 
         private static bool LooksLikeFilePath(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return false;
             var v = value.Trim().Trim('"');
-            return v.Contains('\\') || v.Contains('/') ||
+            if (v.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                v.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            return v.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ||
+                   ShellDropHelper.LooksLikeBareAumid(v) ||
+                   v.Contains('\\') || v.Contains('/') ||
                    v.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                    v.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ||
                    v.EndsWith(".url", StringComparison.OrdinalIgnoreCase) ||
@@ -290,15 +318,45 @@ namespace StreamDockWinUI.ViewModels
 
         partial void OnIconNameChanged(string value)
         {
-            if (_suppressIconNameDecode) return;
-
-            if (!string.IsNullOrWhiteSpace(value) &&
+            if (!_suppressIconNameDecode &&
+                !string.IsNullOrWhiteSpace(value) &&
                 value.StartsWith(IconExtractor.Base64PngPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 var decoded = IconExtractor.Base64PngToImageSource(value);
                 if (decoded != null)
                 {
                     IconImage = decoded;
+                }
+            }
+            else if (!_suppressIconNameDecode &&
+                     !string.IsNullOrWhiteSpace(value) &&
+                     !value.StartsWith(IconExtractor.Base64PngPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                if (IconImage != null && !LooksLikeFilePath(ActionValue))
+                {
+                    IconImage = null;
+                }
+            }
+
+            OnPropertyChanged(nameof(IsConfigured));
+            NotifyVisualIconChanged();
+        }
+
+        public void ApplyExtractedBitmap(System.Windows.Media.Imaging.BitmapSource? bitmap)
+        {
+            if (bitmap == null) return;
+            IconImage = bitmap;
+            var base64Png = IconExtractor.BitmapSourceToBase64Png(bitmap);
+            if (!string.IsNullOrEmpty(base64Png))
+            {
+                _suppressIconNameDecode = true;
+                try
+                {
+                    IconName = base64Png;
+                }
+                finally
+                {
+                    _suppressIconNameDecode = false;
                 }
             }
         }
@@ -310,20 +368,7 @@ namespace StreamDockWinUI.ViewModels
                 var bitmap = IconExtractor.ExtractBitmapFromFile(path);
                 if (bitmap != null)
                 {
-                    IconImage = bitmap;
-                    var base64Png = IconExtractor.BitmapSourceToBase64Png(bitmap);
-                    if (!string.IsNullOrEmpty(base64Png))
-                    {
-                        _suppressIconNameDecode = true;
-                        try
-                        {
-                            IconName = base64Png;
-                        }
-                        finally
-                        {
-                            _suppressIconNameDecode = false;
-                        }
-                    }
+                    ApplyExtractedBitmap(bitmap);
                     return;
                 }
             }

@@ -327,8 +327,15 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private bool _hasVoicemeeterVolumeBarInProfile;
 
+        private static readonly ObservableCollection<CustomVolumeBarModel> EmptyCustomVolumeBars = new();
+
+        public ObservableCollection<CustomVolumeBarModel> ActiveCustomVolumeBars =>
+            SelectedProfile?.CustomVolumeBars ?? EmptyCustomVolumeBars;
+
+        public bool HasCustomVolumeBars => (SelectedProfile?.CustomVolumeBars?.Count ?? 0) > 0;
+
         public bool HasAnyProfileVolumeBar =>
-            HasPcVolumeBarInProfile || HasSpotifyVolumeBarInProfile || HasVoicemeeterVolumeBarInProfile;
+            HasPcVolumeBarInProfile || HasSpotifyVolumeBarInProfile || HasVoicemeeterVolumeBarInProfile || HasCustomVolumeBars;
 
         [ObservableProperty]
         private int _pcVolumeLevel = 80;
@@ -438,6 +445,7 @@ namespace StreamDockWinUI.ViewModels
             LoadObsSettings();
             InitializeClients();
             InitializeWindowsHotkeysCatalog();
+            InitializeUrlPresetsCatalog();
             SubscribeWebSocketEvents();
             SaveAndSyncObsConfig();
             StartAutoProfileMonitor();
@@ -459,12 +467,24 @@ namespace StreamDockWinUI.ViewModels
 
             return type switch
             {
+                "AUDIO_MIXER" => "AUDIO_MIXER",
                 "SOUNDBOARD" => "SOUNDBOARD",
                 "OPEN_URL" => "OPEN_URL",
                 "VOICEMEETER" => "VOICEMEETER",
                 _ when val.StartsWith("VOICEMEETER_", StringComparison.OrdinalIgnoreCase) ||
                        val.StartsWith("VOLUME_SLIDER_VM_", StringComparison.OrdinalIgnoreCase) ||
                        val.StartsWith("VM_", StringComparison.OrdinalIgnoreCase) => "VOICEMEETER",
+                _ when val.StartsWith("CYCLE_AUDIO_", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("SET_AUDIO_", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("DEVICE_MUTE:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("DEVICE_VOL:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("VOLUME_SLIDER_DEVICE:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("APP_MUTE:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("APP_VOL:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("VOLUME_SLIDER_APP:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("MIC_MUTE_TOGGLE", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("MIC_SET_VOL:", StringComparison.OrdinalIgnoreCase) ||
+                       val.StartsWith("VOLUME_SLIDER_MIC", StringComparison.OrdinalIgnoreCase) => "AUDIO_MIXER",
                 "MEDIA_CONTROL" when val.StartsWith("SPOTIFY_", StringComparison.OrdinalIgnoreCase) || val.StartsWith("VOLUME_SLIDER_SPOTIFY", StringComparison.OrdinalIgnoreCase) => "SPOTIFY",
                 "MEDIA_CONTROL" => "AUDIO_PC",
                 "LAUNCH_APP" when WindowController.IsWindowAction(val) => "WINDOWS",

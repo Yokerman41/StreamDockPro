@@ -71,10 +71,17 @@ namespace StreamDockWinUI.Services
             {
                 if (string.IsNullOrWhiteSpace(filePath)) return null;
 
-                var cleanPath = ResolveShortcutIconTarget(filePath.Trim('"'));
+                var trimmedRaw = filePath.Trim().Trim('"');
+                if (trimmedRaw.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ||
+                    ShellDropHelper.LooksLikeBareAumid(trimmedRaw))
+                {
+                    return ShellDropHelper.ExtractIconFromShellParsingName(trimmedRaw);
+                }
+
+                var cleanPath = ResolveShortcutIconTarget(trimmedRaw);
                 if (!File.Exists(cleanPath) && !Directory.Exists(cleanPath))
                 {
-                    cleanPath = filePath.Trim('"');
+                    cleanPath = trimmedRaw;
                 }
 
                 if (!File.Exists(cleanPath) && !Directory.Exists(cleanPath))
@@ -117,6 +124,9 @@ namespace StreamDockWinUI.Services
                     DestroyIcon(fallbackInfo.hIcon);
                     return TrimTransparentBounds(bitmapSource);
                 }
+
+                // 4. Fallback Shell (IShellItemImageFactory) para accesos directos UWP/MSIX del Menú Inicio
+                return ShellDropHelper.ExtractIconFromShellParsingName(cleanPath);
             }
             catch (Exception)
             {
@@ -235,7 +245,7 @@ namespace StreamDockWinUI.Services
         /// Recorta los márgenes transparentes sobrantes (por ejemplo, cuando Windows coloca un icono
         /// de 48x48 en la esquina de un lienzo Jumbo de 256x256) para que el icono ocupe el 100%.
         /// </summary>
-        private static BitmapSource TrimTransparentBounds(BitmapSource source)
+        internal static BitmapSource TrimTransparentBounds(BitmapSource source)
         {
             try
             {
