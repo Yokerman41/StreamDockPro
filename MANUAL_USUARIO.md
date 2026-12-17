@@ -1,6 +1,6 @@
 # 📖 Manual de Usuario — Stream Dock Pro `v3.1.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar arrastrar y soltar con guardado en lote, configurar **Acciones Secundarias y Doble Toque universales para apps y juegos con launchers**, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard** y monitorear tu PC en vivo.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
 
 > 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
@@ -15,7 +15,7 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil 
 5. [Editor de Escritorio (PC Desktop Studio) y Deck Flotante](#5-editor-de-escritorio-pc-desktop-studio-y-deck-flotante)
 6. [La Aplicación Android: Estilos, Temas, Live Tally y Dial Rotatorio](#6-la-aplicación-android-estilos-temas-live-tally-y-dial-rotatorio)
 7. [Perfiles, Cuadrículas 1×1 a 8×8, Exportar `.sdprofile` y Auto-Perfil](#7-perfiles-cuadrículas-11-a-88-exportar-sdprofile-y-auto-perfil)
-8. [Las 12 Categorías, Drag & Drop, Guardado en Lote y Comportamiento](#8-las-12-categorías-drag--drop-guardado-en-lote-y-comportamiento)
+8. [Las 13 Categorías, Catálogo de 58 URLs, Drag & Drop y Comportamiento](#8-las-13-categorías-catálogo-de-58-urls-drag--drop-y-comportamiento)
 9. [Acciones Secundarias y Doble Toque en `Abrir app` (Juegos, Launchers y Anti-Cheat)](#9-acciones-secundarias-y-doble-toque-en-abrir-app-juegos-launchers-y-anti-cheat)
 10. [3 Barras Verticales de Volumen Simultáneas (PC, Spotify y Voicemeeter)](#10-3-barras-verticales-de-volumen-simultáneas-pc-spotify-y-voicemeeter)
 11. [Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify, Soundboard y MCP)](#11-integraciones-nativas-obs-tiktok-live-voicemeeter-spotify-soundboard-y-mcp)
@@ -54,9 +54,14 @@ Todas las versiones incluyen el **Servidor Rust v3.1.0** (silencioso, sin ventan
 4. **Inicio automático y Bandeja del sistema**:
    - En la barra superior del Editor activa **Inicio con Windows** para arrancar automáticamente.
    - Usa el botón **Bandeja** para dejar el servidor trabajando en segundo plano sin ocupar la barra de tareas.
+5. **Protección de Instancia Única (`v3.1.0`)**:
+   - Stream Dock Pro impide abrir dos copias al mismo tiempo. Si ya está en ejecución (incluso minimizado en la bandeja del sistema), al intentar abrirlo nuevamente restaura la ventana existente y muestra un aviso localizado en tu idioma sin interrumpir el servidor Rust ni tus conexiones activas.
+
+![Protección de instancia única en Windows](./assets/screenshots/18_pc_instancia_unica.png)
+*Aviso localizado de instancia única que protege tu servidor Rust y evita ejecuciones duplicadas*
 
 ### En Android (Teléfono o Tablet)
-1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.62 MB`, firmado en producción) a tu teléfono/tablet y ábrelo para instalarlo.
+1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.73 MB`, firmado en producción) a tu teléfono/tablet y ábrelo para instalarlo.
 2. O conéctalo por USB con **Depuración USB** activada y ejecuta `crear_apk_android.bat`.
 
 ---
@@ -102,15 +107,16 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 
 ## 5. Editor de Escritorio (PC Desktop Studio) y Deck Flotante
 
-* **Barra superior**: IP + Copiar, **`Flotante`** (abre el Deck Flotante Virtual), **`🌐 Web`**, **`🔒 Revocar Web (N)`**, interruptores **Auto-perfil** e **Inicio con Windows**, selector de dispositivo, idioma, tema Claro/Oscuro y **Bandeja**.
+* **Barra superior**: IP + Copiar, **`Flotante`** (abre el Deck Flotante Virtual), **`🌐 Web`**, **`🔒 Revocar Web (N)`**, interruptores **Auto-perfil** e **Inicio con Windows**, selector de dispositivo, idioma, tema Claro/Oscuro, **Bandeja** y **controles circulares de ventana a la derecha** (`−`, `□`/`❐`, `×`) con iconos vectoriales siempre visibles.
+* **Sistema Híbrido de Iconos Vectoriales (`v3.1.0`)**: incluye **60 logotipos vectoriales oficiales** (Streaming, Redes, IA, Productividad, Buscadores, Gaming y Compras) + iconos vectoriales de sistema, renderizados con la misma nitidez y color de marca en el **Editor PC**, la **App Android** y el **Web Deck LAN**.
 * **Deck Flotante Virtual (`Ctrl+Alt+Space`)**: abre una mini consola siempre visible encima de cualquier programa o juego en tu propio monitor de Windows.
-* **Tipografía ClearType y alto contraste**: textos nítidos optimizados para pantallas 1080p, 1440p y 4K tanto en modo **Oscuro (`MacDark`)** como **Claro (`MacLight`)**.
+* **Tipografía Inter v4.1 embebida y escala visual cómoda**: fuentes `Inter` integradas en el ejecutable para máxima legibilidad en pantallas 1080p, 1440p y 4K tanto en modo **Oscuro (`MacDark`)** como **Claro (`MacLight`)**.
 
 ![Editor de Escritorio PC — Modo Oscuro (MacDark)](./assets/screenshots/01_pc_server_dark.png)
-*Editor de Escritorio PC en modo Oscuro (`MacDark`)*
+*Editor de Escritorio PC v3.1.0 en modo Oscuro (`MacDark`) con tipografía Inter v4.1, iconos vectoriales y controles circulares a la derecha*
 
 ![Editor de Escritorio PC — Modo Claro (MacLight)](./assets/screenshots/02_pc_server_light.png)
-*Editor de Escritorio PC en modo Claro (`MacLight`) con 3 barras de volumen activas*
+*Editor de Escritorio PC v3.1.0 en modo Claro (`MacLight`)*
 
 ![Deck Flotante Virtual sobre el Escritorio](./assets/screenshots/11_pc_ventana_flotante.png)
 *Deck Flotante Virtual (`Ctrl+Alt+Space`) siempre visible encima de cualquier programa o juego*
@@ -165,26 +171,28 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 
 ---
 
-## 8. Las 12 Categorías, Drag & Drop, Guardado en Lote y Comportamiento
+## 8. Las 13 Categorías, Catálogo de 58 URLs, Drag & Drop y Comportamiento
 
 ### Arrastrar y Soltar Universal + Guardado en Lote
-* **Drag & Drop desde cualquier categoría**: puedes asignar acciones haciendo clic o **arrastrando cualquier botón de las 12 categorías** directamente sobre la casilla de la cuadrícula que quieras, sin perder la categoría abierta.
-* **Drag & Drop de accesos directos desde Windows**: arrastra cualquier `.exe`, `.lnk` o `.url` del Escritorio directo sobre una tecla para extraer su icono HD `256×256` y resolver su proceso real automáticamente.
+* **Drag & Drop desde cualquier categoría**: puedes asignar acciones haciendo clic o **arrastrando cualquier botón de las 13 categorías** directamente sobre la casilla de la cuadrícula que quieras, sin perder la categoría abierta.
+* **Drag & Drop desde Windows y Menú Inicio (`v3.1.0`)**: arrastra cualquier `.exe`, `.lnk`, `.url` **o aplicación moderna UWP/MSIX del Menú Inicio** (como WhatsApp, Microsoft Store, Calculadora, Spotify Store o Xbox) directo sobre una tecla; Stream Dock Pro extrae su icono HD `256×256`, genera su ruta `shell:AppsFolder\<AUMID>` y resuelve su proceso real automáticamente.
+* **Drag & Drop de URLs y Sitios Populares (`v3.1.0`)**: arrastra cualquier tarjeta del **catálogo de 58 sitios populares** en `Abrir URL` —o un enlace directo desde la barra de direcciones de tu navegador— sobre un botón para asignar la URL, el título y el **logo vectorial oficial de la marca** en un gesto.
 * **Guardado en lote (`● Guardar (N)`)**: cada tecla con cambios pendientes muestra un punto ámbar; puedes configurar varios botones seguidos y guardar todos a la vez con un solo clic en **Guardar**.
 
-### Las 12 Categorías de Acción
+### Las 13 Categorías de Acción
 1. **🎵 Audio PC**: Barra vertical de volumen maestro, Play/Pausa, Silenciar, Subir/Bajar volumen, Pista anterior/siguiente.
 2. **🟢 Spotify**: Control en 2do plano exclusivo para Spotify (Play/Pausa, Siguiente, Anterior, Volumen y Barra vertical).
 3. **🎥 OBS Studio**: Auto-escaneo de escenas y fuentes (WebSocket v5), Directo, Grabar, **Pausar grabación**, **Guardar Replay** y Mute Mic.
 4. **📱 TikTok LIVE Studio**: Escaneo de escenas/fuentes, Iniciar/Detener/Pausar LIVE, audio, Co-Host, Multi-Guest, Cofre y Encuestas.
 5. **🎛️ Voicemeeter**: Matriz completa `A1–B2`, silencios de entradas/salidas, barra vertical de canal, reiniciar audio y abrir interfaz.
-6. **🚀 Abrir app**: Abre aplicaciones o juegos (`.exe`, `.lnk`, `.url`) + **Acciones Secundarias y Doble Toque** ligados a ese programa.
+6. **🚀 Abrir app**: Abre aplicaciones clásicas, juegos con launcher (`.exe`, `.lnk`, `.url`) y **apps UWP/MSIX del Menú Inicio** + **Acciones Secundarias y Doble Toque**.
 7. **🪟 Ventanas**: Minimizar, Maximizar/Restaurar, Cerrar ventana activa y Mostrar Escritorio (`Win+D`).
 8. **⌨️ Atajo**: Grabador de teclas en vivo + **catálogo buscable con 104 atajos oficiales de Windows**.
 9. **📄 Página / Panel**: Navegación instantánea entre perfiles y páginas.
 10. **⚙️ Sistema**: Bloquear PC (`Win+L`), Suspender, Reiniciar y Apagar.
-11. **🔊 Soundboard**: Reproducción nativa de clips MP3/WAV/OGG/M4A con volumen, solapar/cortar, carpeta aleatoria y `STOP_ALL`.
-12. **🌐 Abrir URL**: Abre cualquier sitio web, panel de chat o herramienta directamente en tu navegador predeterminado.
+11. **🎚️ Mezclador**: Control de volumen por aplicación (WASAPI) y cambio rápido de dispositivo de salida de audio.
+12. **🔊 Soundboard**: Reproducción **monocanal instantánea** de clips MP3/WAV/OGG/M4A (al volver a pulsar corta y reinicia desde `0:00` sin solaparse), carpeta aleatoria y `STOP_ALL`.
+13. **🌐 Abrir URL (`v3.1.0`)**: Catálogo integrado con **58 sitios web populares** en **7 categorías** (*Streaming, Redes, IA, Productividad, Buscadores, Gaming y Compras*), buscador en tiempo real, detección automática de marca por dominio y **drag & drop directo a botones**.
 
 ### Tarjeta Siempre Visible: `COMPORTAMIENTO Y APARIENCIA`
 Disponible para todas las categorías debajo del inspector de tecla:
@@ -192,6 +200,9 @@ Disponible para todas las categorías debajo del inspector de tecla:
 * **🎙️ Push-to-Talk**: activa al pulsar y revierte al soltar.
 * **⇄ Alternar 2 estados visuales (ON / OFF)**: despliega texto de estado ON y 6 colores rápidos para teclas tipo interruptor.
 * **Ancho (Columnas) y Alto (Filas) (`1..4`)**: crea botones anchos o grandes dentro de la cuadrícula.
+
+![Catálogo de 58 sitios populares en Abrir URL con iconos vectoriales y drag & drop](./assets/screenshots/16_pc_abrir_url_catalogo.png)
+*Inspector `🌐 Abrir URL` v3.1.0 con 58 sitios populares en 7 categorías, buscador, logos vectoriales de marca y drag & drop directo al panel*
 
 ![Catálogo de 104 Atajos de Windows y Comportamiento Pro](./assets/screenshots/15_pc_atajos_windows.png)
 *Inspector `⌨️ Atajo` con catálogo buscable de 104 atajos de Windows + tarjeta `COMPORTAMIENTO Y APARIENCIA`*
@@ -208,7 +219,7 @@ Cuando asignas un programa o juego en **`🚀 Abrir app`**, aparece el bloque ex
 * **Aislamiento estricto**: si el programa del botón no está ejecutándose, el servidor muestra un aviso limpio y **nunca** toca ni cierra otra ventana activa (como tu navegador).
 
 ### Compatibilidad Universal con Juegos, `.url`, Launchers y Anti-Cheat
-Muchos juegos no se abren desde su `.exe` final, sino a través de accesos `.url` o launchers intermedios (por ejemplo `Fortnite.url` → `FortniteClient-Win64-Shipping.exe`, o `gamelauncher.exe` → `cod.exe` en Warzone). Stream Dock Pro `v3.0.0` resuelve esto con una arquitectura de 4 capas:
+Muchos juegos no se abren desde su `.exe` final, sino a través de accesos `.url`, apps UWP/MSIX (`shell:AppsFolder\...`) o launchers intermedios (por ejemplo `Fortnite.url` → `FortniteClient-Win64-Shipping.exe`, o `gamelauncher.exe` → `cod.exe` en Warzone). Stream Dock Pro `v3.1.0` resuelve esto con una arquitectura de 4 capas:
 
 1. **Resolvedor Automático de Launchers**: al arrastrar o elegir el acceso directo (`.url` o `.lnk`), detecta automáticamente el juego real en **Epic Games** (`Manifests/*.item`), **Steam** (`libraryfolders.vdf` + `appmanifest_*.acf`), **Xbox / Game Pass** (`MicrosoftGame.config` / `AppxManifest.xml`), **Battle.net**, **Riot Client**, **Rockstar**, **EA App**, **Ubisoft Connect** y wrappers genéricos.
 2. **Motor Inteligente en 4 Niveles**: busca la ventana real por `.exe` exacto → misma carpeta de instalación (ignorando helpers) → prefijo del ejecutable → título de ventana con **lista negra estricta contra navegadores** (Chrome, Edge, Firefox, Brave, Opera, Vivaldi, Arc) y ventanas del sistema.
@@ -239,7 +250,11 @@ Las 3 barras se sincronizan simultáneamente en el **Editor PC**, la **App Andro
 * **📱 TikTok LIVE Studio**: autodescubrimiento automático de Socket.IO (`28189` y alternativos) para controlar escenas, fuentes, audio y directo.
 * **🎛️ Voicemeeter (Standard / Banana / Potato)**: enlace directo con `VoicemeeterRemote64.dll` para matriz `A1–B2`, silencios, faders y reinicio de motor.
 * **🟢 Spotify Escritorio**: funciona sin API keys mediante `WM_APPCOMMAND` y CoreAudio por proceso.
-* **🔊 Soundboard Nativo**: agrega archivos MP3/WAV/OGG/M4A o carpetas aleatorias con volumen personalizado y botón global `STOP_ALL`.
+* **🔊 Soundboard Monocanal Instantáneo (`v3.1.0`)**: motor dedicado en hilo nativo (`soundboard-mci-worker`) que reproduce clips MP3/WAV/OGG/M4A o carpetas aleatorias con volumen personalizado y `STOP_ALL`. Al pulsar repetidamente el mismo botón (o activar otro efecto distinto), **cancela de inmediato el sonido en curso y reinicia desde `0:00` sin solaparse**.
+
+![Perfil SONIDOS y Soundboard monocanal instantáneo](./assets/screenshots/17_pc_soundboard_monocanal.png)
+*Perfil `SONIDOS` e inspector `🔊 Soundboard` v3.1.0 con motor monocanal instantáneo sin solapamiento*
+
 * **🤖 Servidor MCP (`POST /mcp`)**: expone 9 herramientas JSON-RPC 2.0 locales (`list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`) para automatización con agentes IA locales.
 
 ---
@@ -284,6 +299,7 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 | **Cable USB no conecta** | Depuración USB desactivada o cable solo de carga | Activa *Depuración USB* en Android, usa cable de datos y acepta el aviso de confianza en pantalla. |
 | **No se muestra temperatura del CPU** | Windows bloquea lectura directa del sensor CPU | Deja abierto **HWiNFO64** (Shared Memory) o **LibreHardwareMonitor** (Web Server) en tu PC. |
 | **OBS Studio no conecta** | WebSocket v5 desactivado o contraseña incorrecta | Habilita WebSocket v5 en OBS (puerto `4455`) y verifica la contraseña. |
+| **Al abrir Stream Dock Pro dice que ya está en ejecución** | Protección de instancia única activa (puede estar en la bandeja) | La app restaura automáticamente la ventana existente desde la bandeja del sistema para evitar duplicar el servidor Rust; no necesitas abrir una segunda copia. |
 | **Spotify no cambia de volumen** | Sesión de audio de Spotify sin inicializar | Reproduce 1 segundo de música en Spotify de escritorio para registrar su sesión en Windows CoreAudio. |
 
 ---
