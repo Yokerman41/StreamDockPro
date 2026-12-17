@@ -41,7 +41,9 @@ namespace StreamDockWinUI.Views
             ColsValueText.Text = GridCols.ToString();
 
             int total = GridRows * GridCols;
-            TotalButtonsBadge.Text = total == 1 ? "1 botón" : $"{total} botones";
+            TotalButtonsBadge.Text = total == 1
+                ? Services.LocalizationService.Get("Str_OneButton", "1 button")
+                : string.Format(Services.LocalizationService.Get("Str_NButtonsFormat", "{0} buttons"), total);
 
             PreviewGrid.Rows = GridRows;
             PreviewGrid.Columns = GridCols;

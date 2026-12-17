@@ -32,12 +32,12 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="🖥️ Deck Flotante" FontWeight="Bold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str_FloatingDeckTitle}" FontWeight="Bold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <ComboBox Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
                           DisplayMemberPath="Name" Height="28" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="🔇" ToolTip="Detener Soundboard" Click="StopSfx_Click" Width="28" Height="28" Margin="0,0,4,0"/>
-                    <Button Content="✕" ToolTip="Ocultar (Ctrl+Alt+Space)" Click="Close_Click" Width="28" Height="28"/>
+                    <Button Content="🔇" ToolTip="{DynamicResource Str_TooltipStopSoundboard}" Click="StopSfx_Click" Width="28" Height="28" Margin="0,0,4,0"/>
+                    <Button Content="✕" ToolTip="{DynamicResource Str_TooltipHideFloating}" Click="Close_Click" Width="28" Height="28"/>
                 </StackPanel>
             </Grid>
 

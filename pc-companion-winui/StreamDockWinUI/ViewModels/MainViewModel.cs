@@ -164,6 +164,16 @@ namespace StreamDockWinUI.ViewModels
             if (_isInitializingLanguage || value == null) return;
             LocalizationService.ApplyLanguage(value.Code, persist: true);
             OnPropertyChanged(nameof(SaveButtonText));
+            OnPropertyChanged(nameof(RevokeWebButtonText));
+            OnPropertyChanged(nameof(WebSessionsSummaryText));
+            OnPropertyChanged(nameof(WebAccessTooltip));
+            OnPropertyChanged(nameof(LinkedAppHeaderText));
+            OnPropertyChanged(nameof(FilteredUrlCountLabel));
+            foreach (var cat in UrlCategories)
+            {
+                cat.RefreshLocalizedLabel();
+            }
+            SyncProActionPickersFromSelectedButton();
             StatusMessage = $"{LocalizationService.Get("Str_LanguageUpdated", "🌐 Language updated.")} ({value.DisplayLabel})";
             _ = _webSocketService.SendMessageAsync(new
             {
