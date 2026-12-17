@@ -127,7 +127,9 @@ namespace StreamDockWinUI.ViewModels
             }
 
             SelectButtonInternal(button, inferCategory: true);
-            StatusMessage = $"Configurando Botón #{button.Position + 1}";
+            StatusMessage = string.Format(
+                Services.LocalizationService.Get("Str_ConfiguringButtonFormat", "Configuring Button #{0}"),
+                button.Position + 1);
         }
 
         private void SelectButtonInternal(ButtonModel button, bool inferCategory)

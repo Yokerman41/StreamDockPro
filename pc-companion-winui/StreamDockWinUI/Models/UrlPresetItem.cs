@@ -15,7 +15,21 @@ namespace StreamDockWinUI.Models
     {
         public string Name { get; }
         public int Count { get; }
-        public string DisplayLabel => $"{Name} ({Count})";
+
+        public string LocalizedName => Name switch
+        {
+            "Todos" => LocalizationService.Get("Str_UrlCatAll", "All"),
+            "Streaming" => LocalizationService.Get("Str_UrlCatStreaming", "Streaming"),
+            "Redes" => LocalizationService.Get("Str_UrlCatSocial", "Social"),
+            "IA" => LocalizationService.Get("Str_UrlCatAi", "AI"),
+            "Productividad" => LocalizationService.Get("Str_UrlCatProductivity", "Productivity"),
+            "Buscadores" => LocalizationService.Get("Str_UrlCatSearch", "Search"),
+            "Gaming" => LocalizationService.Get("Str_UrlCatGaming", "Gaming"),
+            "Compras" => LocalizationService.Get("Str_UrlCatShopping", "Shopping"),
+            _ => Name
+        };
+
+        public string DisplayLabel => $"{LocalizedName} ({Count})";
 
         [ObservableProperty]
         private bool _isSelected;
@@ -25,6 +39,12 @@ namespace StreamDockWinUI.Models
             Name = name;
             Count = count;
             _isSelected = isSelected;
+        }
+
+        public void RefreshLocalizedLabel()
+        {
+            OnPropertyChanged(nameof(LocalizedName));
+            OnPropertyChanged(nameof(DisplayLabel));
         }
     }
 

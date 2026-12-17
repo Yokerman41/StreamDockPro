@@ -3,12 +3,18 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
     <!-- Topbar -->
     <sys:String x:Key="Str_Copy">Copiar</sys:String>
+    <sys:String x:Key="Str_FloatingBtn">🖥️ Flotante</sys:String>
+    <sys:String x:Key="Str_WebBtn">🌐 Web</sys:String>
+    <sys:String x:Key="Str_RevokeWeb">🔒 Revocar Web</sys:String>
     <sys:String x:Key="Str_AutoProfile">Auto-perfil</sys:String>
     <sys:String x:Key="Str_StartWithWindows">Inicio con Windows</sys:String>
     <sys:String x:Key="Str_Tray">Bandeja</sys:String>
     <sys:String x:Key="Str_NoDevicesConnected">Sin dispositivos</sys:String>
     <sys:String x:Key="Str_NoDevicesStatus">Sin dispositivos conectados. Esperando conexión desde la app Android…</sys:String>
     <sys:String x:Key="Str_TooltipCopyIp">Copiar dirección IP local para conectar desde la app Android</sys:String>
+    <sys:String x:Key="Str_TooltipFloating">Abrir / ocultar Virtual Stream Deck flotante siempre visible (Atajo global: Ctrl+Alt+Space)</sys:String>
+    <sys:String x:Key="Str_TooltipRevokeWeb">Cerrar y revocar inmediatamente todos los navegadores web autorizados</sys:String>
+    <sys:String x:Key="Str_TooltipDevices">Dispositivos conectados actualmente (App Android y Dispositivo Web)</sys:String>
     <sys:String x:Key="Str_TooltipAutoProfile">Cambia automáticamente la página en tu teléfono según el programa o juego activo</sys:String>
     <sys:String x:Key="Str_TooltipStartWithWindows">Activar o desactivar el inicio automático en segundo plano al encender Windows</sys:String>
     <sys:String x:Key="Str_TooltipLanguage">Idioma de la interfaz (Auto sigue el idioma de Windows)</sys:String>
@@ -16,19 +22,56 @@
     <sys:String x:Key="Str_TooltipThemeLight">Cambiar a tema claro</sys:String>
     <sys:String x:Key="Str_TooltipThemeDark">Cambiar a tema oscuro</sys:String>
     <sys:String x:Key="Str_TooltipMinimizeTray">Ocultar en la bandeja del sistema (el servidor seguirá activo)</sys:String>
+    <sys:String x:Key="Str_TooltipMinimize">Minimizar ventana</sys:String>
+    <sys:String x:Key="Str_TooltipMaximize">Maximizar / Restaurar</sys:String>
+    <sys:String x:Key="Str_TooltipCloseTray">Ocultar en la bandeja del sistema</sys:String>
 
     <!-- Left Sidebar -->
     <sys:String x:Key="Str_ProfilesHeader">PERFILES</sys:String>
     <sys:String x:Key="Str_NewProfile">+ Nuevo</sys:String>
+    <sys:String x:Key="Str_TooltipNewProfile">Crear un nuevo perfil eligiendo nombre, filas y columnas</sys:String>
     <sys:String x:Key="Str_ActiveProfileHeader">PERFIL ACTIVO</sys:String>
+    <sys:String x:Key="Str_Export">📤 Exportar</sys:String>
+    <sys:String x:Key="Str_TooltipExport">Exportar este perfil en archivo portable .sdprofile</sys:String>
+    <sys:String x:Key="Str_Import">📥 Importar</sys:String>
+    <sys:String x:Key="Str_TooltipImport">Importar un perfil portable .sdprofile</sys:String>
+    <sys:String x:Key="Str_PinnedRow">📌 Fila superior fija</sys:String>
+    <sys:String x:Key="Str_TooltipPinnedRow">Mantiene la primera fila de botones fija al cambiar de página en Android y Web</sys:String>
     <sys:String x:Key="Str_ProfileName">Nombre</sys:String>
     <sys:String x:Key="Str_AutoSwitchApp">Auto-activar con app (.exe)</sys:String>
+    <sys:String x:Key="Str_TooltipAutoProcess">Ej.: obs64.exe, Spotify.exe, chrome.exe</sys:String>
+    <sys:String x:Key="Str_GridHeader">CUADRÍCULA (FILAS × COLUMNAS)</sys:String>
+    <sys:String x:Key="Str_Rows">Filas</sys:String>
+    <sys:String x:Key="Str_TooltipRows">Cantidad de filas de botones (1 a 8)</sys:String>
+    <sys:String x:Key="Str_Cols">Columnas</sys:String>
+    <sys:String x:Key="Str_TooltipCols">Cantidad de columnas de botones (1 a 8)</sys:String>
     <sys:String x:Key="Str_Save">Guardar</sys:String>
     <sys:String x:Key="Str_Delete">Eliminar</sys:String>
+    <sys:String x:Key="Str_TooltipDeleteProfile">Eliminar este perfil y sus botones</sys:String>
 
-    <!-- Center Deck -->
+    <!-- Center Deck & Volume Dock -->
     <sys:String x:Key="Str_TouchDeckTitle">Panel táctil</sys:String>
     <sys:String x:Key="Str_VolumeDockHeader">VOLUMEN</sys:String>
+    <sys:String x:Key="Str_VolPcAdd">🎚️ + Vol PC</sys:String>
+    <sys:String x:Key="Str_VolPcActive">🎚️ Vol PC ✓</sys:String>
+    <sys:String x:Key="Str_TooltipVolPcToggle">Mostrar / ocultar barra lateral de Volumen Maestro PC en este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipVolSpotifyToggle">Mostrar / ocultar barra lateral de Volumen Exclusivo Spotify en este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipVolVmToggle">Mostrar / ocultar barra lateral de Volumen Voicemeeter en este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipPendingSave">Cambio pendiente — pulsa Guardar para sincronizar</sys:String>
+    <sys:String x:Key="Str_AddAudioPc">+ Audio PC</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveVolPc">Quitar barra de volumen PC de este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipDragVolPc">Desliza de arriba a abajo para ajustar el volumen maestro del PC</sys:String>
+    <sys:String x:Key="Str_TooltipMuteVolPc">Silenciar / Activar Audio Maestro del PC</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveVolSpotify">Quitar barra de volumen de Spotify de este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipDragVolSpotify">Desliza de arriba a abajo para ajustar el volumen exclusivo de Spotify</sys:String>
+    <sys:String x:Key="Str_TooltipMuteVolSpotify">Silenciar / Activar solo Spotify</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveVolVm">Quitar barra de volumen de Voicemeeter de este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipVmChannel">Cambiar canal de Voicemeeter (Mic / VAIO / AUX / A1 / A2 / B1)</sys:String>
+    <sys:String x:Key="Str_TooltipDragVolVm">Desliza de arriba a abajo para ajustar el volumen del canal Voicemeeter seleccionado</sys:String>
+    <sys:String x:Key="Str_TooltipMuteVolVm">Silenciar / Activar el canal Voicemeeter seleccionado</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveBar">Quitar esta barra de volumen del perfil</sys:String>
+    <sys:String x:Key="Str_TooltipDragVol">Desliza para ajustar el volumen en vivo</sys:String>
+    <sys:String x:Key="Str_TooltipMuteAudio">Silenciar / Activar audio</sys:String>
     <sys:String x:Key="Str_CtxTest">▶ Probar acción</sys:String>
     <sys:String x:Key="Str_CtxCopy">📋 Copiar tecla (Ctrl+C)</sys:String>
     <sys:String x:Key="Str_CtxPaste">📥 Pegar aquí (Ctrl+V)</sys:String>
@@ -53,18 +96,333 @@
     <sys:String x:Key="Str_CatSoundboard">Soundboard</sys:String>
     <sys:String x:Key="Str_CatOpenUrl">Abrir URL</sys:String>
     <sys:String x:Key="Str_CatMultiAction">Multi-acción (Macro secuencial)</sys:String>
+    <sys:String x:Key="Str_TooltipCatMixer">Dispositivos de audio, cables virtuales y mezclador de volumen por app</sys:String>
+    <sys:String x:Key="Str_TooltipCatSoundboard">Soundboard nativo monocanal (MP3/WAV/OGG/M4A/Aleatorio)</sys:String>
+    <sys:String x:Key="Str_TooltipCatOpenUrl">Abrir una dirección web en el navegador</sys:String>
+    <sys:String x:Key="Str_DragHint">↕ Arrastra cualquier opción a un botón de la cuadrícula o haz clic para asignarla</sys:String>
+    <sys:String x:Key="Str_RefreshBtn">↻ Actualizar</sys:String>
+
+    <!-- Audio Mixer -->
+    <sys:String x:Key="Str_MixerHeader">HUB DE AUDIO Y MEZCLADOR EN VIVO</sys:String>
+    <sys:String x:Key="Str_MixerMicLabel">🎙️ Micrófono:</sys:String>
+    <sys:String x:Key="Str_TooltipMuteMic">Silenciar / activar micrófono predeterminado</sys:String>
+    <sys:String x:Key="Str_MixerCycleOut">Ciclar salida</sys:String>
+    <sys:String x:Key="Str_MixerCycleMic">Ciclar mic.</sys:String>
+    <sys:String x:Key="Str_MixerMuteMic">Mute Mic</sys:String>
+    <sys:String x:Key="Str_MixerFaderMic">Fader Mic</sys:String>
+    <sys:String x:Key="Str_TooltipMicDock">Añadir o quitar la barra vertical del micrófono en este perfil</sys:String>
+    <sys:String x:Key="Str_MixerVirtualHeader">🔌 CABLES VIRTUALES Y ENRUTADORES</sys:String>
+    <sys:String x:Key="Str_MixerNoVirtual">No se detectaron cables virtuales activos (VB-Cable, Voicemeeter, Sonar, Wave Link, Krisp...).</sys:String>
+    <sys:String x:Key="Str_MixerOutputsHeader">🔊 DISPOSITIVOS DE SALIDA</sys:String>
+    <sys:String x:Key="Str_MixerInputsHeader">🎙️ ENTRADAS Y MICRÓFONOS</sys:String>
+    <sys:String x:Key="Str_MixerAppsHeader">🎚️ MEZCLADOR DE VOLUMEN POR APP (WASAPI)</sys:String>
+    <sys:String x:Key="Str_MixerNoApps">Abre una app con audio (Discord, Chrome, Spotify, juegos...) y pulsa Actualizar para verla aquí.</sys:String>
+    <sys:String x:Key="Str_BtnActivate">🔁 Botón</sys:String>
+    <sys:String x:Key="Str_BtnMute">🔇 Botón</sys:String>
+    <sys:String x:Key="Str_BtnFader">🎚️ Botón</sys:String>
+
+    <!-- Soundboard -->
+    <sys:String x:Key="Str_SoundboardHeader">SOUNDBOARD NATIVO (MP3 / WAV / OGG / M4A)</sys:String>
+    <sys:String x:Key="Str_SoundboardPickFile">Elegir archivo</sys:String>
+    <sys:String x:Key="Str_SoundboardPickFileSub">Reproducir efecto</sys:String>
+    <sys:String x:Key="Str_SoundboardRandomFolder">Carpeta aleatoria</sys:String>
+    <sys:String x:Key="Str_SoundboardRandomFolderSub">Clip random</sys:String>
+    <sys:String x:Key="Str_SoundboardStopAll">Botón de Pánico: Detener todos los sonidos (STOP_ALL)</sys:String>
+    <sys:String x:Key="Str_SoundboardVolume">Volumen:</sys:String>
+
+    <!-- Open URL -->
+    <sys:String x:Key="Str_OpenUrlHeader">ABRIR UNA URL EN EL NAVEGADOR</sys:String>
+    <sys:String x:Key="Str_OpenUrlAddressLabel">Dirección web (ej. https://www.youtube.com o google.com):</sys:String>
+    <sys:String x:Key="Str_TooltipOpenUrlAddress">Escribe la dirección web que abrirá el navegador al pulsar este botón</sys:String>
+    <sys:String x:Key="Str_OpenUrlBrowserHint">Opcional: antepone chrome|, edge|, firefox| o brave| (ej. chrome|youtube.com)</sys:String>
+    <sys:String x:Key="Str_OpenUrlUseBtn">✓ Usar como Abrir URL</sys:String>
+    <sys:String x:Key="Str_OpenUrlTestBtn">🌐 Probar en navegador</sys:String>
+    <sys:String x:Key="Str_OpenUrlPresetsHeader">ACCESOS RÁPIDOS WEB</sys:String>
+    <sys:String x:Key="Str_TooltipUrlSearch">Filtra por nombre, dominio o categoría (ej. Netflix, Steam, IA, Compras)</sys:String>
+    <sys:String x:Key="Str_UrlSearchPlaceholder">🔍 Buscar página (Netflix, Steam, Amazon, IA...)</sys:String>
+    <sys:String x:Key="Str_UrlCountFormat">{0} de {1} sitios</sys:String>
+    <sys:String x:Key="Str_UrlCatAll">Todos</sys:String>
+    <sys:String x:Key="Str_UrlCatStreaming">Streaming</sys:String>
+    <sys:String x:Key="Str_UrlCatSocial">Redes</sys:String>
+    <sys:String x:Key="Str_UrlCatAi">IA</sys:String>
+    <sys:String x:Key="Str_UrlCatProductivity">Productividad</sys:String>
+    <sys:String x:Key="Str_UrlCatSearch">Buscadores</sys:String>
+    <sys:String x:Key="Str_UrlCatGaming">Gaming</sys:String>
+    <sys:String x:Key="Str_UrlCatShopping">Compras</sys:String>
+
+    <!-- Audio PC & Spotify -->
+    <sys:String x:Key="Str_AudioPcHeader">AUDIO GENERAL DE WINDOWS</sys:String>
+    <sys:String x:Key="Str_PlayPause">Play / Pausa</sys:String>
+    <sys:String x:Key="Str_PlayPauseSub">Audio y video global</sys:String>
+    <sys:String x:Key="Str_MutePc">Silenciar PC</sys:String>
+    <sys:String x:Key="Str_MutePcSub">Silencia todo el sistema</sys:String>
+    <sys:String x:Key="Str_VolUp">Subir volumen</sys:String>
+    <sys:String x:Key="Str_VolUpSub">Volumen maestro +</sys:String>
+    <sys:String x:Key="Str_VolDown">Bajar volumen</sys:String>
+    <sys:String x:Key="Str_VolDownSub">Volumen maestro −</sys:String>
+    <sys:String x:Key="Str_PrevTrack">Pista anterior</sys:String>
+    <sys:String x:Key="Str_PrevTrackSub">Canción previa</sys:String>
+    <sys:String x:Key="Str_NextTrack">Pista siguiente</sys:String>
+    <sys:String x:Key="Str_NextTrackSub">Siguiente canción</sys:String>
+    <sys:String x:Key="Str_VolPcBar">Barra vertical de volumen PC</sys:String>
+    <sys:String x:Key="Str_VolPcBarSub">Control deslizante vertical en el perfil</sys:String>
+    <sys:String x:Key="Str_SpotifyHeader">SPOTIFY EXCLUSIVO (SEGUNDO PLANO)</sys:String>
+    <sys:String x:Key="Str_SpotifyOnly">Solo Spotify</sys:String>
+    <sys:String x:Key="Str_OpenSpotify">Abrir Spotify</sys:String>
+    <sys:String x:Key="Str_ShowWindow">Mostrar ventana</sys:String>
+    <sys:String x:Key="Str_Prev">Anterior</sys:String>
+    <sys:String x:Key="Str_Next">Siguiente</sys:String>
+    <sys:String x:Key="Str_NextTrackSub2">Siguiente pista</sys:String>
+    <sys:String x:Key="Str_SpotifyVolUp">Spotify vol. +</sys:String>
+    <sys:String x:Key="Str_SpotifyVolUpSub">Solo sube Spotify</sys:String>
+    <sys:String x:Key="Str_SpotifyVolDown">Spotify vol. −</sys:String>
+    <sys:String x:Key="Str_SpotifyVolDownSub">Solo baja Spotify</sys:String>
+    <sys:String x:Key="Str_SpotifyBar">Barra vertical de Spotify</sys:String>
+    <sys:String x:Key="Str_SpotifyBarSub">Control deslizante exclusivo para Spotify</sys:String>
+    <sys:String x:Key="Str_MuteSpotify">Silenciar solo Spotify</sys:String>
+
+    <!-- Launch App & Pro Secondary Actions -->
+    <sys:String x:Key="Str_LaunchAppHeader">ABRIR APLICACIÓN O ACCESO DIRECTO</sys:String>
+    <sys:String x:Key="Str_SelectProgram">Seleccionar programa (.exe / .lnk)</sys:String>
+    <sys:String x:Key="Str_SelectProgramSub">Extrae el icono en HD (256×256) automáticamente</sys:String>
+    <sys:String x:Key="Str_LaunchAppTip">💡 Consejo: También puedes arrastrar accesos directos del escritorio o apps del Menú Inicio directo sobre una tecla de la cuadrícula.</sys:String>
+    <sys:String x:Key="Str_SecondaryAppHeader">ACCIONES SECUNDARIAS DEL PROGRAMA</sys:String>
+    <sys:String x:Key="Str_NoAssignedAppNotice">ℹ️ Selecciona primero un programa (.exe o .lnk) para configurar acciones de Pulsación Larga y Doble Toque exclusivas para esa app (sin afectar otras ventanas activas).</sys:String>
+    <sys:String x:Key="Str_LinkedToFormat">Ligado a {0} • {1}</sys:String>
+    <sys:String x:Key="Str_NoProgramAssigned">Sin programa asignado todavía</sys:String>
+    <sys:String x:Key="Str_TargetProcessHeader">PROCESO REAL A CONTROLAR (.EXE)</sys:String>
+    <sys:String x:Key="Str_TooltipTargetExe">Ejecutable real del juego o app (ej. cod.exe, FortniteClient-Win64-Shipping.exe)</sys:String>
+    <sys:String x:Key="Str_TooltipApplyExe">Aplicar nombre de proceso escrito</sys:String>
+    <sys:String x:Key="Str_OpenAppsBtn">🎯 Abierto</sys:String>
+    <sys:String x:Key="Str_TooltipOpenApps">Elegir el proceso real entre los juegos y ventanas abiertos ahora mismo</sys:String>
+    <sys:String x:Key="Str_PickOpenAppHeader">ELIGE EL JUEGO O APP ABIERTA:</sys:String>
+    <sys:String x:Key="Str_TooltipRefreshWindows">Actualizar lista de ventanas abiertas</sys:String>
+    <sys:String x:Key="Str_TargetExeTip">Ideal para Warzone (cod.exe), Fortnite o juegos con launcher: el botón seguirá abriendo tu acceso directo original.</sys:String>
+    <sys:String x:Key="Str_RemoveBtn">✕ Quitar</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveSecondary">Quitar acción secundaria</sys:String>
+    <sys:String x:Key="Str_CategoryLabel">CATEGORÍA</sys:String>
+    <sys:String x:Key="Str_SubActionLabel">SUB-ACCIÓN</sys:String>
+    <sys:String x:Key="Str_DoubleTapHeader">👆 DOBLE TOQUE (DOUBLE-TAP)</sys:String>
+    <sys:String x:Key="Str_TooltipRemoveDoubleTap">Quitar acción de doble toque</sys:String>
+    <sys:String x:Key="Str_OnlyAffectsAppTip">Solo afectará a este programa, nunca a tu navegador ni a otras ventanas activas.</sys:String>
+
+    <!-- Windows Management -->
+    <sys:String x:Key="Str_WinMgmtHeader">GESTIÓN DE VENTANAS</sys:String>
+    <sys:String x:Key="Str_WinMinimize">Minimizar</sys:String>
+    <sys:String x:Key="Str_WinMinimizeSub">Oculta la ventana activa</sys:String>
+    <sys:String x:Key="Str_WinMaximize">Maximizar</sys:String>
+    <sys:String x:Key="Str_WinMaximizeSub">Expandir o restaurar</sys:String>
+    <sys:String x:Key="Str_WinClose">Cerrar ventana</sys:String>
+    <sys:String x:Key="Str_WinCloseSub">Cierra la app activa</sys:String>
+    <sys:String x:Key="Str_WinShowDesktop">Mostrar escritorio</sys:String>
+    <sys:String x:Key="Str_WinShowDesktopSub">Minimiza todo (Win+D)</sys:String>
+
+    <!-- OBS Studio -->
+    <sys:String x:Key="Str_ObsQuickHeader">ACCIONES RÁPIDAS OBS STUDIO</sys:String>
+    <sys:String x:Key="Str_ObsStream">Iniciar directo</sys:String>
+    <sys:String x:Key="Str_ObsStreamSub">Iniciar o detener directo</sys:String>
+    <sys:String x:Key="Str_ObsRecord">Grabar video</sys:String>
+    <sys:String x:Key="Str_ObsRecordSub">Iniciar o detener grabación</sys:String>
+    <sys:String x:Key="Str_ObsPauseRec">Pausar grabación</sys:String>
+    <sys:String x:Key="Str_ObsPauseRecSub">Pausar o reanudar</sys:String>
+    <sys:String x:Key="Str_ObsReplay">Guardar Replay</sys:String>
+    <sys:String x:Key="Str_ObsReplaySub">Guardar búfer de clip</sys:String>
+    <sys:String x:Key="Str_ObsMuteMic">Silenciar mic.</sys:String>
+    <sys:String x:Key="Str_ObsMuteMicSub">Micrófono en OBS</sys:String>
+    <sys:String x:Key="Str_ObsMainScene">Escena principal</sys:String>
+    <sys:String x:Key="Str_ObsMainSceneSub">Cambiar escena</sys:String>
+    <sys:String x:Key="Str_DetectedScenes">ESCENAS DETECTADAS</sys:String>
+    <sys:String x:Key="Str_ObsSourcesHeader">FUENTES Y AUDIO OBS</sys:String>
+    <sys:String x:Key="Str_ObsHost">Host OBS</sys:String>
+    <sys:String x:Key="Str_ObsPort">Puerto</sys:String>
+    <sys:String x:Key="Str_ObsPassword">Contraseña WebSocket</sys:String>
+    <sys:String x:Key="Str_ObsScanBtn">🔍 Escanear escenas y fuentes OBS</sys:String>
+
+    <!-- Hotkey -->
+    <sys:String x:Key="Str_HotkeyRecorderHeader">GRABADOR Y ATAJOS DE TECLADO</sys:String>
+    <sys:String x:Key="Str_HotkeyPrompt">Haz clic y pulsa cualquier atajo en tu teclado</sys:String>
+    <sys:String x:Key="Str_WinHotkeysHeader">CATÁLOGO COMPLETO DE ATAJOS DE WINDOWS</sys:String>
+    <sys:String x:Key="Str_TooltipHotkeySearch">Buscar atajo de Windows (ej. captura, escritorio, copiar, pestaña, win+...)</sys:String>
+    <sys:String x:Key="Str_HkCatAll">Todos</sys:String>
+    <sys:String x:Key="Str_HkCatEditing">Edición</sys:String>
+    <sys:String x:Key="Str_HkCatWindows">Ventanas</sys:String>
+    <sys:String x:Key="Str_HkCatSystem">Sistema</sys:String>
+    <sys:String x:Key="Str_HkCatCapture">Capturas</sys:String>
+    <sys:String x:Key="Str_HkCatBrowser">Navegador</sys:String>
+    <sys:String x:Key="Str_HkCatFiles">Archivos</sys:String>
+    <sys:String x:Key="Str_HkCatAccessibility">Accesibilidad</sys:String>
+
+    <!-- Navigate / Panels & System -->
+    <sys:String x:Key="Str_AndroidPanelsHeader">ABRIR PANELES EN LA APP ANDROID</sys:String>
+    <sys:String x:Key="Str_QuickDeckSub">Panel rápido</sys:String>
+    <sys:String x:Key="Str_MonitorPcTitle">Monitor PC</sys:String>
+    <sys:String x:Key="Str_MonitorPcSub">CPU, GPU, temp. y RAM</sys:String>
+    <sys:String x:Key="Str_ObsPanelTitle">Panel OBS</sys:String>
+    <sys:String x:Key="Str_ObsPanelSub">Consola OBS</sys:String>
+    <sys:String x:Key="Str_LiveConsoleSub">Consola de directo</sys:String>
+    <sys:String x:Key="Str_DestinationPageHeader">PÁGINA / PERFIL DE DESTINO</sys:String>
+    <sys:String x:Key="Str_OpenPage">Abrir página</sys:String>
+    <sys:String x:Key="Str_PowerSecurityHeader">ENERGÍA Y SEGURIDAD</sys:String>
+    <sys:String x:Key="Str_LockPc">Bloquear PC</sys:String>
+    <sys:String x:Key="Str_LockPcSub">Pantalla de bloqueo</sys:String>
+    <sys:String x:Key="Str_SleepPc">Suspender PC</sys:String>
+    <sys:String x:Key="Str_SleepPcSub">Modo reposo</sys:String>
+    <sys:String x:Key="Str_RebootPc">Reiniciar PC</sys:String>
+    <sys:String x:Key="Str_RebootPcSub">Reinicio del sistema</sys:String>
+    <sys:String x:Key="Str_ShutdownPc">Apagar PC</sys:String>
+    <sys:String x:Key="Str_ShutdownPcSub">Apagado seguro</sys:String>
+
+    <!-- Voicemeeter -->
+    <sys:String x:Key="Str_VmMasterHeader">SALIDAS MASTER (A1 - B2)</sys:String>
+    <sys:String x:Key="Str_VmOutA1">Salida A1</sys:String>
+    <sys:String x:Key="Str_VmOutA1Sub">Salida física principal</sys:String>
+    <sys:String x:Key="Str_VmOutA2">Salida A2</sys:String>
+    <sys:String x:Key="Str_VmOutA2Sub">Salida física secundaria</sys:String>
+    <sys:String x:Key="Str_VmOutA3">Salida A3</sys:String>
+    <sys:String x:Key="Str_VmOutA3Sub">Salida física auxiliar</sys:String>
+    <sys:String x:Key="Str_VmOutB1">Salida B1</sys:String>
+    <sys:String x:Key="Str_VmOutB1Sub">Canal virtual OBS / directo</sys:String>
+    <sys:String x:Key="Str_VmOutB2">Salida B2</sys:String>
+    <sys:String x:Key="Str_VmOutB2Sub">Canal virtual AUX</sys:String>
+    <sys:String x:Key="Str_VmMicHeader">MICRÓFONO - HARDWARE 1 (STRIP 0)</sys:String>
+    <sys:String x:Key="Str_VmMuteMicSub">Entrada de micrófono</sys:String>
+    <sys:String x:Key="Str_VmFaderMicSub">Ganancia de micrófono</sys:String>
+    <sys:String x:Key="Str_VmSendA1">Enviar a salida A1</sys:String>
+    <sys:String x:Key="Str_VmSendA2">Enviar a salida A2</sys:String>
+    <sys:String x:Key="Str_VmSendA3">Enviar a salida A3</sys:String>
+    <sys:String x:Key="Str_VmSendB2">Salida virtual AUX</sys:String>
+    <sys:String x:Key="Str_VmVaioHeader">PC / JUEGOS - VAIO (STRIP 3)</sys:String>
+    <sys:String x:Key="Str_VmMuteVaio">Silenciar VAIO</sys:String>
+    <sys:String x:Key="Str_VmMuteVaioSub">Audio de PC y juegos</sys:String>
+    <sys:String x:Key="Str_VmFaderVaioSub">Volumen entrada VAIO</sys:String>
+    <sys:String x:Key="Str_VmVaioB1">Audio PC a OBS</sys:String>
+    <sys:String x:Key="Str_VmVaioB2">Audio PC a AUX B2</sys:String>
+    <sys:String x:Key="Str_VmAuxHeader">MÚSICA / CHAT - AUX (STRIP 4)</sys:String>
+    <sys:String x:Key="Str_VmMuteAux">Silenciar AUX</sys:String>
+    <sys:String x:Key="Str_VmFaderAuxSub">Volumen entrada AUX</sys:String>
+    <sys:String x:Key="Str_VmAuxB1">AUX a OBS Studio</sys:String>
+    <sys:String x:Key="Str_VmAuxB2">AUX a salida B2</sys:String>
+    <sys:String x:Key="Str_VmUtilitiesHeader">UTILIDADES</sys:String>
+    <sys:String x:Key="Str_VmRestartAudio">Reiniciar audio</sys:String>
+    <sys:String x:Key="Str_VmRestartAudioSub">Reiniciar motor de audio</sys:String>
+    <sys:String x:Key="Str_VmOpenUi">Abrir interfaz</sys:String>
+    <sys:String x:Key="Str_VmOpenUiSub">Mostrar Voicemeeter</sys:String>
+
+    <!-- TikTok LIVE -->
+    <sys:String x:Key="Str_TikTokHeader">CONTROL NATIVO TIKTOK LIVE STUDIO</sys:String>
+    <sys:String x:Key="Str_ScanTikTokBtn">🔍 Escanear escenas y fuentes de TikTok</sys:String>
+    <sys:String x:Key="Str_TikTokSourcesHeader">FUENTES (MOSTRAR / OCULTAR)</sys:String>
+    <sys:String x:Key="Str_TikTokLiveAudioHeader">DIRECTO Y AUDIO</sys:String>
+    <sys:String x:Key="Str_TikTokStartStop">Iniciar / Fin LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokStartStopSub">Transmisión TikTok</sys:String>
+    <sys:String x:Key="Str_TikTokPause">Pausar LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokRecord">Grabar LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokRecordSub">Grabación local</sys:String>
+    <sys:String x:Key="Str_TikTokHighlight">Destacado</sys:String>
+    <sys:String x:Key="Str_TikTokHighlightSub">Crear clip destacado</sys:String>
+    <sys:String x:Key="Str_TikTokMuteMicSub">Micrófono en directo</sys:String>
+    <sys:String x:Key="Str_TikTokMuteAudio">Silenciar audio</sys:String>
+    <sys:String x:Key="Str_TikTokMuteAudioSub">Audio del escritorio</sys:String>
+    <sys:String x:Key="Str_TikTokInteractiveHeader">HERRAMIENTAS INTERACTIVAS LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokCoHostSub">Panel de anfitriones</sys:String>
+    <sys:String x:Key="Str_TikTokMultiGuestSub">Invitados en vivo</sys:String>
+    <sys:String x:Key="Str_TikTokChest">Cofre</sys:String>
+    <sys:String x:Key="Str_TikTokChestSub">Cofre del tesoro</sys:String>
+    <sys:String x:Key="Str_TikTokPoll">Encuesta</sys:String>
+    <sys:String x:Key="Str_TikTokPollSub">Votación en directo</sys:String>
+    <sys:String x:Key="Str_TikTokGoal">Meta LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokGoalSub">Objetivo de regalos</sys:String>
+    <sys:String x:Key="Str_TikTokSfx">Efecto sonido</sys:String>
+    <sys:String x:Key="Str_TikTokSfxSub">Efectos de sonido</sys:String>
+    <sys:String x:Key="Str_TikTokSliderTip">💡 TikTok LIVE Studio no expone controles deslizantes por canal; usa Audio PC, Spotify o Voicemeeter para faders continuos.</sys:String>
+
+    <!-- Behavior & Appearance -->
     <sys:String x:Key="Str_CommandAssignedHeader">COMANDO / RUTA ASIGNADA</sys:String>
     <sys:String x:Key="Str_SecurityProHeader">SEGURIDAD Y PULSACIÓN PRO</sys:String>
+    <sys:String x:Key="Str_BehaviorAppearanceHeader">COMPORTAMIENTO Y APARIENCIA</sys:String>
     <sys:String x:Key="Str_ConfirmHold">🔒 Confirmar manteniendo pulsado 1,2 s</sys:String>
+    <sys:String x:Key="Str_TooltipConfirmHold">Evita pulsaciones accidentales: deberás mantener el botón 1,2 s para ejecutarlo.</sys:String>
     <sys:String x:Key="Str_PushToTalk">🎙️ Push-to-Talk (activar al pulsar, revertir al soltar)</sys:String>
+    <sys:String x:Key="Str_TooltipPushToTalk">Ejecuta la acción al presionar y vuelve a enviarla automáticamente al soltar.</sys:String>
+    <sys:String x:Key="Str_ToggleTwoStates">⇄ Alternar 2 estados visuales (ON / OFF)</sys:String>
+    <sys:String x:Key="Str_TooltipToggleTwoStates">El botón cambia de texto y color al pulsarlo (ideal para Mute / Grabar / Activo).</sys:String>
+    <sys:String x:Key="Str_OnStateLabelHeader">TEXTO EN ESTADO ON (OPCIONAL)</sys:String>
+    <sys:String x:Key="Str_TooltipOnStateLabel">Ej.: Grabando..., Mic OFF, En vivo</sys:String>
+    <sys:String x:Key="Str_OnStateColorHeader">COLOR EN ESTADO ON</sys:String>
+    <sys:String x:Key="Str_WidthColsHeader">ANCHO (COLUMNAS)</sys:String>
+    <sys:String x:Key="Str_TooltipWidthCols">Cuántas columnas ocupa este botón</sys:String>
+    <sys:String x:Key="Str_HeightRowsHeader">ALTO (FILAS)</sys:String>
+    <sys:String x:Key="Str_TooltipHeightRows">Cuántas filas ocupa este botón</sys:String>
     <sys:String x:Key="Str_LongPressHeader">⏱️ ACCIÓN SECUNDARIA (PULSACIÓN LARGA)</sys:String>
     <sys:String x:Key="Str_TestBtn">▶ Probar</sys:String>
     <sys:String x:Key="Str_ClearBtn">Vaciar</sys:String>
     <sys:String x:Key="Str_SaveSyncBtn">Guardar y sincronizar</sys:String>
-    <sys:String x:Key="Str_DestinationPageHeader">PÁGINA / PERFIL DE DESTINO</sys:String>
-    <sys:String x:Key="Str_OpenPage">Abrir página</sys:String>
-    <sys:String x:Key="Str_PowerSecurityHeader">ENERGÍA Y SEGURIDAD</sys:String>
-    <sys:String x:Key="Str_ScanTikTokBtn">🔍 Escanear escenas y fuentes de TikTok</sys:String>
+    <sys:String x:Key="Str_ConfiguringButtonFormat">Configurando Botón #{0}</sys:String>
+
+    <!-- Create Profile Window -->
+    <sys:String x:Key="Str_CreateProfileTitle">Nuevo Perfil - Stream Dock Pro</sys:String>
+    <sys:String x:Key="Str_CreateProfileHeading">Crear Nuevo Perfil</sys:String>
+    <sys:String x:Key="Str_CreateProfileSub">Define el nombre y la cantidad de filas y columnas de botones</sys:String>
+    <sys:String x:Key="Str_TooltipCancelEsc">Cancelar (Esc)</sys:String>
+    <sys:String x:Key="Str_ProfileNameUpper">NOMBRE DEL PERFIL</sys:String>
+    <sys:String x:Key="Str_GridSizeHeader">TAMAÑO DE CUADRÍCULA (FILAS × COLUMNAS)</sys:String>
+    <sys:String x:Key="Str_OneButton">1 botón</sys:String>
+    <sys:String x:Key="Str_NButtonsFormat">{0} botones</sys:String>
+    <sys:String x:Key="Str_RowsHeightHeader">FILAS (ALTO)</sys:String>
+    <sys:String x:Key="Str_ColsWidthHeader">COLUMNAS (ANCHO)</sys:String>
+    <sys:String x:Key="Str_QuickSizesHeader">TAMAÑOS RÁPIDOS</sys:String>
+    <sys:String x:Key="Str_AutoSwitchOptHeader">AUTO-CAMBIAR AL ABRIR APP (OPCIONAL)</sys:String>
+    <sys:String x:Key="Str_TooltipPickExe">Elegir ejecutable (.exe)</sys:String>
+    <sys:String x:Key="Str_Cancel">Cancelar</sys:String>
+    <sys:String x:Key="Str_CreateProfileBtn">✓ Crear perfil</sys:String>
+
+    <!-- Virtual Deck Window -->
+    <sys:String x:Key="Str_FloatingDeckTitle">🖥️ Deck Flotante</sys:String>
+    <sys:String x:Key="Str_TooltipStopSoundboard">Detener Soundboard</sys:String>
+    <sys:String x:Key="Str_TooltipHideFloating">Ocultar (Ctrl+Alt+Space)</sys:String>
+
+    <!-- Web Access Window -->
+    <sys:String x:Key="Str_WebWindowTitle">Dispositivo Web Permanente - Stream Dock Pro</sys:String>
+    <sys:String x:Key="Str_WebHeading">Dispositivo Web Permanente</sys:String>
+    <sys:String x:Key="Str_WebSub">Registro en red local con PIN de 6 dígitos y perfil siempre guardado</sys:String>
+    <sys:String x:Key="Str_TooltipCloseEsc">Cerrar (Esc)</sys:String>
+    <sys:String x:Key="Str_WebCreatePinHeader">🔑 CREA TU PIN PERMANENTE DE 6 DÍGITOS</sys:String>
+    <sys:String x:Key="Str_WebOneTimeReg">Registro único</sys:String>
+    <sys:String x:Key="Str_WebDeviceLabel">🌐 Dispositivo Web</sys:String>
+    <sys:String x:Key="Str_TooltipPinInput">Escribe exactamente 6 dígitos numéricos (ej. 482915)</sys:String>
+    <sys:String x:Key="Str_WebSuggestBtn">🎲 Sugerir</sys:String>
+    <sys:String x:Key="Str_TooltipSuggestPin">Generar un PIN aleatorio de 6 dígitos</sys:String>
+    <sys:String x:Key="Str_WebSaveRegisterBtn">✓ Guardar y registrar Dispositivo Web</sys:String>
+    <sys:String x:Key="Str_WebHowItWorks">¿CÓMO FUNCIONARÁ?</sys:String>
+    <sys:String x:Key="Str_WebHow1">Tu PIN de 6 dígitos se guardará en el servidor y aparecerá</sys:String>
+    <sys:String x:Key="Str_WebHow1End">de forma fija en Dispositivos Conectados.</sys:String>
+    <sys:String x:Key="Str_WebHow2">Podrás diseñar sus páginas y botones en cualquier momento, incluso con el teléfono desconectado.</sys:String>
+    <sys:String x:Key="Str_WebHow3Start">Desde el navegador de tu teléfono entrarás a</sys:String>
+    <sys:String x:Key="Str_WebHow3End">con tu PIN y accederás siempre a tu perfil guardado.</sys:String>
+    <sys:String x:Key="Str_WebAddressHeader">DIRECCIÓN EN TU RED WI-FI</sys:String>
+    <sys:String x:Key="Str_WebCopyUrl">📋 Copiar URL</sys:String>
+    <sys:String x:Key="Str_WebPermanentPinHeader">🔑 PIN PERMANENTE DEL DISPOSITIVO WEB</sys:String>
+    <sys:String x:Key="Str_WebActiveBadge">✓ Perfil permanente activo</sys:String>
+    <sys:String x:Key="Str_WebCopyPin">📋 Copiar PIN</sys:String>
+    <sys:String x:Key="Str_WebChangePin">✏️ Cambiar PIN</sys:String>
+    <sys:String x:Key="Str_TooltipChangePin">Cambiar tu PIN de 6 dígitos manteniendo intactos tus botones y páginas</sys:String>
+    <sys:String x:Key="Str_WebNewPinPrompt">Introduce un nuevo PIN de 6 dígitos (tus botones y páginas no se borran):</sys:String>
+    <sys:String x:Key="Str_WebSavePin">✓ Guardar PIN</sys:String>
+    <sys:String x:Key="Str_WebInstructionsHeader">INSTRUCCIONES DE ACCESO</sys:String>
+    <sys:String x:Key="Str_WebStep1Start">Conecta tu teléfono a la</sys:String>
+    <sys:String x:Key="Str_WebStep1Bold">misma red Wi-Fi</sys:String>
+    <sys:String x:Key="Str_WebStep1End">que esta computadora.</sys:String>
+    <sys:String x:Key="Str_WebStep2">Abre Chrome, Safari o Edge en tu teléfono y entra en</sys:String>
+    <sys:String x:Key="Str_WebStep3Start">Escribe tu</sys:String>
+    <sys:String x:Key="Str_WebStep3Bold">PIN permanente de 6 dígitos</sys:String>
+    <sys:String x:Key="Str_WebStep3End">y acepta la confirmación en el PC.</sys:String>
+    <sys:String x:Key="Str_WebStep4Start">Edita tus botones seleccionando</sys:String>
+    <sys:String x:Key="Str_WebStep4End">en el menú de dispositivos. Tus páginas nunca se pierden al desconectarse.</sys:String>
+    <sys:String x:Key="Str_WebRevokeBtn">🔒 Revocar</sys:String>
+    <sys:String x:Key="Str_TooltipRevokeSessions">Cierra sesiones web activas sin borrar tu perfil ni botones</sys:String>
+    <sys:String x:Key="Str_WebDisableBtn">Desactivar</sys:String>
+    <sys:String x:Key="Str_TooltipDisableWeb">Desactiva el acceso web y elimina el PIN actual</sys:String>
+    <sys:String x:Key="Str_Close">Cerrar</sys:String>
 
     <!-- System Tray & Startup -->
     <sys:String x:Key="Str_TrayOpen">Abrir Stream Dock Pro</sys:String>
@@ -79,4 +437,46 @@
     <sys:String x:Key="Str_LanguageUpdated">🌐 Idioma actualizado.</sys:String>
     <sys:String x:Key="Str_AlreadyRunningTitle">Stream Dock Pro ya está activo</sys:String>
     <sys:String x:Key="Str_AlreadyRunningMessage">Stream Dock Pro ya se encuentra activo en ejecución.&#10;&#10;Solo se permite una instancia a la vez. Si estaba oculto en la bandeja del sistema, se ha restaurado la ventana principal.</sys:String>
+
+    <!-- Extra Dynamic & Tooltip Strings -->
+    <sys:String x:Key="Str_HotkeyRecordStart">🔴 Grabar combinación de teclas</sys:String>
+    <sys:String x:Key="Str_HotkeyRecordingNow">⌨️ Pulsa tus teclas ahora (ESC cancela)</sys:String>
+    <sys:String x:Key="Str_WebSetupDescStart">Registra un Dispositivo Web permanente en este servidor. Todos los botones y páginas que crees en</sys:String>
+    <sys:String x:Key="Str_WebSetupDescEnd">quedarán guardados incluso si el teléfono se desconecta o reinicias el PC.</sys:String>
+    <sys:String x:Key="Str_WebNotRegistered">Dispositivo Web aún no registrado</sys:String>
+    <sys:String x:Key="Str_WebReadyZero">Perfil permanente listo • 0 navegadores conectados</sys:String>
+    <sys:String x:Key="Str_WebOneAuthorized">1 navegador autorizado en la red local</sys:String>
+    <sys:String x:Key="Str_WebManyAuthorizedFormat">{0} navegadores autorizados en la red local</sys:String>
+    <sys:String x:Key="Str_WebTooltipRegisteredFormat">Dispositivo Web registrado ({0}) • Ver instrucciones y PIN</sys:String>
+    <sys:String x:Key="Str_WebTooltipUnregisteredFormat">Registrar Dispositivo Web permanente con PIN de 6 dígitos ({0})</sys:String>
+    <sys:String x:Key="Str_TooltipMuteVirtualCable">Silenciar / Activar cable virtual</sys:String>
+    <sys:String x:Key="Str_TooltipBtnVirtualActivate">Clic o arrastra: botón para activar este cable como predeterminado</sys:String>
+    <sys:String x:Key="Str_TooltipBtnVirtualMute">Clic o arrastra: botón para silenciar este cable</sys:String>
+    <sys:String x:Key="Str_TooltipBtnGridFader">Clic o arrastra: botón táctil deslizante en la cuadrícula</sys:String>
+    <sys:String x:Key="Str_TooltipToggleSideBar">Añadir o quitar barra vertical lateral en este perfil</sys:String>
+    <sys:String x:Key="Str_TooltipSetDefaultOutput">Establecer ahora como salida predeterminada de Windows</sys:String>
+    <sys:String x:Key="Str_TooltipMuteOutput">Silenciar / Activar salida</sys:String>
+    <sys:String x:Key="Str_TooltipBtnOutputSwitch">Clic o arrastra: botón para cambiar a esta salida</sys:String>
+    <sys:String x:Key="Str_TooltipBtnOutputMute">Clic o arrastra: botón para silenciar esta salida</sys:String>
+    <sys:String x:Key="Str_TooltipSetDefaultMic">Establecer ahora como micrófono predeterminado</sys:String>
+    <sys:String x:Key="Str_TooltipMuteInput">Silenciar / Activar entrada</sys:String>
+    <sys:String x:Key="Str_TooltipBtnMicSwitch">Clic o arrastra: botón para activar este micrófono</sys:String>
+    <sys:String x:Key="Str_TooltipBtnMicMute">Clic o arrastra: botón para silenciar este micrófono</sys:String>
+    <sys:String x:Key="Str_TooltipMuteApp">Silenciar / Activar esta app</sys:String>
+    <sys:String x:Key="Str_TooltipBtnAppMute">Clic o arrastra: botón para silenciar esta app</sys:String>
+    <sys:String x:Key="Str_TooltipOnColorHex">Código hexadecimal del color ON (ej. #16A34A)</sys:String>
+    <sys:String x:Key="Str_ProCatNone">— Ninguna (desactivada) —</sys:String>
+    <sys:String x:Key="Str_ProCatWindowFormat">🪟 Ventana de {0}</sys:String>
+    <sys:String x:Key="Str_ProCatAudioFormat">🔊 Audio de {0}</sys:String>
+    <sys:String x:Key="Str_ProCatObs">🎥 Controles de OBS Studio</sys:String>
+    <sys:String x:Key="Str_ProCatSpotify">🟢 Controles de Spotify</sys:String>
+    <sys:String x:Key="Str_ProCatTikTok">🎬 Controles de TikTok LIVE</sys:String>
+    <sys:String x:Key="Str_ProCatVoicemeeter">🎛️ Controles de Voicemeeter</sys:String>
+    <sys:String x:Key="Str_ProSubFocusFormat">🪟 Traer {0} al frente</sys:String>
+    <sys:String x:Key="Str_ProSubMinimizeFormat">🗕 Minimizar {0}</sys:String>
+    <sys:String x:Key="Str_ProSubMaximizeFormat">🗖 Maximizar / Restaurar {0}</sys:String>
+    <sys:String x:Key="Str_ProSubCloseFormat">❌ Cerrar {0}</sys:String>
+    <sys:String x:Key="Str_ProSubKillFormat">⛔ Forzar cierre de {0}</sys:String>
+    <sys:String x:Key="Str_ProSubRestartFormat">🔄 Reiniciar {0}</sys:String>
+    <sys:String x:Key="Str_ProSubMuteAudioFormat">🔇 Silenciar / Activar audio de {0}</sys:String>
 </ResourceDictionary>

@@ -85,8 +85,8 @@ namespace StreamDockWinUI.ViewModels
         private RunningAppOption? _selectedRunningAppOption;
 
         public string LinkedAppHeaderText => HasAssignedAppForProActions
-            ? $"Ligado a {LinkedAppDisplayName} • {LinkedAppPlatformBadge}"
-            : "Sin programa asignado todavía";
+            ? string.Format(LocalizationService.Get("Str_LinkedToFormat", "Linked to {0} • {1}"), LinkedAppDisplayName, LinkedAppPlatformBadge)
+            : LocalizationService.Get("Str_NoProgramAssigned", "No program assigned yet");
 
         partial void OnHasAssignedAppForProActionsChanged(bool value)
         {
@@ -628,24 +628,24 @@ namespace StreamDockWinUI.ViewModels
             AppProActionCategories.Clear();
             var app = LinkedAppDisplayName;
 
-            AppProActionCategories.Add(new("NONE", "— Ninguna (desactivada) —", ""));
-            AppProActionCategories.Add(new("APP_WINDOW", $"🪟 Ventana de {app}", "LAUNCH_APP"));
-            AppProActionCategories.Add(new("APP_AUDIO", $"🔊 Audio de {app}", "MEDIA_CONTROL"));
+            AppProActionCategories.Add(new("NONE", LocalizationService.Get("Str_ProCatNone", "— None (disabled) —"), ""));
+            AppProActionCategories.Add(new("APP_WINDOW", string.Format(LocalizationService.Get("Str_ProCatWindowFormat", "🪟 {0} Window"), app), "LAUNCH_APP"));
+            AppProActionCategories.Add(new("APP_AUDIO", string.Format(LocalizationService.Get("Str_ProCatAudioFormat", "🔊 {0} Audio"), app), "MEDIA_CONTROL"));
 
             var integration = DetectAppIntegrationKind(LinkedAppExeName);
             switch (integration)
             {
                 case "OBS":
-                    AppProActionCategories.Add(new("APP_OBS", "🎥 Controles de OBS Studio", "OBS_SCENE_SWITCH"));
+                    AppProActionCategories.Add(new("APP_OBS", LocalizationService.Get("Str_ProCatObs", "🎥 OBS Studio Controls"), "OBS_SCENE_SWITCH"));
                     break;
                 case "SPOTIFY":
-                    AppProActionCategories.Add(new("APP_SPOTIFY", "🟢 Controles de Spotify", "MEDIA_CONTROL"));
+                    AppProActionCategories.Add(new("APP_SPOTIFY", LocalizationService.Get("Str_ProCatSpotify", "🟢 Spotify Controls"), "MEDIA_CONTROL"));
                     break;
                 case "TIKTOK":
-                    AppProActionCategories.Add(new("APP_TIKTOK", "🎬 Controles de TikTok LIVE", "TIKTOK_LIVE_STUDIO"));
+                    AppProActionCategories.Add(new("APP_TIKTOK", LocalizationService.Get("Str_ProCatTikTok", "🎬 TikTok LIVE Controls"), "TIKTOK_LIVE_STUDIO"));
                     break;
                 case "VOICEMEETER":
-                    AppProActionCategories.Add(new("APP_VOICEMEETER", "🎛️ Controles de Voicemeeter", "VOICEMEETER"));
+                    AppProActionCategories.Add(new("APP_VOICEMEETER", LocalizationService.Get("Str_ProCatVoicemeeter", "🎛️ Voicemeeter Controls"), "VOICEMEETER"));
                     break;
             }
         }
@@ -731,16 +731,16 @@ namespace StreamDockWinUI.ViewModels
             switch (categoryKey)
             {
                 case "APP_WINDOW":
-                    list.Add(new($"🪟 Traer {app} al frente", "LAUNCH_APP", $"WIN_FOCUS:{targetSpec}"));
-                    list.Add(new($"🗕 Minimizar {app}", "LAUNCH_APP", $"WIN_MINIMIZE:{targetSpec}"));
-                    list.Add(new($"🗖 Maximizar / Restaurar {app}", "LAUNCH_APP", $"WIN_MAXIMIZE:{targetSpec}"));
-                    list.Add(new($"❌ Cerrar {app}", "LAUNCH_APP", $"WIN_CLOSE:{targetSpec}"));
-                    list.Add(new($"⛔ Forzar cierre de {app}", "LAUNCH_APP", $"WIN_KILL:{targetSpec}"));
-                    list.Add(new($"🔄 Reiniciar {app}", "LAUNCH_APP", $"WIN_RESTART:{restartVal}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubFocusFormat", "🪟 Bring {0} to front"), app), "LAUNCH_APP", $"WIN_FOCUS:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubMinimizeFormat", "🗕 Minimize {0}"), app), "LAUNCH_APP", $"WIN_MINIMIZE:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubMaximizeFormat", "🗖 Maximize / Restore {0}"), app), "LAUNCH_APP", $"WIN_MAXIMIZE:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubCloseFormat", "❌ Close {0}"), app), "LAUNCH_APP", $"WIN_CLOSE:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubKillFormat", "⛔ Force close {0}"), app), "LAUNCH_APP", $"WIN_KILL:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubRestartFormat", "🔄 Restart {0}"), app), "LAUNCH_APP", $"WIN_RESTART:{restartVal}"));
                     break;
 
                 case "APP_AUDIO":
-                    list.Add(new($"🔇 Silenciar / Activar audio de {app}", "MEDIA_CONTROL", $"APP_MUTE:{targetSpec}"));
+                    list.Add(new(string.Format(LocalizationService.Get("Str_ProSubMuteAudioFormat", "🔇 Mute / Unmute {0} audio"), app), "MEDIA_CONTROL", $"APP_MUTE:{targetSpec}"));
                     break;
 
                 case "APP_OBS":

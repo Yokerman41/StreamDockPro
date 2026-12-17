@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using StreamDockWinUI.Models;
+using StreamDockWinUI.Services;
 using Application = System.Windows.Application;
 
 namespace StreamDockWinUI.ViewModels
@@ -188,8 +189,14 @@ namespace StreamDockWinUI.ViewModels
         public System.Windows.Visibility WebPinErrorVisibility =>
             string.IsNullOrWhiteSpace(WebPinValidationError) ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
 
-        public string RevokeWebButtonText =>
-            ActiveWebSessionsCount > 0 ? $"🔒 Revocar Web ({ActiveWebSessionsCount})" : "🔒 Revocar Web";
+        public string RevokeWebButtonText
+        {
+            get
+            {
+                var label = LocalizationService.Get("Str_RevokeWeb", "🔒 Revoke Web");
+                return ActiveWebSessionsCount > 0 ? $"{label} ({ActiveWebSessionsCount})" : label;
+            }
+        }
         public string WebAccessUrl => $"http://{LocalIpDisplay}/";
         public string WebAccessPinFormatted =>
             WebAccessPin.Length == 6
@@ -200,18 +207,18 @@ namespace StreamDockWinUI.ViewModels
             get
             {
                 if (!IsWebDeviceRegistered)
-                    return "Dispositivo Web aún no registrado";
+                    return LocalizationService.Get("Str_WebNotRegistered", "Web Device not registered yet");
                 if (ActiveWebSessionsCount == 0)
-                    return "Perfil permanente listo • 0 navegadores conectados";
+                    return LocalizationService.Get("Str_WebReadyZero", "Permanent profile ready • 0 connected browsers");
                 return ActiveWebSessionsCount == 1
-                    ? "1 navegador autorizado en la red local"
-                    : $"{ActiveWebSessionsCount} navegadores autorizados en la red local";
+                    ? LocalizationService.Get("Str_WebOneAuthorized", "1 authorized browser on local network")
+                    : string.Format(LocalizationService.Get("Str_WebManyAuthorizedFormat", "{0} authorized browsers on local network"), ActiveWebSessionsCount);
             }
         }
         public string WebAccessTooltip =>
             IsWebDeviceRegistered
-                ? $"Dispositivo Web registrado ({WebAccessUrl}) • Ver instrucciones y PIN"
-                : $"Registrar Dispositivo Web permanente con PIN de 6 dígitos ({WebAccessUrl})";
+                ? string.Format(LocalizationService.Get("Str_WebTooltipRegisteredFormat", "Web Device registered ({0}) • View instructions & PIN"), WebAccessUrl)
+                : string.Format(LocalizationService.Get("Str_WebTooltipUnregisteredFormat", "Register permanent Web Device with 6-digit PIN ({0})"), WebAccessUrl);
 
         partial void OnActiveWebSessionsCountChanged(int value)
         {
@@ -1039,7 +1046,10 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private string _selectedUrlCategory = UrlPresetCatalog.CatAll;
 
-        public string FilteredUrlCountLabel => $"{FilteredUrlPresets.Count} de {UrlPresetCatalog.All.Count} sitios";
+        public string FilteredUrlCountLabel => string.Format(
+            LocalizationService.Get("Str_UrlCountFormat", "{0} of {1} sites"),
+            FilteredUrlPresets.Count,
+            UrlPresetCatalog.All.Count);
 
         partial void OnUrlSearchQueryChanged(string value) => RefreshFilteredUrlPresets();
 
