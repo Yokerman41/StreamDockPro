@@ -578,6 +578,12 @@ class StreamDockViewModel(
     fun setMicVolume(volumePercent: Int) = repository.setMicVolume(volumePercent)
     fun setAudioOutput(deviceId: String) = repository.setAudioOutput(deviceId)
     fun cycleAudioOutput() = repository.cycleAudioOutput()
+    fun setAudioInput(deviceId: String) = repository.setAudioInput(deviceId)
+    fun cycleAudioInput() = repository.cycleAudioInput()
+    fun setDeviceVolume(deviceId: String, volumePercent: Int) = repository.setDeviceVolume(deviceId, volumePercent)
+    fun toggleDeviceMute(deviceId: String) = repository.toggleDeviceMute(deviceId)
+    fun removeCustomVolumeBarFromProfile(profileId: String, barId: String) =
+        repository.removeCustomVolumeBarFromProfile(profileId, barId)
     fun requestLiveState() = repository.requestLiveState()
 
     fun switchPageByDelta(delta: Int) {

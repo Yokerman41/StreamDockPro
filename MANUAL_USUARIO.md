@@ -1,6 +1,6 @@
-# 📖 Manual de Usuario — Stream Dock Pro `v3.0.0`
+# 📖 Manual de Usuario — Stream Dock Pro `v3.1.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro v3.0.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar arrastrar y soltar con guardado en lote, configurar **Acciones Secundarias y Doble Toque universales para apps y juegos con launchers**, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard** y monitorear tu PC en vivo.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar arrastrar y soltar con guardado en lote, configurar **Acciones Secundarias y Doble Toque universales para apps y juegos con launchers**, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard** y monitorear tu PC en vivo.
 
 > 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
@@ -41,7 +41,7 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.0.0**, tu consola táctil 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Todas las versiones incluyen el **Servidor Rust v3.0.0** (silencioso, sin ventana CMD), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
+Todas las versiones incluyen el **Servidor Rust v3.1.0** (silencioso, sin ventana CMD), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
 
 1. **Microsoft Store (Recomendado · Oficial y Firmado)**:
    - Descarga e instala directamente desde [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77).
@@ -288,4 +288,4 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 ---
 
-*Manual oficial generado para **Stream Dock Pro v3.0.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*
+*Manual oficial generado para **Stream Dock Pro v3.1.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*

@@ -38,7 +38,14 @@ namespace StreamDockWinUI.ViewModels
             {
                 Interval = TimeSpan.FromMilliseconds(1500)
             };
-            _autoSwitchTimer.Tick += async (_, _) => await CheckForegroundAppForAutoProfileAsync();
+            _autoSwitchTimer.Tick += async (_, _) =>
+            {
+                await CheckForegroundAppForAutoProfileAsync();
+                if (SelectedCategoryTab == "AUDIO_MIXER" || HasCustomVolumeBars)
+                {
+                    await RefreshAudioMixerAsync();
+                }
+            };
             _autoSwitchTimer.Start();
         }
 
@@ -165,7 +172,15 @@ namespace StreamDockWinUI.ViewModels
                             voicemeeter_dock_target = NormalizeVoicemeeterDockTarget(p.VoicemeeterDockTarget),
                             pinned_row_enabled = p.PinnedRowEnabled,
                             auto_return_seconds = p.AutoReturnSeconds,
-                            auto_return_profile_id = p.AutoReturnProfileId
+                            auto_return_profile_id = p.AutoReturnProfileId,
+                            custom_volume_bars = p.CustomVolumeBars.Select(bar => new
+                            {
+                                id = bar.Id,
+                                kind = bar.Kind,
+                                target = bar.Target,
+                                label = bar.Label,
+                                color = bar.Color
+                            }).ToList()
                         }),
                         buttons = _allButtons.Select(b => new
                         {
@@ -519,6 +534,22 @@ namespace StreamDockWinUI.ViewModels
                                             AutoReturnSeconds = pJson["auto_return_seconds"]?.Value<int>() ?? 0,
                                             AutoReturnProfileId = pJson["auto_return_profile_id"]?.ToString()
                                         };
+                                        if (pJson["custom_volume_bars"] is JArray customBarsArr)
+                                        {
+                                            foreach (var bObj in customBarsArr.OfType<JObject>())
+                                            {
+                                                var barTarget = bObj["target"]?.ToString() ?? string.Empty;
+                                                if (string.IsNullOrWhiteSpace(barTarget)) continue;
+                                                p.CustomVolumeBars.Add(new CustomVolumeBarModel
+                                                {
+                                                    Id = bObj["id"]?.ToString() ?? ("bar-" + Guid.NewGuid().ToString("N")[..8]),
+                                                    Kind = bObj["kind"]?.ToString() ?? "output",
+                                                    Target = barTarget,
+                                                    Label = bObj["label"]?.ToString() ?? barTarget,
+                                                    Color = bObj["color"]?.ToString() ?? "#3B82F6"
+                                                });
+                                            }
+                                        }
                                         Profiles.Add(p);
                                     }
                                 }

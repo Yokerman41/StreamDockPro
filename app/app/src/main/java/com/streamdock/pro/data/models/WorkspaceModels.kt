@@ -50,6 +50,14 @@ data class Button(
     }
 }
 
+data class CustomVolumeBar(
+    val id: String = "",
+    val kind: String = "output",
+    val target: String = "",
+    val label: String = "",
+    val color: String = "#3B82F6",
+)
+
 data class Profile(
     val id: String,
     val name: String,
@@ -66,6 +74,7 @@ data class Profile(
     val pinnedRowEnabled: Boolean = false,
     val autoReturnSeconds: Int = 0,
     val autoReturnProfileId: String? = null,
+    val customVolumeBars: List<CustomVolumeBar> = emptyList(),
 )
 
 data class Workspace(

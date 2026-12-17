@@ -78,7 +78,7 @@ winget install JRSoftware.InnoSetup
 2. Abre la app **SimplySign Desktop** en Windows e inicia sesión con tu código 2FA móvil (esto monta automáticamente tu certificado en el almacén de certificados de Windows).
 3. Ejecuta desde la raíz del proyecto:
    ```powershell
-   .\packaging\sign-local.ps1 -Version "3.0.0"
+   .\packaging\sign-local.ps1 -Version "3.1.0"
    ```
    *(o haz doble clic en `firmar_local_inno.bat`; si tienes varios certificados, pasa `-Thumbprint "HUELLA_SHA1"`).*
 4. El script firma automáticamente en el orden exacto exigido por **Control inteligente de aplicaciones (SAC)**:

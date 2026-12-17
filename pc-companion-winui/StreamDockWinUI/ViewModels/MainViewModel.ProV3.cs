@@ -22,6 +22,28 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty] private int _volumePercent = 100;
         [ObservableProperty] private bool _muted;
         [ObservableProperty] private double _peakLevel;
+        [ObservableProperty] private int _peakPercent;
+        [ObservableProperty] private string _deviceId = string.Empty;
+        [ObservableProperty] private string _deviceName = string.Empty;
+        [ObservableProperty] private bool _isInProfileVolumeDock;
+
+        public bool SuppressVolumeCallback { get; set; }
+        public Action<AudioSessionItemModel, int>? VolumeChangedCallback { get; set; }
+
+        public string EffectiveTarget =>
+            !string.IsNullOrWhiteSpace(ProcessName) ? ProcessName : DisplayName;
+        public string MuteIcon => Muted ? "🔇" : "🔊";
+        public string BarToggleText => IsInProfileVolumeDock ? "✓ En barra" : "+ Barra";
+        public string DeviceHint => string.IsNullOrWhiteSpace(DeviceName) ? "Salida activa" : DeviceName;
+
+        partial void OnMutedChanged(bool value) => OnPropertyChanged(nameof(MuteIcon));
+        partial void OnIsInProfileVolumeDockChanged(bool value) => OnPropertyChanged(nameof(BarToggleText));
+        partial void OnDeviceNameChanged(string value) => OnPropertyChanged(nameof(DeviceHint));
+        partial void OnVolumePercentChanged(int value)
+        {
+            if (SuppressVolumeCallback) return;
+            VolumeChangedCallback?.Invoke(this, Math.Clamp(value, 0, 100));
+        }
     }
 
     public partial class AudioOutputDeviceModel : ObservableObject
@@ -29,6 +51,46 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty] private string _id = string.Empty;
         [ObservableProperty] private string _name = string.Empty;
         [ObservableProperty] private bool _isDefault;
+        [ObservableProperty] private string _flow = "output";
+        [ObservableProperty] private int _volumePercent = 100;
+        [ObservableProperty] private bool _muted;
+        [ObservableProperty] private int _peakPercent;
+        [ObservableProperty] private bool _isVirtual;
+        [ObservableProperty] private string _deviceKind = "physical_output";
+        [ObservableProperty] private bool _isInProfileVolumeDock;
+
+        public bool SuppressVolumeCallback { get; set; }
+        public Action<AudioOutputDeviceModel, int>? VolumeChangedCallback { get; set; }
+
+        public bool IsOutput => !string.Equals(Flow, "input", StringComparison.OrdinalIgnoreCase);
+        public string KindIcon => IsVirtual ? "🔌" : (IsOutput ? "🔊" : "🎙️");
+        public string KindBadge => DeviceKind switch
+        {
+            "virtual_output" => "CABLE SALIDA",
+            "virtual_input" => "CABLE ENTRADA",
+            "physical_input" => "ENTRADA",
+            _ => "SALIDA"
+        };
+        public string MuteIcon => Muted ? "🔇" : (IsOutput ? "🔊" : "🎙️");
+        public string DefaultButtonText => IsDefault ? "✓ Predet." : "🎯 Usar";
+        public string BarToggleText => IsInProfileVolumeDock ? "✓ En barra" : "+ Barra";
+
+        partial void OnMutedChanged(bool value) => OnPropertyChanged(nameof(MuteIcon));
+        partial void OnIsDefaultChanged(bool value) => OnPropertyChanged(nameof(DefaultButtonText));
+        partial void OnIsInProfileVolumeDockChanged(bool value) => OnPropertyChanged(nameof(BarToggleText));
+        partial void OnFlowChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsOutput));
+            OnPropertyChanged(nameof(KindIcon));
+            OnPropertyChanged(nameof(MuteIcon));
+        }
+        partial void OnIsVirtualChanged(bool value) => OnPropertyChanged(nameof(KindIcon));
+        partial void OnDeviceKindChanged(string value) => OnPropertyChanged(nameof(KindBadge));
+        partial void OnVolumePercentChanged(int value)
+        {
+            if (SuppressVolumeCallback) return;
+            VolumeChangedCallback?.Invoke(this, Math.Clamp(value, 0, 100));
+        }
     }
 
     public class PairingInfoPayload
@@ -64,12 +126,44 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty] private string _obsCurrentSceneLive = string.Empty;
         [ObservableProperty] private string _nowPlayingBanner = string.Empty;
         [ObservableProperty] private string _defaultAudioOutputName = "Predeterminada";
+        [ObservableProperty] private string _defaultAudioInputName = "Predeterminado";
         [ObservableProperty] private bool _isMicMutedLive;
+        [ObservableProperty] private int _micVolumePercent = 80;
+        [ObservableProperty] private bool _isMicBarInProfile;
+
+        private bool _suppressMicVolumeCallback;
+        private readonly Dictionary<string, DateTime> _recentAudioDragUtc = new(StringComparer.OrdinalIgnoreCase);
 
         [ObservableProperty] private ObservableCollection<AudioSessionItemModel> _audioSessions = new();
         [ObservableProperty] private ObservableCollection<AudioOutputDeviceModel> _audioOutputs = new();
+        [ObservableProperty] private ObservableCollection<AudioOutputDeviceModel> _audioInputs = new();
+        [ObservableProperty] private ObservableCollection<AudioOutputDeviceModel> _virtualAudioCables = new();
+        [ObservableProperty] private ObservableCollection<AudioOutputDeviceModel> _physicalAudioOutputs = new();
+        [ObservableProperty] private ObservableCollection<AudioOutputDeviceModel> _physicalAudioInputs = new();
 
-        [ObservableProperty] private string _soundboardMode = "overlap";
+        public bool HasVirtualAudioCables => VirtualAudioCables.Count > 0;
+        public bool HasPhysicalAudioOutputs => PhysicalAudioOutputs.Count > 0;
+        public bool HasPhysicalAudioInputs => PhysicalAudioInputs.Count > 0;
+        public bool HasAudioSessions => AudioSessions.Count > 0;
+        public string MicBarToggleText => IsMicBarInProfile ? "✓ Barra Mic" : "+ Barra Mic";
+        public string AudioHubSummaryText =>
+            $"{VirtualAudioCables.Count} cables virtuales • {PhysicalAudioOutputs.Count} salidas • {PhysicalAudioInputs.Count} micrófonos • {AudioSessions.Count} apps";
+
+        partial void OnIsMicBarInProfileChanged(bool value) => OnPropertyChanged(nameof(MicBarToggleText));
+        partial void OnMicVolumePercentChanged(int value)
+        {
+            if (_suppressMicVolumeCallback) return;
+            var clamped = Math.Clamp(value, 0, 100);
+            _recentAudioDragUtc["mic:DEFAULT_MIC"] = DateTime.UtcNow;
+            _ = _webSocketService.SendMessageAsync(new
+            {
+                type = "set_mic_volume",
+                uuid = SelectedClientUuid,
+                payload = new { volume = clamped }
+            });
+        }
+
+        [ObservableProperty] private string _soundboardMode = "cut";
         [ObservableProperty] private int _soundboardVolume = 85;
         [ObservableProperty] private bool _requirePairingApproval;
         [ObservableProperty] private int _activeWebSessionsCount;
@@ -395,6 +489,445 @@ namespace StreamDockWinUI.ViewModels
             });
         }
 
+        [RelayCommand]
+        public async Task SelectAudioInputAsync(AudioOutputDeviceModel? input)
+        {
+            if (input == null) return;
+            await _webSocketService.SendMessageAsync(new
+            {
+                type = "set_audio_input",
+                uuid = SelectedClientUuid,
+                payload = new { device_id = input.Id }
+            });
+            StatusMessage = $"🎙️ Entrada cambiada a: {input.Name}";
+        }
+
+        [RelayCommand]
+        public async Task CycleAudioInputAsync()
+        {
+            await _webSocketService.SendMessageAsync(new
+            {
+                type = "cycle_audio_input",
+                uuid = SelectedClientUuid
+            });
+            StatusMessage = "🎙️ Cambiando micrófono predeterminado...";
+        }
+
+        [RelayCommand]
+        public async Task ActivateAudioDeviceDefaultAsync(AudioOutputDeviceModel? device)
+        {
+            if (device == null) return;
+            if (device.IsOutput)
+                await SelectAudioOutputAsync(device);
+            else
+                await SelectAudioInputAsync(device);
+        }
+
+        [RelayCommand]
+        public async Task ToggleDeviceMuteAsync(AudioOutputDeviceModel? device)
+        {
+            if (device == null || string.IsNullOrWhiteSpace(device.Id)) return;
+            await _webSocketService.SendMessageAsync(new
+            {
+                type = "toggle_device_mute",
+                uuid = SelectedClientUuid,
+                payload = new { device_id = device.Id }
+            });
+        }
+
+        [RelayCommand]
+        public async Task ToggleAppMuteItemAsync(AudioSessionItemModel? session)
+        {
+            if (session == null || string.IsNullOrWhiteSpace(session.EffectiveTarget)) return;
+            await ToggleAppMuteAsync(session.EffectiveTarget);
+        }
+
+        private void OnAudioDeviceSliderChanged(AudioOutputDeviceModel dev, int vol)
+        {
+            if (string.IsNullOrWhiteSpace(dev.Id)) return;
+            _recentAudioDragUtc[$"dev:{dev.Id}"] = DateTime.UtcNow;
+            _ = _webSocketService.SendMessageAsync(new
+            {
+                type = "set_device_volume",
+                uuid = SelectedClientUuid,
+                payload = new { device_id = dev.Id, volume = vol }
+            });
+        }
+
+        private void OnAudioSessionSliderChanged(AudioSessionItemModel sess, int vol)
+        {
+            if (string.IsNullOrWhiteSpace(sess.EffectiveTarget)) return;
+            _recentAudioDragUtc[$"app:{sess.EffectiveTarget}"] = DateTime.UtcNow;
+            _ = SetAppVolumeAsync(sess.EffectiveTarget, vol);
+        }
+
+        private void OnCustomVolumeBarSliderChanged(CustomVolumeBarModel bar, int vol)
+        {
+            var kind = (bar.Kind ?? "output").ToLowerInvariant();
+            if (kind == "mic")
+            {
+                _recentAudioDragUtc["mic:DEFAULT_MIC"] = DateTime.UtcNow;
+                _ = _webSocketService.SendMessageAsync(new
+                {
+                    type = "set_mic_volume",
+                    uuid = SelectedClientUuid,
+                    payload = new { volume = vol }
+                });
+            }
+            else if (kind == "app")
+            {
+                _recentAudioDragUtc[$"app:{bar.Target}"] = DateTime.UtcNow;
+                _ = SetAppVolumeAsync(bar.Target, vol);
+            }
+            else
+            {
+                _recentAudioDragUtc[$"dev:{bar.Target}"] = DateTime.UtcNow;
+                _ = _webSocketService.SendMessageAsync(new
+                {
+                    type = "set_device_volume",
+                    uuid = SelectedClientUuid,
+                    payload = new { device_id = bar.Target, volume = vol }
+                });
+            }
+        }
+
+        public void BindCustomVolumeBarsCallbacks()
+        {
+            if (SelectedProfile == null) return;
+            foreach (var bar in SelectedProfile.CustomVolumeBars)
+            {
+                bar.VolumeChangedCallback = OnCustomVolumeBarSliderChanged;
+            }
+        }
+
+        private static string ShortAudioLabel(string raw, int maxLen = 18)
+        {
+            var clean = (raw ?? string.Empty).Trim();
+            var paren = clean.IndexOf(" (", StringComparison.Ordinal);
+            if (paren >= 3) clean = clean[..paren].Trim();
+            if (clean.Length <= maxLen) return clean;
+            return clean[..(maxLen - 1)] + "…";
+        }
+
+        [RelayCommand]
+        public void AssignDeviceDefaultButton(AudioOutputDeviceModel? device)
+        {
+            if (SelectedButton == null || device == null || string.IsNullOrWhiteSpace(device.Id)) return;
+            var actionVal = device.IsOutput ? $"SET_AUDIO_OUTPUT:{device.Id}" : $"SET_AUDIO_INPUT:{device.Id}";
+            var icon = device.IsVirtual ? "cable" : (device.IsOutput ? "vol_up" : "mic");
+            var color = device.IsVirtual ? "#7C3AED" : (device.IsOutput ? "#0284C7" : "#0D9488");
+            SetBtn(ShortAudioLabel(device.Name), icon, color, "AUDIO_MIXER", actionVal);
+            HasUnsavedChanges = true;
+            StatusMessage = $"✓ Botón creado: activar {device.Name}";
+        }
+
+        [RelayCommand]
+        public void AssignDeviceMuteButton(AudioOutputDeviceModel? device)
+        {
+            if (SelectedButton == null || device == null || string.IsNullOrWhiteSpace(device.Id)) return;
+            var icon = device.IsOutput ? "mute" : "mic_off";
+            var color = device.IsVirtual ? "#9333EA" : "#DC2626";
+            SetBtn("Mute " + ShortAudioLabel(device.Name, 12), icon, color, "AUDIO_MIXER", $"DEVICE_MUTE:{device.Id}");
+            HasUnsavedChanges = true;
+            StatusMessage = $"✓ Botón de silencio creado para {device.Name}";
+        }
+
+        [RelayCommand]
+        public void AssignDeviceSliderButton(AudioOutputDeviceModel? device)
+        {
+            if (SelectedButton == null || device == null || string.IsNullOrWhiteSpace(device.Id)) return;
+            var icon = device.IsVirtual ? "cable" : "sliders";
+            var color = device.IsVirtual ? "#6D28D9" : (device.IsOutput ? "#2563EB" : "#EA580C");
+            SetBtn(ShortAudioLabel(device.Name, 14), icon, color, "AUDIO_MIXER", $"VOLUME_SLIDER_DEVICE:{device.Id}");
+            HasUnsavedChanges = true;
+            StatusMessage = $"🎚️ Botón deslizante creado para {device.Name}";
+        }
+
+        [RelayCommand]
+        public void AssignAppMuteButton(AudioSessionItemModel? session)
+        {
+            if (SelectedButton == null || session == null || string.IsNullOrWhiteSpace(session.EffectiveTarget)) return;
+            var name = string.IsNullOrWhiteSpace(session.DisplayName) ? session.EffectiveTarget : session.DisplayName;
+            SetBtn("Mute " + ShortAudioLabel(name, 12), "mute", "#E11D48", "AUDIO_MIXER", $"APP_MUTE:{session.EffectiveTarget}");
+            HasUnsavedChanges = true;
+            StatusMessage = $"✓ Botón de silencio creado para {name}";
+        }
+
+        [RelayCommand]
+        public void AssignAppSliderButton(AudioSessionItemModel? session)
+        {
+            if (SelectedButton == null || session == null || string.IsNullOrWhiteSpace(session.EffectiveTarget)) return;
+            var name = string.IsNullOrWhiteSpace(session.DisplayName) ? session.EffectiveTarget : session.DisplayName;
+            SetBtn(ShortAudioLabel(name, 14), "sliders", "#059669", "AUDIO_MIXER", $"VOLUME_SLIDER_APP:{session.EffectiveTarget}");
+            HasUnsavedChanges = true;
+            StatusMessage = $"🎚️ Botón deslizante creado para {name}";
+        }
+
+        [RelayCommand]
+        public async Task ToggleDeviceVolumeBarInProfileAsync(AudioOutputDeviceModel? device)
+        {
+            if (SelectedProfile == null || device == null || string.IsNullOrWhiteSpace(device.Id)) return;
+            var existing = SelectedProfile.CustomVolumeBars.FirstOrDefault(b =>
+                !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(b.Target, device.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+            {
+                SelectedProfile.CustomVolumeBars.Remove(existing);
+                StatusMessage = $"🗑️ Barra de volumen '{existing.Label}' quitada del perfil";
+            }
+            else
+            {
+                var kind = device.IsVirtual ? "virtual_cable" : (device.IsOutput ? "output" : "input");
+                var color = device.IsVirtual ? "#A855F7" : (device.IsOutput ? "#3B82F6" : "#F97316");
+                var bar = new CustomVolumeBarModel
+                {
+                    Id = "bar-" + Guid.NewGuid().ToString("N")[..8],
+                    Kind = kind,
+                    Target = device.Id,
+                    Label = ShortAudioLabel(device.Name, 16),
+                    Color = color,
+                    SuppressVolumeCallback = true,
+                    VolumePercent = device.VolumePercent,
+                    Muted = device.Muted,
+                    PeakPercent = device.PeakPercent
+                };
+                bar.SuppressVolumeCallback = false;
+                bar.VolumeChangedCallback = OnCustomVolumeBarSliderChanged;
+                SelectedProfile.CustomVolumeBars.Add(bar);
+                StatusMessage = $"🎚️ Barra vertical añadida al perfil: {bar.Label}";
+            }
+
+            RefreshProfileVolumeBarsState();
+            HasUnsavedChanges = true;
+            await SyncFullWorkspace();
+        }
+
+        [RelayCommand]
+        public async Task ToggleAppVolumeBarInProfileAsync(AudioSessionItemModel? session)
+        {
+            if (SelectedProfile == null || session == null || string.IsNullOrWhiteSpace(session.EffectiveTarget)) return;
+            var existing = SelectedProfile.CustomVolumeBars.FirstOrDefault(b =>
+                string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(b.Target, session.EffectiveTarget, StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+            {
+                SelectedProfile.CustomVolumeBars.Remove(existing);
+                StatusMessage = $"🗑️ Barra de app '{existing.Label}' quitada del perfil";
+            }
+            else
+            {
+                var name = string.IsNullOrWhiteSpace(session.DisplayName) ? session.EffectiveTarget : session.DisplayName;
+                var bar = new CustomVolumeBarModel
+                {
+                    Id = "bar-" + Guid.NewGuid().ToString("N")[..8],
+                    Kind = "app",
+                    Target = session.EffectiveTarget,
+                    Label = ShortAudioLabel(name, 16),
+                    Color = "#10B981",
+                    SuppressVolumeCallback = true,
+                    VolumePercent = session.VolumePercent,
+                    Muted = session.Muted,
+                    PeakPercent = session.PeakPercent
+                };
+                bar.SuppressVolumeCallback = false;
+                bar.VolumeChangedCallback = OnCustomVolumeBarSliderChanged;
+                SelectedProfile.CustomVolumeBars.Add(bar);
+                StatusMessage = $"🎚️ Barra vertical de app añadida al perfil: {bar.Label}";
+            }
+
+            RefreshProfileVolumeBarsState();
+            HasUnsavedChanges = true;
+            await SyncFullWorkspace();
+        }
+
+        [RelayCommand]
+        public async Task ToggleMicVolumeBarInProfileAsync()
+        {
+            if (SelectedProfile == null) return;
+            var existing = SelectedProfile.CustomVolumeBars.FirstOrDefault(b =>
+                string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase));
+
+            if (existing != null)
+            {
+                SelectedProfile.CustomVolumeBars.Remove(existing);
+                StatusMessage = "🗑️ Barra de micrófono quitada del perfil";
+            }
+            else
+            {
+                var bar = new CustomVolumeBarModel
+                {
+                    Id = "bar-mic-" + Guid.NewGuid().ToString("N")[..6],
+                    Kind = "mic",
+                    Target = "DEFAULT_MIC",
+                    Label = "Mic",
+                    Color = "#F97316",
+                    SuppressVolumeCallback = true,
+                    VolumePercent = MicVolumePercent,
+                    Muted = IsMicMutedLive
+                };
+                bar.SuppressVolumeCallback = false;
+                bar.VolumeChangedCallback = OnCustomVolumeBarSliderChanged;
+                SelectedProfile.CustomVolumeBars.Add(bar);
+                StatusMessage = "🎙️ Barra vertical de Micrófono añadida al perfil";
+            }
+
+            RefreshProfileVolumeBarsState();
+            HasUnsavedChanges = true;
+            await SyncFullWorkspace();
+        }
+
+        [RelayCommand]
+        public async Task RemoveCustomVolumeBarFromProfileAsync(CustomVolumeBarModel? bar)
+        {
+            if (SelectedProfile == null || bar == null) return;
+            if (SelectedProfile.CustomVolumeBars.Remove(bar))
+            {
+                RefreshProfileVolumeBarsState();
+                HasUnsavedChanges = true;
+                StatusMessage = $"🗑️ Barra '{bar.Label}' eliminada del perfil";
+                await SyncFullWorkspace();
+            }
+        }
+
+        [RelayCommand]
+        public async Task MuteCustomVolumeBarAsync(CustomVolumeBarModel? bar)
+        {
+            if (bar == null) return;
+            var kind = (bar.Kind ?? "output").ToLowerInvariant();
+            if (kind == "mic")
+            {
+                await ToggleMicMuteGlobalAsync();
+            }
+            else if (kind == "app")
+            {
+                await ToggleAppMuteAsync(bar.Target);
+            }
+            else
+            {
+                await _webSocketService.SendMessageAsync(new
+                {
+                    type = "toggle_device_mute",
+                    uuid = SelectedClientUuid,
+                    payload = new { device_id = bar.Target }
+                });
+            }
+        }
+
+        public void UpdateAudioHubBarMembershipFlags()
+        {
+            var bars = SelectedProfile?.CustomVolumeBars;
+            IsMicBarInProfile = bars?.Any(b => string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase)) ?? false;
+
+            foreach (var d in AudioOutputs)
+                d.IsInProfileVolumeDock = bars?.Any(b => !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, d.Id, StringComparison.OrdinalIgnoreCase)) ?? false;
+            foreach (var d in AudioInputs)
+                d.IsInProfileVolumeDock = bars?.Any(b => !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, d.Id, StringComparison.OrdinalIgnoreCase)) ?? false;
+            foreach (var d in VirtualAudioCables)
+                d.IsInProfileVolumeDock = bars?.Any(b => !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, d.Id, StringComparison.OrdinalIgnoreCase)) ?? false;
+            foreach (var d in PhysicalAudioOutputs)
+                d.IsInProfileVolumeDock = bars?.Any(b => !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, d.Id, StringComparison.OrdinalIgnoreCase)) ?? false;
+            foreach (var d in PhysicalAudioInputs)
+                d.IsInProfileVolumeDock = bars?.Any(b => !string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && !string.Equals(b.Kind, "mic", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, d.Id, StringComparison.OrdinalIgnoreCase)) ?? false;
+            foreach (var s in AudioSessions)
+                s.IsInProfileVolumeDock = bars?.Any(b => string.Equals(b.Kind, "app", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Target, s.EffectiveTarget, StringComparison.OrdinalIgnoreCase)) ?? false;
+        }
+
+        private bool IsRecentlyDragged(string key)
+        {
+            return _recentAudioDragUtc.TryGetValue(key, out var ts) &&
+                   (DateTime.UtcNow - ts).TotalMilliseconds < 750;
+        }
+
+        private void SyncDeviceCollectionInPlace(
+            ObservableCollection<AudioOutputDeviceModel> target,
+            List<AudioOutputDeviceModel> incoming)
+        {
+            var incomingIds = new HashSet<string>(incoming.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+            for (int i = target.Count - 1; i >= 0; i--)
+            {
+                if (!incomingIds.Contains(target[i].Id))
+                    target.RemoveAt(i);
+            }
+
+            for (int idx = 0; idx < incoming.Count; idx++)
+            {
+                var src = incoming[idx];
+                var existing = target.FirstOrDefault(x => string.Equals(x.Id, src.Id, StringComparison.OrdinalIgnoreCase));
+                if (existing != null)
+                {
+                    existing.Name = src.Name;
+                    existing.IsDefault = src.IsDefault;
+                    existing.Flow = src.Flow;
+                    existing.Muted = src.Muted;
+                    existing.PeakPercent = src.PeakPercent;
+                    existing.IsVirtual = src.IsVirtual;
+                    existing.DeviceKind = src.DeviceKind;
+                    existing.VolumeChangedCallback = OnAudioDeviceSliderChanged;
+                    if (!IsRecentlyDragged($"dev:{existing.Id}"))
+                    {
+                        existing.SuppressVolumeCallback = true;
+                        existing.VolumePercent = src.VolumePercent;
+                        existing.SuppressVolumeCallback = false;
+                    }
+                    int curIdx = target.IndexOf(existing);
+                    if (curIdx >= 0 && curIdx != idx && idx < target.Count)
+                    {
+                        target.Move(curIdx, idx);
+                    }
+                }
+                else
+                {
+                    src.VolumeChangedCallback = OnAudioDeviceSliderChanged;
+                    if (idx <= target.Count) target.Insert(idx, src);
+                    else target.Add(src);
+                }
+            }
+        }
+
+        private void SyncSessionCollectionInPlace(
+            ObservableCollection<AudioSessionItemModel> target,
+            List<AudioSessionItemModel> incoming)
+        {
+            var incomingKeys = new HashSet<string>(incoming.Select(x => $"{x.Pid}:{x.EffectiveTarget}"), StringComparer.OrdinalIgnoreCase);
+            for (int i = target.Count - 1; i >= 0; i--)
+            {
+                var k = $"{target[i].Pid}:{target[i].EffectiveTarget}";
+                if (!incomingKeys.Contains(k))
+                    target.RemoveAt(i);
+            }
+
+            for (int idx = 0; idx < incoming.Count; idx++)
+            {
+                var src = incoming[idx];
+                var key = $"{src.Pid}:{src.EffectiveTarget}";
+                var existing = target.FirstOrDefault(x => string.Equals($"{x.Pid}:{x.EffectiveTarget}", key, StringComparison.OrdinalIgnoreCase));
+                if (existing != null)
+                {
+                    existing.DisplayName = src.DisplayName;
+                    existing.Muted = src.Muted;
+                    existing.PeakLevel = src.PeakLevel;
+                    existing.PeakPercent = src.PeakPercent;
+                    existing.DeviceId = src.DeviceId;
+                    existing.DeviceName = src.DeviceName;
+                    existing.VolumeChangedCallback = OnAudioSessionSliderChanged;
+                    if (!IsRecentlyDragged($"app:{existing.EffectiveTarget}"))
+                    {
+                        existing.SuppressVolumeCallback = true;
+                        existing.VolumePercent = src.VolumePercent;
+                        existing.SuppressVolumeCallback = false;
+                    }
+                }
+                else
+                {
+                    src.VolumeChangedCallback = OnAudioSessionSliderChanged;
+                    target.Add(src);
+                }
+            }
+        }
+
         public Task SetAppVolumeAsync(string processName, int volume) =>
             _webSocketService.SendMessageAsync(new
             {
@@ -462,7 +995,7 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.ActionValue = $"{dlg.FileName}|vol={SoundboardVolume}|mode={SoundboardMode}";
                 if (string.IsNullOrWhiteSpace(SelectedButton.Label))
                     SelectedButton.Label = Path.GetFileNameWithoutExtension(dlg.FileName);
-                SelectedButton.IconName = "🔊";
+                SelectedButton.IconName = "soundboard";
                 SelectedButton.BackgroundColor = "#7C3AED";
                 HasUnsavedChanges = true;
                 StatusMessage = $"🔊 Audio cargado en Soundboard: {Path.GetFileName(dlg.FileName)}";
@@ -482,12 +1015,101 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.ActionType = "SOUNDBOARD";
                 SelectedButton.ActionValue = $"RANDOM:{dlg.SelectedPath}|vol={SoundboardVolume}|mode={SoundboardMode}";
                 if (string.IsNullOrWhiteSpace(SelectedButton.Label))
-                    SelectedButton.Label = "🎲 " + Path.GetFileName(dlg.SelectedPath);
-                SelectedButton.IconName = "🎲";
+                    SelectedButton.Label = Path.GetFileName(dlg.SelectedPath);
+                SelectedButton.IconName = "dice";
                 SelectedButton.BackgroundColor = "#9333EA";
                 HasUnsavedChanges = true;
                 StatusMessage = $"🎲 Carpeta aleatoria configurada: {dlg.SelectedPath}";
             }
+        }
+
+        // ═══════════════════════════════════════════════════════════════════════
+        // CATÁLOGO DE 58 URLs POPULARES (FILTRO POR CATEGORÍA + BUSCADOR)
+        // ═══════════════════════════════════════════════════════════════════════
+
+        [ObservableProperty]
+        private ObservableCollection<UrlCategoryOption> _urlCategories = new();
+
+        [ObservableProperty]
+        private ObservableCollection<UrlPresetItem> _filteredUrlPresets = new();
+
+        [ObservableProperty]
+        private string _urlSearchQuery = string.Empty;
+
+        [ObservableProperty]
+        private string _selectedUrlCategory = UrlPresetCatalog.CatAll;
+
+        public string FilteredUrlCountLabel => $"{FilteredUrlPresets.Count} de {UrlPresetCatalog.All.Count} sitios";
+
+        partial void OnUrlSearchQueryChanged(string value) => RefreshFilteredUrlPresets();
+
+        partial void OnSelectedUrlCategoryChanged(string value)
+        {
+            foreach (var cat in UrlCategories)
+            {
+                cat.IsSelected = string.Equals(cat.Name, value, StringComparison.OrdinalIgnoreCase);
+            }
+            RefreshFilteredUrlPresets();
+        }
+
+        private void InitializeUrlPresetsCatalog()
+        {
+            UrlCategories.Clear();
+            foreach (var catName in UrlPresetCatalog.Categories)
+            {
+                int count = catName == UrlPresetCatalog.CatAll
+                    ? UrlPresetCatalog.All.Count
+                    : UrlPresetCatalog.All.Count(x => string.Equals(x.Category, catName, StringComparison.OrdinalIgnoreCase));
+                UrlCategories.Add(new UrlCategoryOption(catName, count, catName == SelectedUrlCategory));
+            }
+            RefreshFilteredUrlPresets();
+        }
+
+        private void RefreshFilteredUrlPresets()
+        {
+            var query = (UrlSearchQuery ?? string.Empty).Trim();
+            var activeCat = string.IsNullOrWhiteSpace(SelectedUrlCategory)
+                ? UrlPresetCatalog.CatAll
+                : SelectedUrlCategory;
+
+            FilteredUrlPresets.Clear();
+            foreach (var item in UrlPresetCatalog.All)
+            {
+                if (!string.Equals(activeCat, UrlPresetCatalog.CatAll, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(item.Category, activeCat, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(query))
+                {
+                    bool matches =
+                        item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        item.ShortHost.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        item.Category.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        item.Keywords.Contains(query, StringComparison.OrdinalIgnoreCase);
+                    if (!matches) continue;
+                }
+
+                FilteredUrlPresets.Add(item);
+            }
+            OnPropertyChanged(nameof(FilteredUrlCountLabel));
+        }
+
+        [RelayCommand]
+        public void SelectUrlCategory(string? categoryName)
+        {
+            if (string.IsNullOrWhiteSpace(categoryName)) return;
+            SelectedUrlCategory = categoryName;
+        }
+
+        [RelayCommand]
+        public void ApplyUrlPreset(UrlPresetItem? preset)
+        {
+            if (SelectedButton == null || preset == null) return;
+            SetBtn(preset.Title, preset.IconKey, preset.BrandColor, "OPEN_URL", preset.Url);
+            HasUnsavedChanges = true;
+            StatusMessage = $"🌐 Acción aplicada: {preset.Title} ({preset.ShortHost})";
         }
 
         [RelayCommand]
@@ -495,31 +1117,19 @@ namespace StreamDockWinUI.ViewModels
         {
             if (SelectedButton == null || string.IsNullOrWhiteSpace(presetKey)) return;
 
+            var urlPreset = UrlPresetCatalog.All.FirstOrDefault(
+                p => string.Equals(p.Key, presetKey, StringComparison.OrdinalIgnoreCase));
+            if (urlPreset != null)
+            {
+                ApplyUrlPreset(urlPreset);
+                return;
+            }
+
             switch (presetKey)
             {
                 // Soundboard
                 case "SB_STOP_ALL":
-                    SetBtn("Stop SFX", "🔇", "#DC2626", "SOUNDBOARD", "STOP_ALL");
-                    break;
-
-                // Abrir una URL en el navegador
-                case "URL_YOUTUBE":
-                    SetBtn("YouTube", "▶️", "#DC2626", "OPEN_URL", "https://www.youtube.com");
-                    break;
-                case "URL_TWITCH":
-                    SetBtn("Twitch", "🟣", "#9146FF", "OPEN_URL", "https://www.twitch.tv");
-                    break;
-                case "URL_TIKTOK":
-                    SetBtn("TikTok", "🎵", "#FE2C55", "OPEN_URL", "https://www.tiktok.com");
-                    break;
-                case "URL_GOOGLE":
-                    SetBtn("Google", "🔍", "#2563EB", "OPEN_URL", "https://www.google.com");
-                    break;
-                case "URL_CHATGPT":
-                    SetBtn("ChatGPT", "💬", "#10A37F", "OPEN_URL", "https://chatgpt.com");
-                    break;
-                case "URL_WHATSAPP":
-                    SetBtn("WhatsApp", "📱", "#16A34A", "OPEN_URL", "https://web.whatsapp.com");
+                    SetBtn("Stop SFX", "stop_all", "#DC2626", "SOUNDBOARD", "STOP_ALL");
                     break;
             }
 
@@ -546,15 +1156,17 @@ namespace StreamDockWinUI.ViewModels
                 raw = "https://" + raw;
             }
 
+            var matchedPreset = UrlPresetCatalog.FindMatchForUrl(raw);
             SelectedButton.ActionType = "OPEN_URL";
             SelectedButton.ActionValue = raw;
             SelectedButton.LiveWidget = null;
-            if (string.IsNullOrWhiteSpace(SelectedButton.IconName) || SelectedButton.IconName == "none")
-                SelectedButton.IconName = "🌐";
+            SelectedButton.IconImage = null;
+            if (string.IsNullOrWhiteSpace(SelectedButton.IconName) || SelectedButton.IconName == "none" || SelectedButton.IconName == "default")
+                SelectedButton.IconName = matchedPreset?.IconKey ?? Services.VectorIconCatalog.InferCanonicalKey("OPEN_URL", raw) ?? "globe";
             if (string.IsNullOrWhiteSpace(SelectedButton.Label))
-                SelectedButton.Label = "Abrir Web";
+                SelectedButton.Label = matchedPreset?.Title ?? "Abrir Web";
             if (string.IsNullOrWhiteSpace(SelectedButton.BackgroundColor) || SelectedButton.BackgroundColor == "#1E1E2E")
-                SelectedButton.BackgroundColor = "#2563EB";
+                SelectedButton.BackgroundColor = matchedPreset?.BrandColor ?? "#2563EB";
 
             HasUnsavedChanges = true;
             StatusMessage = $"🌐 URL asignada al botón: {raw}";
@@ -631,11 +1243,12 @@ namespace StreamDockWinUI.ViewModels
         private void SetBtn(string label, string icon, string bg, string actionType, string actionValue)
         {
             if (SelectedButton == null) return;
+            SelectedButton.IconImage = null;
+            SelectedButton.ActionType = actionType;
+            SelectedButton.ActionValue = actionValue;
             SelectedButton.Label = label;
             SelectedButton.IconName = icon;
             SelectedButton.BackgroundColor = bg;
-            SelectedButton.ActionType = actionType;
-            SelectedButton.ActionValue = actionValue;
             SelectedButton.LiveWidget = null;
         }
 
@@ -700,7 +1313,15 @@ namespace StreamDockWinUI.ViewModels
                     show_voicemeeter_volume_dock = SelectedProfile.ShowVoicemeeterVolumeDock,
                     voicemeeter_dock_target = SelectedProfile.VoicemeeterDockTarget,
                     pinned_row_enabled = SelectedProfile.PinnedRowEnabled,
-                    auto_return_seconds = SelectedProfile.AutoReturnSeconds
+                    auto_return_seconds = SelectedProfile.AutoReturnSeconds,
+                    custom_volume_bars = SelectedProfile.CustomVolumeBars.Select(bar => new
+                    {
+                        id = bar.Id,
+                        kind = bar.Kind,
+                        target = bar.Target,
+                        label = bar.Label,
+                        color = bar.Color
+                    }).ToList()
                 },
                 buttons = profButtons.Select(b => new
                 {
@@ -775,6 +1396,22 @@ namespace StreamDockWinUI.ViewModels
                     PinnedRowEnabled = pObj["pinned_row_enabled"]?.Value<bool>() ?? false,
                     AutoReturnSeconds = pObj["auto_return_seconds"]?.Value<int>() ?? 0
                 };
+                if (pObj["custom_volume_bars"] is JArray importedBars)
+                {
+                    foreach (var bObj in importedBars.OfType<JObject>())
+                    {
+                        var barTarget = bObj["target"]?.ToString() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(barTarget)) continue;
+                        profile.CustomVolumeBars.Add(new CustomVolumeBarModel
+                        {
+                            Id = bObj["id"]?.ToString() ?? ("bar-" + Guid.NewGuid().ToString("N")[..8]),
+                            Kind = bObj["kind"]?.ToString() ?? "output",
+                            Target = barTarget,
+                            Label = bObj["label"]?.ToString() ?? barTarget,
+                            Color = bObj["color"]?.ToString() ?? "#3B82F6"
+                        });
+                    }
+                }
                 Profiles.Add(profile);
 
                 int totalSlots = profile.TotalSlots;
@@ -926,38 +1563,166 @@ namespace StreamDockWinUI.ViewModels
                 Application.Current?.Dispatcher?.Invoke(() =>
                 {
                     DefaultAudioOutputName = mix["default_output_name"]?.ToString() ?? "Predeterminada";
+                    DefaultAudioInputName = mix["default_input_name"]?.ToString() ?? "Predeterminado";
                     IsMicMutedLive = mix["mic_muted"]?.Value<bool>() ?? false;
+                    int micVol = mix["mic_volume_percent"]?.Value<int>() ?? 80;
+                    if (!IsRecentlyDragged("mic:DEFAULT_MIC"))
+                    {
+                        _suppressMicVolumeCallback = true;
+                        MicVolumePercent = Math.Clamp(micVol, 0, 100);
+                        _suppressMicVolumeCallback = false;
+                    }
 
-                    AudioOutputs.Clear();
+                    AudioOutputDeviceModel ParseDevice(JObject o, string fallbackFlow)
+                    {
+                        var flow = o["flow"]?.ToString();
+                        if (string.IsNullOrWhiteSpace(flow)) flow = fallbackFlow;
+                        bool isVirt = o["is_virtual"]?.Value<bool>() ?? false;
+                        var kind = o["device_kind"]?.ToString();
+                        if (string.IsNullOrWhiteSpace(kind))
+                            kind = isVirt ? (flow == "input" ? "virtual_input" : "virtual_output") : (flow == "input" ? "physical_input" : "physical_output");
+                        var dev = new AudioOutputDeviceModel
+                        {
+                            Id = o["id"]?.ToString() ?? "",
+                            Name = o["name"]?.ToString() ?? "",
+                            IsDefault = o["is_default"]?.Value<bool>() ?? false,
+                            Flow = flow,
+                            Muted = o["muted"]?.Value<bool>() ?? false,
+                            PeakPercent = o["peak_percent"]?.Value<int>() ?? 0,
+                            IsVirtual = isVirt,
+                            DeviceKind = kind,
+                            SuppressVolumeCallback = true,
+                            VolumePercent = Math.Clamp(o["volume_percent"]?.Value<int>() ?? 100, 0, 100)
+                        };
+                        dev.SuppressVolumeCallback = false;
+                        return dev;
+                    }
+
+                    var parsedOutputs = new List<AudioOutputDeviceModel>();
                     if (mix["outputs"] is JArray outs)
                     {
                         foreach (var o in outs.OfType<JObject>())
-                        {
-                            AudioOutputs.Add(new AudioOutputDeviceModel
-                            {
-                                Id = o["id"]?.ToString() ?? "",
-                                Name = o["name"]?.ToString() ?? "",
-                                IsDefault = o["is_default"]?.Value<bool>() ?? false
-                            });
-                        }
+                            parsedOutputs.Add(ParseDevice(o, "output"));
                     }
 
-                    AudioSessions.Clear();
+                    var parsedInputs = new List<AudioOutputDeviceModel>();
+                    if (mix["inputs"] is JArray ins)
+                    {
+                        foreach (var i in ins.OfType<JObject>())
+                            parsedInputs.Add(ParseDevice(i, "input"));
+                    }
+
+                    var parsedVirtual = new List<AudioOutputDeviceModel>();
+                    if (mix["virtual_cables"] is JArray vc)
+                    {
+                        foreach (var v in vc.OfType<JObject>())
+                            parsedVirtual.Add(ParseDevice(v, v["flow"]?.ToString() ?? "output"));
+                    }
+                    else
+                    {
+                        parsedVirtual.AddRange(parsedOutputs.Where(d => d.IsVirtual));
+                        parsedVirtual.AddRange(parsedInputs.Where(d => d.IsVirtual));
+                    }
+
+                    var physOuts = parsedOutputs.Where(d => !d.IsVirtual).ToList();
+                    var physIns = parsedInputs.Where(d => !d.IsVirtual).ToList();
+
+                    SyncDeviceCollectionInPlace(AudioOutputs, parsedOutputs);
+                    SyncDeviceCollectionInPlace(AudioInputs, parsedInputs);
+                    SyncDeviceCollectionInPlace(VirtualAudioCables, parsedVirtual);
+                    SyncDeviceCollectionInPlace(PhysicalAudioOutputs, physOuts);
+                    SyncDeviceCollectionInPlace(PhysicalAudioInputs, physIns);
+
+                    var parsedSessions = new List<AudioSessionItemModel>();
                     if (mix["sessions"] is JArray sess)
                     {
                         foreach (var s in sess.OfType<JObject>())
                         {
-                            AudioSessions.Add(new AudioSessionItemModel
+                            var proc = s["process_name"]?.ToString();
+                            if (string.IsNullOrWhiteSpace(proc)) proc = s["app_name"]?.ToString() ?? "";
+                            var disp = s["display_name"]?.ToString();
+                            if (string.IsNullOrWhiteSpace(disp)) disp = proc;
+                            int peakPct = s["peak_percent"]?.Value<int>() ?? (int)Math.Round((s["peak_level"]?.Value<double>() ?? 0.0) * 100.0);
+                            var item = new AudioSessionItemModel
                             {
                                 Pid = s["pid"]?.Value<uint>() ?? 0,
-                                ProcessName = s["process_name"]?.ToString() ?? "",
-                                DisplayName = s["display_name"]?.ToString() ?? "",
-                                VolumePercent = s["volume_percent"]?.Value<int>() ?? 100,
+                                ProcessName = proc,
+                                DisplayName = disp,
                                 Muted = s["muted"]?.Value<bool>() ?? false,
-                                PeakLevel = s["peak_level"]?.Value<double>() ?? 0
-                            });
+                                PeakPercent = Math.Clamp(peakPct, 0, 100),
+                                PeakLevel = s["peak_level"]?.Value<double>() ?? (peakPct / 100.0),
+                                DeviceId = s["device_id"]?.ToString() ?? "",
+                                DeviceName = s["device_name"]?.ToString() ?? "",
+                                SuppressVolumeCallback = true,
+                                VolumePercent = Math.Clamp(s["volume_percent"]?.Value<int>() ?? 100, 0, 100)
+                            };
+                            item.SuppressVolumeCallback = false;
+                            parsedSessions.Add(item);
                         }
                     }
+                    SyncSessionCollectionInPlace(AudioSessions, parsedSessions);
+
+                    // Sync live volume/mute/peak into the active profile's custom vertical volume bars
+                    if (SelectedProfile != null && SelectedProfile.CustomVolumeBars.Count > 0)
+                    {
+                        var allDevices = parsedOutputs.Concat(parsedInputs).ToList();
+                        foreach (var bar in SelectedProfile.CustomVolumeBars)
+                        {
+                            bar.VolumeChangedCallback = OnCustomVolumeBarSliderChanged;
+                            var kind = (bar.Kind ?? "output").ToLowerInvariant();
+                            if (kind == "mic")
+                            {
+                                bar.Muted = IsMicMutedLive;
+                                if (!IsRecentlyDragged("mic:DEFAULT_MIC"))
+                                {
+                                    bar.SuppressVolumeCallback = true;
+                                    bar.VolumePercent = MicVolumePercent;
+                                    bar.SuppressVolumeCallback = false;
+                                }
+                            }
+                            else if (kind == "app")
+                            {
+                                var matchSess = parsedSessions.FirstOrDefault(s =>
+                                    string.Equals(s.EffectiveTarget, bar.Target, StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(s.DisplayName, bar.Target, StringComparison.OrdinalIgnoreCase));
+                                if (matchSess != null)
+                                {
+                                    bar.Muted = matchSess.Muted;
+                                    bar.PeakPercent = matchSess.PeakPercent;
+                                    if (!IsRecentlyDragged($"app:{bar.Target}"))
+                                    {
+                                        bar.SuppressVolumeCallback = true;
+                                        bar.VolumePercent = matchSess.VolumePercent;
+                                        bar.SuppressVolumeCallback = false;
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                var matchDev = allDevices.FirstOrDefault(d =>
+                                    string.Equals(d.Id, bar.Target, StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(d.Name, bar.Target, StringComparison.OrdinalIgnoreCase));
+                                if (matchDev != null)
+                                {
+                                    bar.Muted = matchDev.Muted;
+                                    bar.PeakPercent = matchDev.PeakPercent;
+                                    if (!IsRecentlyDragged($"dev:{bar.Target}"))
+                                    {
+                                        bar.SuppressVolumeCallback = true;
+                                        bar.VolumePercent = matchDev.VolumePercent;
+                                        bar.SuppressVolumeCallback = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    UpdateAudioHubBarMembershipFlags();
+                    OnPropertyChanged(nameof(HasVirtualAudioCables));
+                    OnPropertyChanged(nameof(HasPhysicalAudioOutputs));
+                    OnPropertyChanged(nameof(HasPhysicalAudioInputs));
+                    OnPropertyChanged(nameof(HasAudioSessions));
+                    OnPropertyChanged(nameof(AudioHubSummaryText));
                 });
                 return true;
             }

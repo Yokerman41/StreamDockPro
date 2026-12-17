@@ -128,7 +128,11 @@ namespace StreamDockWinUI.ViewModels
             HasSpotifyVolumeBarInProfile = hasSpotify;
             HasVoicemeeterVolumeBarInProfile = hasVm;
             VoicemeeterDockTarget = vmTarget;
+            BindCustomVolumeBarsCallbacks();
+            OnPropertyChanged(nameof(ActiveCustomVolumeBars));
+            OnPropertyChanged(nameof(HasCustomVolumeBars));
             OnPropertyChanged(nameof(HasAnyProfileVolumeBar));
+            UpdateAudioHubBarMembershipFlags();
 
             _isRefreshingVolumeSliders = true;
             try
@@ -152,6 +156,10 @@ namespace StreamDockWinUI.ViewModels
             if (hasVm)
             {
                 _ = RequestVoicemeeterStateAsync();
+            }
+            if (HasCustomVolumeBars)
+            {
+                _ = RefreshAudioMixerAsync();
             }
         }
 

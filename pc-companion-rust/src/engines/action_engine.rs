@@ -28,7 +28,11 @@ impl ActionEngine {
         let v = action_value.trim().to_uppercase();
         match t.as_str() {
             "MEDIA_CONTROL" => matches!(v.as_str(), "VOLUME_MUTE" | "SPOTIFY_MUTE"),
-            "AUDIO_MIXER" => v == "MIC_MUTE_TOGGLE" || v.starts_with("APP_MUTE:"),
+            "AUDIO_MIXER" => {
+                v == "MIC_MUTE_TOGGLE"
+                    || v.starts_with("APP_MUTE:")
+                    || v.starts_with("DEVICE_MUTE:")
+            }
             "TIKTOK_LIVE_STUDIO" => matches!(v.as_str(), "TOGGLE_MIC" | "TOGGLE_AUDIO"),
             "OBS_SCENE_SWITCH" => v == "TOGGLE_MUTE" || v.starts_with("SOURCE_TOGGLE:"),
             "VOICEMEETER" | "VOICEMEETER_CONTROL" => {
@@ -161,11 +165,18 @@ impl ActionEngine {
                     {
                         VoicemeeterPlugin::execute_action(action_value)
                     } else if action_value.starts_with("CYCLE_AUDIO_OUTPUT")
+                        || action_value.starts_with("CYCLE_AUDIO_INPUT")
                         || action_value.starts_with("SET_AUDIO_OUTPUT:")
+                        || action_value.starts_with("SET_AUDIO_INPUT:")
                         || action_value.starts_with("MIC_MUTE_TOGGLE")
                         || action_value.starts_with("MIC_SET_VOL:")
+                        || action_value.starts_with("VOLUME_SLIDER_MIC")
+                        || action_value.starts_with("DEVICE_MUTE:")
+                        || action_value.starts_with("DEVICE_VOL:")
+                        || action_value.starts_with("VOLUME_SLIDER_DEVICE:")
                         || action_value.starts_with("APP_VOL:")
                         || action_value.starts_with("APP_MUTE:")
+                        || action_value.starts_with("VOLUME_SLIDER_APP:")
                     {
                         AudioMixerPlugin::execute_action(action_value)
                     } else {
@@ -202,6 +213,19 @@ impl ActionEngine {
                         VoicemeeterPlugin::execute_action(action_value)
                     } else if action_value.starts_with("SOUNDBOARD_") {
                         SoundboardPlugin::execute_action(action_value)
+                    } else if action_value.starts_with("CYCLE_AUDIO_")
+                        || action_value.starts_with("SET_AUDIO_")
+                        || action_value.starts_with("DEVICE_MUTE:")
+                        || action_value.starts_with("DEVICE_VOL:")
+                        || action_value.starts_with("VOLUME_SLIDER_DEVICE:")
+                        || action_value.starts_with("APP_MUTE:")
+                        || action_value.starts_with("APP_VOL:")
+                        || action_value.starts_with("VOLUME_SLIDER_APP:")
+                        || action_value.starts_with("MIC_MUTE_TOGGLE")
+                        || action_value.starts_with("MIC_SET_VOL:")
+                        || action_value.starts_with("VOLUME_SLIDER_MIC")
+                    {
+                        AudioMixerPlugin::execute_action(action_value)
                     } else {
                         info!("Generic action executed: {action_type} -> {action_value}");
                         Ok(())

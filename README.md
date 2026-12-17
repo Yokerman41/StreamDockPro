@@ -1,4 +1,4 @@
-# Stream Dock Pro `v3.0.0`
+# Stream Dock Pro `v3.1.0`
 
 Plataforma profesional de control remoto, automatización de escritorio y superficie táctil interactiva multi-dispositivo para **Windows, Android y Navegador Web (LAN)**, impulsada por un núcleo asíncrono en **Rust** con aislamiento por dispositivo y latencia cero.
 
@@ -12,7 +12,7 @@ Plataforma profesional de control remoto, automatización de escritorio y superf
 
 ---
 
-## 📦 Descargas Oficiales (`v3.0.0`)
+## 📦 Descargas Oficiales (`v3.1.0`)
 
 <p>
   <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77">
@@ -24,24 +24,23 @@ Instala **Stream Dock Pro** desde [**Microsoft Store (Recomendado)**](https://ap
 
 | Plataforma | Descarga | Descripción |
 | :--- | :--- | :--- |
-| **Windows (Microsoft Store · Recomendado)** | [**Descargar en Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) | Versión oficial `v3.0.0` certificada y firmada por Microsoft (sin avisos de SmartScreen, actualizaciones automáticas y ADB USB integrado). |
-| **Windows (Instalador Directo)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico `v3.0.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos. |
-| **Windows (Portable)** | [`StreamDockPro.exe`](./dist/StreamDockPro.exe) | Ejecutable único portable `v3.0.0` con el Servidor Rust y Web Deck embebidos automáticamente. |
-| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android `v3.0.0` (`1.62 MB`, firmada en producción, R8 optimizada) lista para instalar en teléfonos o tablets. |
+| **Windows (Microsoft Store · Recomendado)** | [**Descargar en Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) | Versión oficial `v3.1.0` certificada y firmada por Microsoft (sin avisos de SmartScreen, actualizaciones automáticas y ADB USB integrado). |
+| **Windows (Instalador Directo)** | [`StreamDockPro_Instalador.exe`](./dist/StreamDockPro_Instalador.exe) | Instalador gráfico `v3.1.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos. |
+| **Windows (Portable)** | [`StreamDockPro.exe`](./dist/StreamDockPro.exe) | Ejecutable único portable `v3.1.0` con el Servidor Rust y Web Deck embebidos automáticamente. |
+| **Android (APK Firmado)** | [`StreamDockPro.apk`](./dist/Android/StreamDockPro.apk) | Aplicación Android `v3.1.0` (`1.62 MB`, firmada en producción, R8 optimizada) lista para instalar en teléfonos o tablets. |
 | **Web Deck (Cero Instalación)** | `http://<IP-DE-TU-PC>:8081/` | Incluido en el servidor de Windows: úsalo en cualquier teléfono, tablet, iPad o navegador en tu red Wi-Fi con PIN permanente de 6 dígitos. |
 
 ---
 
-## ✨ Novedades Principales en `v3.0.0`
+## ✨ Novedades Principales en `v3.1.0`
 
-* **🌐 Web Deck LAN Permanente (Cero Instalación)**: Convierte cualquier teléfono (Android o iPhone), tablet o navegador en un Stream Dock táctil de solo control con **Panel Deck + 3 Barras de Volumen + Monitor PC en vivo**. Protegido con **PIN permanente de 6 dígitos** y confirmación en el PC, perfil fijo `WEB-DEVICE-MAIN` que nunca se borra, tema Claro/Oscuro y **modo horizontal lateral (`↻`)** para aprovechar el 100% de la pantalla.
-* **🎮 Acciones Secundarias y Doble Toque Universales para Apps y Juegos**: Dentro de **`🚀 Abrir app`**, asigna acciones secundarias (pulsación larga) y doble toque ligadas estrictamente al programa del botón (*Traer al frente*, *Minimizar*, *Maximizar*, *Cerrar*, *Forzar cierre*, *Reiniciar*, *Silenciar audio WASAPI* y controles nativos para OBS, Spotify, TikTok LIVE y Voicemeeter). Incluye **Resolvedor Universal de Launchers** para **Epic Games / Fortnite (`.url`), Steam, Xbox / Game Pass (`gamelaunchhelper` → `cod.exe`), Battle.net, Riot, Rockstar, EA y Ubisoft**, emparejamiento inteligente en 4 niveles con lista negra de navegadores, tolerancia a anti-cheat de kernel (EAC/Ricochet/Vanguard) y selector en vivo **`🎯 Abierto`**.
-* **🧩 Cuadrículas Personalizables por Perfil (`1×1` hasta `8×8`)**: Crea y redimensiona perfiles con las filas y columnas exactas que necesites desde el creador interactivo **`+ Nuevo`** o desde *Perfil Activo*, con sincronización exacta en Editor PC, Deck Flotante, Web Deck y App Android.
-* **🖱️ Arrastrar y Soltar Universal + Guardado en Lote**: Arrastra cualquier acción de las 12 categorías o accesos directos del Escritorio directamente a cualquier tecla de la cuadrícula sin perder los cambios pendientes (`● Guardar (N)`).
-* **🎚️ 3 Barras Deslizantes Verticales de Volumen Simultáneas**: Control táctil de `0%` a `100%` en tiempo real para **Audio PC**, **Spotify Exclusivo** y **Voicemeeter** (con selector de canal `Mic / VAIO / AUX / A1 / A2 / B1`) visibles simultáneamente en PC, Android y Web Deck.
-* **🎛️ Comportamiento y Apariencia Independiente**: Tarjeta siempre visible en todas las categorías para *Confirmar manteniendo pulsado 1,2 s*, *Push-to-Talk*, *Alternar 2 estados visuales (ON / OFF)* y tamaño de tecla (*Ancho × Alto* `1..4`).
-* **⌨️ 104 Atajos Oficiales de Windows + 🌐 Abrir URL + 🔊 Soundboard + 🪟 Deck Flotante (`Ctrl+Alt+Space`)**: Catálogo buscable de atajos Windows, apertura directa de sitios web, reproductor nativo de clips de audio MP3/WAV/OGG/M4A, perfiles portables `.sdprofile`, **Live Tally** en vivo, **Dial Rotatorio Virtual** en Android y servidor **MCP JSON-RPC 2.0** en `/mcp`.
-* **🎥 OBS Studio + 🎵 TikTok LIVE Studio + 🎛️ Voicemeeter Banana + 📊 Monitor PC + 🧰 Administrador de Tareas**: Control completo de directos, mezcla de audio profesional, telemetría CPU/GPU/RAM/Red con colores por marca (NVIDIA/AMD/Intel) y gestión remota de procesos Windows con iconos reales.
+* **🎨 Sistema de Iconos Vectoriales Híbrido (PC, Android y Web Deck)**: Iconos vectoriales limpios de estudio y **60 logos de marca** nítidos sincronizados en todas las plataformas.
+* **🌐 Catálogo de 58 Páginas Populares en «Abrir URL» + Arrastrar y Soltar**: 7 categorías (*Streaming, Redes, IA, Productividad, Buscadores, Gaming y Compras*) con buscador en vivo, filtros por categoría, colores/logos oficiales automáticos y **drag & drop** tanto desde el catálogo como desde enlaces arrastrados del navegador.
+* **🪟 Arrastrar Apps desde el Menú Inicio de Windows 10/11 (UWP / MSIX / `.lnk` / `.exe`)**: Resolución nativa vía COM `IShellItem2` (`shell:AppsFolder\AUMID`), extracción automática de icono en alta calidad y lanzamiento nativo desde Rust.
+* **🔊 Motor Soundboard Monocanal Instantáneo**: Cualquier pulsación corta al instante el sonido anterior y reinicia el clip desde `0:00` sin solapamientos ni ecos.
+* **🔤 Tipografía Inter v4.1 Embebida y Controles de Ventana Rediseñados**: Escala visual más legible y botones circulares de color a la derecha con iconos vectoriales siempre visibles (`−`, `□`, `×`).
+* **🔒 Instancia Única Inteligente en Windows**: Evita abrir dos instancias simultáneas de Stream Dock Pro, muestra una advertencia localizada en los 5 idiomas y restaura automáticamente la ventana activa desde la bandeja del sistema.
+* **🌐 Web Deck LAN Permanente + 🎚️ Audio Hub Completo + 🎥 OBS / TikTok LIVE / Voicemeeter**: Todo el núcleo `v3.0` (Web Deck LAN con PIN de 6 dígitos, cuadrículas `1×1`–`8×8`, barras de volumen simultáneas, acciones secundarias y doble toque universales para juegos/launchers, 104 atajos Windows, Monitor PC y Administrador de Tareas).
 
 ---
 
@@ -55,20 +54,20 @@ StreamDockPro/
 ├── pc-companion-rust/       # Servidor Núcleo en Rust (Axum, Tokio, Win32, WASAPI, Web Deck, MCP)
 ├── pc-companion-winui/      # Editor GUI para Windows en WPF / C# (.NET 8)
 ├── app/                     # Aplicación Android en Kotlin + Jetpack Compose + Room
-├── crear_ejecutable_pc.bat  # Empaquetador del ejecutable único e instalador Windows v3.0.0
+├── crear_ejecutable_pc.bat  # Empaquetador del ejecutable único e instalador Windows v3.1.0
 ├── crear_apk_android.bat    # Compilador y exportador del APK firmado de Android
-└── dist/                    # Binarios compilados v3.0.0 listos para descargar
+└── dist/                    # Binarios compilados v3.1.0 listos para descargar
 ```
 
 ---
 
 ## 🛠️ Compilación y Firma Digital desde el Código Fuente
 
-* **Generar Ejecutable Único e Instalador de PC (`v3.0.0`)**:
+* **Generar Ejecutable Único e Instalador de PC (`v3.1.0`)**:
   Ejecuta `crear_ejecutable_pc.bat` (genera `dist\StreamDockPro.exe` y `dist\StreamDockPro_Instalador.exe` con ADB embebido).
 * **Generar Paquete MSIX para Microsoft Store**:
   Ejecuta `crear_msix_store.bat` o `packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-msix.yml` en GitHub Actions).
-* **Generar APK y AAB Firmados de Android (`v3.0.0`)**:
+* **Generar APK y AAB Firmados de Android (`v3.1.0`)**:
   Ejecuta `crear_apk_android.bat` (genera `dist\Android\StreamDockPro.apk` firmado en producción y lo instala por ADB si hay un teléfono conectado) o `crear_aab_playstore.bat` (genera además `dist\Android\StreamDockPro.aab` para Google Play).
 * Consulta la guía paso a paso completa en [`packaging/GUIA_FIRMA_DIGITAL.md`](./packaging/GUIA_FIRMA_DIGITAL.md).
 

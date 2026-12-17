@@ -43,6 +43,7 @@ data class ProfileEntity(
     val pinnedRowEnabled: Boolean = false,
     val autoReturnSeconds: Int = 0,
     val autoReturnProfileId: String? = null,
+    val customVolumeBarsJson: String? = null,
 )
 
 @Entity(

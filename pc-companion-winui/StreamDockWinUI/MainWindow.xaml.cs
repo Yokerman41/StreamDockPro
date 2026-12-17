@@ -567,11 +567,21 @@ namespace StreamDockWinUI
             }
         }
 
-        private void RestoreFromTray()
+        public void RestoreFromTray()
         {
-            Show();
-            WindowState = WindowState.Normal;
+            if (!IsVisible)
+            {
+                Show();
+            }
+            if (WindowState == WindowState.Minimized)
+            {
+                WindowState = WindowState.Normal;
+            }
             Activate();
+            var prevTopmost = Topmost;
+            Topmost = true;
+            Topmost = prevTopmost;
+            Focus();
         }
 
         private void MinimizeToTray_Click(object sender, RoutedEventArgs e)
@@ -806,11 +816,20 @@ namespace StreamDockWinUI
         {
             if (sender is FrameworkElement targetEl && targetEl.DataContext is ButtonModel targetBtn)
             {
-                if (e.Data.GetDataPresent("StreamDockButton") ||
-                    e.Data.GetDataPresent("StreamDockActionOption") ||
-                    e.Data.GetDataPresent(DataFormats.FileDrop))
+                if (e.Data.GetDataPresent("StreamDockButton"))
                 {
                     targetBtn.IsDropTarget = true;
+                    e.Effects = e.AllowedEffects.HasFlag(DragDropEffects.Move)
+                        ? DragDropEffects.Move
+                        : ShellDropHelper.ChooseAllowedDropEffect(e.AllowedEffects);
+                    e.Handled = true;
+                }
+                else if (e.Data.GetDataPresent("StreamDockActionOption") ||
+                         ShellDropHelper.CanExtractDroppedItem(e.Data))
+                {
+                    targetBtn.IsDropTarget = true;
+                    e.Effects = ShellDropHelper.ChooseAllowedDropEffect(e.AllowedEffects);
+                    e.Handled = true;
                 }
             }
         }
@@ -827,11 +846,14 @@ namespace StreamDockWinUI
         {
             if (e.Data.GetDataPresent("StreamDockButton"))
             {
-                e.Effects = DragDropEffects.Move;
+                e.Effects = e.AllowedEffects.HasFlag(DragDropEffects.Move)
+                    ? DragDropEffects.Move
+                    : ShellDropHelper.ChooseAllowedDropEffect(e.AllowedEffects);
             }
-            else if (e.Data.GetDataPresent("StreamDockActionOption") || e.Data.GetDataPresent(DataFormats.FileDrop))
+            else if (e.Data.GetDataPresent("StreamDockActionOption") ||
+                     ShellDropHelper.CanExtractDroppedItem(e.Data))
             {
-                e.Effects = DragDropEffects.Copy;
+                e.Effects = ShellDropHelper.ChooseAllowedDropEffect(e.AllowedEffects);
             }
             else
             {
@@ -849,6 +871,7 @@ namespace StreamDockWinUI
 
             if (e.Data.GetDataPresent("StreamDockActionOption"))
             {
+                e.Handled = true;
                 if (e.Data.GetData("StreamDockActionOption") is DraggedActionOption actionOpt &&
                     sender is FrameworkElement targetEl &&
                     targetEl.DataContext is ButtonModel targetBtn &&
@@ -861,6 +884,7 @@ namespace StreamDockWinUI
 
             if (e.Data.GetDataPresent("StreamDockButton"))
             {
+                e.Handled = true;
                 if (e.Data.GetData("StreamDockButton") is ButtonModel sourceBtn &&
                     sender is FrameworkElement targetEl &&
                     targetEl.DataContext is ButtonModel targetBtn &&
@@ -871,29 +895,47 @@ namespace StreamDockWinUI
                 return;
             }
 
-            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (ShellDropHelper.CanExtractDroppedItem(e.Data))
             {
-                var files = (string[])e.Data.GetData(DataFormats.FileDrop);
-                if (files != null && files.Length > 0)
+                e.Handled = true;
+                var dropped = ShellDropHelper.TryExtractDroppedItem(e.Data);
+                if (dropped != null &&
+                    sender is FrameworkElement element &&
+                    element.DataContext is ButtonModel buttonModel)
                 {
-                    var filePath = files[0];
-                    var fileName = Path.GetFileNameWithoutExtension(filePath);
+                    var matchedUrlPreset = dropped.ActionType == "OPEN_URL"
+                        ? Models.UrlPresetCatalog.FindMatchForUrl(dropped.LaunchTarget)
+                        : null;
 
-                    if (sender is FrameworkElement element && element.DataContext is ButtonModel buttonModel)
+                    buttonModel.Label = dropped.DisplayName;
+                    buttonModel.ActionType = dropped.ActionType;
+                    buttonModel.ActionValue = dropped.LaunchTarget;
+                    buttonModel.BackgroundColor = dropped.ActionType == "OPEN_URL"
+                        ? (matchedUrlPreset?.BrandColor ?? "#2563EB")
+                        : "#2A2A3C";
+
+                    if (dropped.Icon != null)
                     {
-                        buttonModel.Label = fileName;
-                        buttonModel.ActionType = "LAUNCH_APP";
-                        buttonModel.ActionValue = filePath;
-                        buttonModel.BackgroundColor = "#2A2A3C";
-                        buttonModel.TryExtractIcon(filePath);
+                        buttonModel.ApplyExtractedBitmap(dropped.Icon);
+                    }
+                    else if (dropped.ActionType == "OPEN_URL")
+                    {
+                        buttonModel.IconImage = null;
+                        buttonModel.IconName = matchedUrlPreset?.IconKey
+                            ?? VectorIconCatalog.InferCanonicalKey(dropped.ActionType, dropped.LaunchTarget)
+                            ?? "globe";
+                    }
+                    else
+                    {
+                        buttonModel.TryExtractIcon(dropped.LaunchTarget);
+                    }
 
-                        if (DataContext is MainViewModel mainViewModel)
-                        {
-                            mainViewModel.SelectButton(buttonModel);
-                            mainViewModel.MarkButtonUnsaved(buttonModel);
-                            await mainViewModel.SaveButtonConfiguration();
-                            mainViewModel.StatusMessage = $"✓ Botón #{buttonModel.Position + 1} configurado con icono e imagen: '{fileName}'";
-                        }
+                    if (DataContext is MainViewModel mainViewModel)
+                    {
+                        mainViewModel.SelectButton(buttonModel);
+                        mainViewModel.MarkButtonUnsaved(buttonModel);
+                        await mainViewModel.SaveButtonConfiguration();
+                        mainViewModel.StatusMessage = $"✓ Botón #{buttonModel.Position + 1} configurado con '{dropped.DisplayName}'";
                     }
                 }
             }

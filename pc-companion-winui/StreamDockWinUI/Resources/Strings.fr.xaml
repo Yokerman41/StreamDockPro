@@ -37,17 +37,20 @@
     <!-- Right Inspector -->
     <sys:String x:Key="Str_KeyInspectorHeader">INSPECTEUR DE TOUCHE</sys:String>
     <sys:String x:Key="Str_ActionCategoryHeader">CATÉGORIE D'ACTION</sys:String>
-    <sys:String x:Key="Str_CatAudioPc">🎵 Audio PC</sys:String>
-    <sys:String x:Key="Str_CatSpotify">🟢 Spotify</sys:String>
-    <sys:String x:Key="Str_CatObs">🎥 OBS Studio</sys:String>
-    <sys:String x:Key="Str_CatTikTok">📱 TikTok LIVE</sys:String>
-    <sys:String x:Key="Str_CatVoicemeeter">🎛️ Voicemeeter</sys:String>
-    <sys:String x:Key="Str_CatLaunchApp">🚀 Lancer App</sys:String>
-    <sys:String x:Key="Str_CatWindows">🪟 Fenêtres</sys:String>
-    <sys:String x:Key="Str_CatHotkey">⌨️ Raccourci</sys:String>
-    <sys:String x:Key="Str_CatNavigate">📄 Page / Panneau</sys:String>
-    <sys:String x:Key="Str_CatSystem">⚙️ Système</sys:String>
-    <sys:String x:Key="Str_CatMultiAction">⚡ Multi-Action (Macro séquentielle)</sys:String>
+    <sys:String x:Key="Str_CatAudioPc">Audio PC</sys:String>
+    <sys:String x:Key="Str_CatSpotify">Spotify</sys:String>
+    <sys:String x:Key="Str_CatObs">OBS Studio</sys:String>
+    <sys:String x:Key="Str_CatTikTok">TikTok LIVE</sys:String>
+    <sys:String x:Key="Str_CatVoicemeeter">Voicemeeter</sys:String>
+    <sys:String x:Key="Str_CatLaunchApp">Lancer App</sys:String>
+    <sys:String x:Key="Str_CatWindows">Fenêtres</sys:String>
+    <sys:String x:Key="Str_CatHotkey">Raccourci</sys:String>
+    <sys:String x:Key="Str_CatNavigate">Page / Panneau</sys:String>
+    <sys:String x:Key="Str_CatSystem">Système</sys:String>
+    <sys:String x:Key="Str_CatAudioMixer">Mixeur</sys:String>
+    <sys:String x:Key="Str_CatSoundboard">Soundboard</sys:String>
+    <sys:String x:Key="Str_CatOpenUrl">Ouvrir URL</sys:String>
+    <sys:String x:Key="Str_CatMultiAction">Multi-Action (Macro séquentielle)</sys:String>
     <sys:String x:Key="Str_CommandAssignedHeader">COMMANDE / CHEMIN ASSIGNÉ</sys:String>
     <sys:String x:Key="Str_SecurityProHeader">SÉCURITÉ ET APPUI PRO</sys:String>
     <sys:String x:Key="Str_ConfirmHold">🔒 Maintenir 1,2s pour confirmer</sys:String>
@@ -72,4 +75,6 @@
     <sys:String x:Key="Str_StartupDisabled">Démarrage automatique avec Windows désactivé.</sys:String>
     <sys:String x:Key="Str_StartupError">Impossible de modifier le démarrage automatique avec Windows.</sys:String>
     <sys:String x:Key="Str_LanguageUpdated">🌐 Langue mise à jour.</sys:String>
+    <sys:String x:Key="Str_AlreadyRunningTitle">Stream Dock Pro est déjà actif</sys:String>
+    <sys:String x:Key="Str_AlreadyRunningMessage">Stream Dock Pro est déjà en cours d'exécution.&#10;&#10;Une seule instance est autorisée à la fois. S'il était réduit dans la zone de notification, la fenêtre principale a été restaurée.</sys:String>
 </ResourceDictionary>

@@ -150,6 +150,7 @@ namespace StreamDockWinUI.ViewModels
             if (command == null) return false;
             return ReferenceEquals(command, SelectActionPresetCommand)
                 || ReferenceEquals(command, ApplyProV3PresetCommand)
+                || ReferenceEquals(command, ApplyUrlPresetCommand)
                 || ReferenceEquals(command, SelectObsItemCommand)
                 || ReferenceEquals(command, SelectTikTokItemCommand)
                 || ReferenceEquals(command, ApplyWindowsHotkeyCommand)
@@ -158,7 +159,12 @@ namespace StreamDockWinUI.ViewModels
                 || ReferenceEquals(command, BrowseFileCommand)
                 || ReferenceEquals(command, BrowseSoundboardFileCommand)
                 || ReferenceEquals(command, BrowseSoundboardFolderCommand)
-                || ReferenceEquals(command, ApplyTypedUrlCommand);
+                || ReferenceEquals(command, ApplyTypedUrlCommand)
+                || ReferenceEquals(command, AssignDeviceDefaultButtonCommand)
+                || ReferenceEquals(command, AssignDeviceMuteButtonCommand)
+                || ReferenceEquals(command, AssignDeviceSliderButtonCommand)
+                || ReferenceEquals(command, AssignAppMuteButtonCommand)
+                || ReferenceEquals(command, AssignAppSliderButtonCommand);
         }
 
         public void AssignDraggedActionToButton(ButtonModel target, ICommand command, object? parameter)
@@ -222,6 +228,10 @@ namespace StreamDockWinUI.ViewModels
             {
                 IsSpotifyInstalled = SpotifyController.IsSpotifyInstalled();
             }
+            else if (categoryTab == "AUDIO_MIXER")
+            {
+                _ = RefreshAudioMixerAsync();
+            }
             else if (categoryTab == "OBS_SCENE_SWITCH" && ObsScenes.Count == 0 && !IsObsScanning)
             {
                 _ = ScanObsWebSocketAsync();
@@ -243,7 +253,7 @@ namespace StreamDockWinUI.ViewModels
                 if (categoryTab == "OPEN_URL")
                 {
                     if (string.IsNullOrWhiteSpace(SelectedButton.IconName) || SelectedButton.IconName == "none")
-                        SelectedButton.IconName = "🌐";
+                        SelectedButton.IconName = "globe";
                     if (string.IsNullOrWhiteSpace(SelectedButton.Label))
                         SelectedButton.Label = "Abrir Web";
                     HasUnsavedChanges = true;
@@ -373,25 +383,25 @@ namespace StreamDockWinUI.ViewModels
             {
                 case "PANEL:QUICK_DECK":
                     SelectedButton.Label = "Quick Deck";
-                    SelectedButton.IconName = "apps";
+                    SelectedButton.IconName = "bolt";
                     SelectedButton.BackgroundColor = "#2196F3";
                     StatusMessage = "⚡ Botón configurado para abrir el panel Quick Deck en la app";
                     break;
                 case "PANEL:PC_MONITOR":
                     SelectedButton.Label = "Monitor PC";
-                    SelectedButton.IconName = "computer";
+                    SelectedButton.IconName = "chart";
                     SelectedButton.BackgroundColor = "#10B981";
                     StatusMessage = "📊 Botón configurado para abrir el Monitor de PC en la app";
                     break;
                 case "PANEL:OBS_STUDIO":
                     SelectedButton.Label = "Panel OBS";
-                    SelectedButton.IconName = "tv";
+                    SelectedButton.IconName = "obs";
                     SelectedButton.BackgroundColor = "#4F46E5";
                     StatusMessage = "🎥 Botón configurado para abrir el panel OBS Studio en la app";
                     break;
                 case "PANEL:TIKTOK_LIVE":
                     SelectedButton.Label = "TikTok LIVE";
-                    SelectedButton.IconName = "stream";
+                    SelectedButton.IconName = "tiktok";
                     SelectedButton.BackgroundColor = "#FE2C55";
                     StatusMessage = "📱 Botón configurado para abrir el panel TikTok LIVE en la app";
                     break;
@@ -583,6 +593,18 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.ActionType = "OBS_SCENE_SWITCH";
                 SelectedButton.IconImage = null;
             }
+            else if (SelectedCategoryTab == "AUDIO_MIXER" ||
+                     presetValue is "CYCLE_AUDIO_OUTPUT" or "CYCLE_AUDIO_INPUT" or "MIC_MUTE_TOGGLE" or "VOLUME_SLIDER_MIC" ||
+                     presetValue.StartsWith("SET_AUDIO_OUTPUT:", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("SET_AUDIO_INPUT:", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("DEVICE_MUTE:", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("VOLUME_SLIDER_DEVICE:", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("APP_MUTE:", StringComparison.OrdinalIgnoreCase) ||
+                     presetValue.StartsWith("VOLUME_SLIDER_APP:", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedButton.ActionType = "AUDIO_MIXER";
+                SelectedButton.IconImage = null;
+            }
             else if (SelectedCategoryTab == "VOICEMEETER" ||
                      presetValue.StartsWith("VOICEMEETER_", StringComparison.OrdinalIgnoreCase) ||
                      presetValue.StartsWith("VOLUME_SLIDER_VM_", StringComparison.OrdinalIgnoreCase) ||
@@ -601,7 +623,34 @@ namespace StreamDockWinUI.ViewModels
 
             SelectedButton.ActionValue = presetValue;
 
-            if (SelectedButton.ActionType == "VOICEMEETER")
+            if (SelectedButton.ActionType == "AUDIO_MIXER")
+            {
+                SelectedButton.Label = presetValue switch
+                {
+                    "CYCLE_AUDIO_OUTPUT" => "Ciclar salida",
+                    "CYCLE_AUDIO_INPUT" => "Ciclar mic.",
+                    "MIC_MUTE_TOGGLE" => "Silenciar mic.",
+                    "VOLUME_SLIDER_MIC" => "Barra mic.",
+                    _ => presetValue
+                };
+                SelectedButton.IconName = presetValue switch
+                {
+                    "CYCLE_AUDIO_OUTPUT" => "cycle",
+                    "CYCLE_AUDIO_INPUT" => "mic",
+                    "MIC_MUTE_TOGGLE" => "mic_off",
+                    "VOLUME_SLIDER_MIC" => "sliders",
+                    _ => "mixer"
+                };
+                SelectedButton.BackgroundColor = presetValue switch
+                {
+                    "CYCLE_AUDIO_OUTPUT" => "#0284C7",
+                    "CYCLE_AUDIO_INPUT" => "#0D9488",
+                    "MIC_MUTE_TOGGLE" => "#DC2626",
+                    "VOLUME_SLIDER_MIC" => "#EA580C",
+                    _ => "#2563EB"
+                };
+            }
+            else if (SelectedButton.ActionType == "VOICEMEETER")
             {
                 SelectedButton.Label = presetValue switch
                 {
@@ -647,14 +696,15 @@ namespace StreamDockWinUI.ViewModels
                     "VOICEMEETER_TOGGLE:Strip[3].B1" or "VOICEMEETER_TOGGLE:Strip[3].B2" => "stream",
                     "VOICEMEETER_TOGGLE:Strip[4].B1" or "VOICEMEETER_TOGGLE:Strip[4].B2" => "stream",
                     "VOICEMEETER_OUTPUT_B1" or "VOICEMEETER_OUTPUT_B2" => "stream",
+                    "VOICEMEETER_OUTPUT_A2" => "headphones",
                     "VOICEMEETER_TOGGLE:Strip[3].A1" or "VOICEMEETER_TOGGLE:Strip[3].A2" or "VOICEMEETER_TOGGLE:Strip[3].A3" => "vol_up",
                     "VOICEMEETER_TOGGLE:Strip[4].A1" or "VOICEMEETER_TOGGLE:Strip[4].A2" or "VOICEMEETER_TOGGLE:Strip[4].A3" => "vol_up",
-                    "VOLUME_SLIDER_VM_STRIP0" or "VOLUME_SLIDER_VM_STRIP3" or "VOLUME_SLIDER_VM_STRIP4" => "vol_up",
+                    "VOLUME_SLIDER_VM_STRIP0" or "VOLUME_SLIDER_VM_STRIP3" or "VOLUME_SLIDER_VM_STRIP4" => "sliders",
                     var s when s.StartsWith("VOICEMEETER_OUTPUT") => "vol_up",
                     var s when s.Contains("Mute") => "mute",
-                    "VOICEMEETER_RESTART" => "power",
-                    "VOICEMEETER_SHOW" => "apps",
-                    _ => "settings"
+                    "VOICEMEETER_RESTART" => "reboot",
+                    "VOICEMEETER_SHOW" => "voicemeeter",
+                    _ => "voicemeeter"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
@@ -697,14 +747,16 @@ namespace StreamDockWinUI.ViewModels
                 };
                 SelectedButton.IconName = presetValue switch
                 {
-                    "PLAY_PAUSE" or "SPOTIFY_PLAY_PAUSE" => "play",
+                    "PLAY_PAUSE" => "play_pause",
+                    "SPOTIFY_PLAY_PAUSE" => "spotify",
                     "PREV_TRACK" or "SPOTIFY_PREV" => "prev",
                     "NEXT_TRACK" or "SPOTIFY_NEXT" => "next",
-                    "VOLUME_UP" or "SPOTIFY_VOL_UP" or "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY" => "vol_up",
+                    "VOLUME_SLIDER_PC" or "VOLUME_SLIDER_SPOTIFY" => "sliders",
+                    "VOLUME_UP" or "SPOTIFY_VOL_UP" => "vol_up",
                     "VOLUME_DOWN" or "SPOTIFY_VOL_DOWN" => "vol_down",
                     "VOLUME_MUTE" or "SPOTIFY_MUTE" => "mute",
-                    "SPOTIFY_OPEN" => "play",
-                    _ => "play"
+                    "SPOTIFY_OPEN" => "spotify",
+                    _ => "audio_pc"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
@@ -740,7 +792,9 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.IconName = presetValue switch
                 {
                     "LOCK_WORKSTATION" => "lock",
-                    "SHOW_DESKTOP" => "computer",
+                    "SLEEP" => "sleep",
+                    "REBOOT" => "reboot",
+                    "SHOW_DESKTOP" => "desktop",
                     _ => "power"
                 };
                 SelectedButton.BackgroundColor = presetValue == "SHOW_DESKTOP" ? "#3498DB" : "#E74C3C";
@@ -760,8 +814,8 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.IconName = presetValue switch
                 {
                     "CTRL+SHIFT+M" => "mic_off",
-                    "WIN+SHIFT+S" => "computer",
-                    "ALT+F4" => "error",
+                    "WIN+SHIFT+S" => "screenshot",
+                    "ALT+F4" => "win_close",
                     _ => "keyboard"
                 };
                 SelectedButton.BackgroundColor = "#34495E";
@@ -799,14 +853,19 @@ namespace StreamDockWinUI.ViewModels
                 };
                 SelectedButton.IconName = presetValue switch
                 {
-                    "LIVE_START_END" => "stream",
-                    "LIVE_PAUSE_RESUME" => "play",
+                    "LIVE_START_END" => "tiktok",
+                    "LIVE_PAUSE_RESUME" => "pause",
                     "TOGGLE_RECORD" => "record",
                     "TOGGLE_MIC" => "mic_off",
                     "TOGGLE_AUDIO" => "mute",
-                    "HIGHLIGHT" or "CAMERA_EFFECTS" => "tv",
-                    "SOUND_EFFECT" or "AUDIO_FILTER" => "vol_up",
-                    _ => "stream"
+                    "HIGHLIGHT" => "star",
+                    "CAMERA_EFFECTS" => "sparkles",
+                    "CO_HOST" or "MULTI_GUEST" => "users",
+                    "TREASURE_BOX" or "GOODY_BAG" => "gift",
+                    "VOTE" => "chart",
+                    "LIVE_GOAL" => "target",
+                    "SOUND_EFFECT" or "AUDIO_FILTER" => "soundboard",
+                    _ => "tiktok"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
@@ -835,11 +894,12 @@ namespace StreamDockWinUI.ViewModels
                 SelectedButton.IconName = presetValue switch
                 {
                     "START_RECORD" => "record",
-                    "PAUSE_RECORD" => "play",
+                    "PAUSE_RECORD" => "pause",
                     "START_STREAM" => "stream",
-                    "SAVE_REPLAY" => "tv",
+                    "SAVE_REPLAY" => "replay",
                     "TOGGLE_MUTE" => "mic_off",
-                    _ => "tv"
+                    "Escena Principal" => "obs",
+                    _ => "layers"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
@@ -863,10 +923,10 @@ namespace StreamDockWinUI.ViewModels
                 };
                 SelectedButton.IconName = presetValue switch
                 {
-                    "WIN_MINIMIZE" => "computer",
-                    "WIN_MAXIMIZE" => "apps",
-                    "WIN_CLOSE" => "error",
-                    _ => "launch"
+                    "WIN_MINIMIZE" => "win_min",
+                    "WIN_MAXIMIZE" => "win_max",
+                    "WIN_CLOSE" => "win_close",
+                    _ => "rocket"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
                 {
@@ -1065,14 +1125,22 @@ namespace StreamDockWinUI.ViewModels
                 }
                 else if (SelectedButton.ActionType == "LAUNCH_APP")
                 {
-                    var processInfo = new ProcessStartInfo
+                    var val = ShellDropHelper.NormalizeShellLaunchTarget(SelectedButton.ActionValue);
+                    if (val.StartsWith("shell:", StringComparison.OrdinalIgnoreCase))
                     {
-                        FileName = "cmd.exe",
-                        Arguments = $"/C start \"\" \"{SelectedButton.ActionValue}\"",
-                        CreateNoWindow = true,
-                        UseShellExecute = false
-                    };
-                    Process.Start(processInfo);
+                        Process.Start(new ProcessStartInfo("explorer.exe", val) { UseShellExecute = true });
+                    }
+                    else
+                    {
+                        var processInfo = new ProcessStartInfo
+                        {
+                            FileName = "cmd.exe",
+                            Arguments = $"/C start \"\" \"{val}\"",
+                            CreateNoWindow = true,
+                            UseShellExecute = false
+                        };
+                        Process.Start(processInfo);
+                    }
                 }
 
                 StatusMessage = $"▶ Ejecutado localmente (servidor desconectado): {SelectedButton.Label} ({SelectedButton.ActionValue})";

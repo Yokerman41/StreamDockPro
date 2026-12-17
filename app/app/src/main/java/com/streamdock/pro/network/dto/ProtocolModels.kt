@@ -61,6 +61,10 @@ object MessageTypes {
     const val SET_MIC_VOLUME = "set_mic_volume"
     const val SET_AUDIO_OUTPUT = "set_audio_output"
     const val CYCLE_AUDIO_OUTPUT = "cycle_audio_output"
+    const val SET_AUDIO_INPUT = "set_audio_input"
+    const val CYCLE_AUDIO_INPUT = "cycle_audio_input"
+    const val SET_DEVICE_VOLUME = "set_device_volume"
+    const val TOGGLE_DEVICE_MUTE = "toggle_device_mute"
     const val GET_LIVE_STATE = "get_live_state"
     const val LIVE_STATE = "live_state"
     const val PAIRING_PENDING = "pairing_pending"
@@ -263,6 +267,12 @@ data class AudioSessionItem(
     val muted: Boolean = false,
     @SerializedName("peak_level")
     val peakLevel: Float = 0f,
+    @SerializedName("peak_percent")
+    val peakPercent: Int = 0,
+    @SerializedName("device_id")
+    val deviceId: String = "",
+    @SerializedName("device_name")
+    val deviceName: String = "",
 )
 
 data class AudioOutputDevice(
@@ -270,6 +280,16 @@ data class AudioOutputDevice(
     val name: String = "",
     @SerializedName("is_default")
     val isDefault: Boolean = false,
+    val flow: String = "output",
+    @SerializedName("volume_percent")
+    val volumePercent: Int = 100,
+    val muted: Boolean = false,
+    @SerializedName("peak_percent")
+    val peakPercent: Int = 0,
+    @SerializedName("is_virtual")
+    val isVirtual: Boolean = false,
+    @SerializedName("device_kind")
+    val deviceKind: String = "physical_output",
 )
 
 data class AudioMixerState(
@@ -281,9 +301,18 @@ data class AudioMixerState(
     val micVolumePercent: Int = 100,
     @SerializedName("mic_muted")
     val micMuted: Boolean = false,
+    @SerializedName("default_output_id")
+    val defaultOutputId: String = "",
     @SerializedName("default_output_name")
     val defaultOutputName: String = "",
+    @SerializedName("default_input_id")
+    val defaultInputId: String = "",
+    @SerializedName("default_input_name")
+    val defaultInputName: String = "",
     val outputs: List<AudioOutputDevice> = emptyList(),
+    val inputs: List<AudioOutputDevice> = emptyList(),
+    @SerializedName("virtual_cables")
+    val virtualCables: List<AudioOutputDevice> = emptyList(),
     val sessions: List<AudioSessionItem> = emptyList(),
 )
 

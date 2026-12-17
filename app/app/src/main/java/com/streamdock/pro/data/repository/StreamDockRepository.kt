@@ -11,6 +11,7 @@ import com.streamdock.pro.data.local.db.ButtonEntity
 import com.streamdock.pro.data.local.db.ProfileEntity
 import com.streamdock.pro.data.local.db.WorkspaceEntity
 import com.streamdock.pro.data.models.Button as ButtonModel
+import com.streamdock.pro.data.models.CustomVolumeBar
 import com.streamdock.pro.data.models.MacroStep
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
@@ -154,6 +155,7 @@ class StreamDockRepository(
                 pinnedRowEnabled = p.profile.pinnedRowEnabled,
                 autoReturnSeconds = p.profile.autoReturnSeconds,
                 autoReturnProfileId = p.profile.autoReturnProfileId,
+                customVolumeBars = decodeCustomVolumeBars(p.profile.customVolumeBarsJson),
             )
         }
         val buttons = full.profiles.flatMap { p ->
@@ -231,6 +233,7 @@ class StreamDockRepository(
                     pinnedRowEnabled = p.pinnedRowEnabled,
                     autoReturnSeconds = p.autoReturnSeconds,
                     autoReturnProfileId = p.autoReturnProfileId,
+                    customVolumeBarsJson = if (p.customVolumeBars.isEmpty()) null else gson.toJson(p.customVolumeBars),
                 )
             }
             // Filtrar botones huérfanos para no violar la FOREIGN KEY de Room.
@@ -586,6 +589,16 @@ class StreamDockRepository(
         }
     }
 
+    private fun decodeCustomVolumeBars(json: String?): List<CustomVolumeBar> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            gson.fromJson(json, Array<CustomVolumeBar>::class.java)?.toList().orEmpty()
+                .filter { it.target.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun applyRemoteWorkspace(workspace: Workspace) {
         _workspace.value = workspace
         saveToDb(workspace)
@@ -865,8 +878,13 @@ class StreamDockRepository(
                     val parsed = gson.fromJson(payload, AudioMixerState::class.java)
                     if (parsed != null) {
                         _audioMixerState.value = parsed.copy(
+                            defaultOutputId = parsed.defaultOutputId.asNullable().orEmpty(),
                             defaultOutputName = parsed.defaultOutputName.asNullable().orEmpty(),
+                            defaultInputId = parsed.defaultInputId.asNullable().orEmpty(),
+                            defaultInputName = parsed.defaultInputName.asNullable().orEmpty(),
                             outputs = parsed.outputs.asNullable().orEmpty(),
+                            inputs = parsed.inputs.asNullable().orEmpty(),
+                            virtualCables = parsed.virtualCables.asNullable().orEmpty(),
                             sessions = parsed.sessions.asNullable().orEmpty(),
                         )
                     }
@@ -959,6 +977,19 @@ class StreamDockRepository(
                 pinnedRowEnabled = p.pinnedRowEnabled,
                 autoReturnSeconds = p.autoReturnSeconds.coerceAtLeast(0),
                 autoReturnProfileId = p.autoReturnProfileId.asNullable()?.takeIf { it.isNotBlank() },
+                customVolumeBars = p.customVolumeBars.asNullable().orEmpty()
+                    .mapNotNull { bar ->
+                        val b = bar.asNullable() ?: return@mapNotNull null
+                        val tgt = b.target.asNullable()?.trim().orEmpty()
+                        if (tgt.isBlank()) return@mapNotNull null
+                        CustomVolumeBar(
+                            id = b.id.asNullable()?.takeIf { it.isNotBlank() } ?: "bar-${tgt.hashCode()}",
+                            kind = b.kind.asNullable()?.takeIf { it.isNotBlank() } ?: "output",
+                            target = tgt,
+                            label = b.label.asNullable()?.takeIf { it.isNotBlank() } ?: tgt,
+                            color = b.color.asNullable()?.takeIf { it.isNotBlank() } ?: "#3B82F6",
+                        )
+                    },
             )
         }
         val profileIds = profiles.map { it.id }.toSet()
@@ -1218,6 +1249,69 @@ class StreamDockRepository(
                 payload = JsonObject(),
             ),
         )
+    }
+
+    fun setAudioInput(deviceId: String) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.SET_AUDIO_INPUT,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("device_id", deviceId)
+                },
+            ),
+        )
+    }
+
+    fun cycleAudioInput() {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.CYCLE_AUDIO_INPUT,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject(),
+            ),
+        )
+    }
+
+    fun setDeviceVolume(deviceId: String, volumePercent: Int) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.SET_DEVICE_VOLUME,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("device_id", deviceId)
+                    addProperty("volume", volumePercent.coerceIn(0, 100))
+                },
+            ),
+        )
+    }
+
+    fun toggleDeviceMute(deviceId: String) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.TOGGLE_DEVICE_MUTE,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("device_id", deviceId)
+                },
+            ),
+        )
+    }
+
+    fun removeCustomVolumeBarFromProfile(profileId: String, barId: String) {
+        val current = _workspace.value ?: return
+        val updatedProfiles = current.profiles.map { prof ->
+            if (prof.id == profileId) {
+                prof.copy(customVolumeBars = prof.customVolumeBars.filterNot { it.id == barId })
+            } else {
+                prof
+            }
+        }
+        updateWorkspace(current.copy(version = current.version + 1, profiles = updatedProfiles))
     }
 
     fun requestLiveState() {

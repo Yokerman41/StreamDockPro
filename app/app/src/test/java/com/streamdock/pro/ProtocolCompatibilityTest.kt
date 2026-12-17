@@ -172,6 +172,33 @@ class ProtocolCompatibilityTest {
         assertEquals("lock", IconMapper.inferIconNameForAction("SYSTEM_COMMAND", "LOCK_WORKSTATION"))
         assertEquals("record", IconMapper.inferIconNameForAction("OBS_SCENE_SWITCH", "START_RECORD"))
         assertEquals("launch", IconMapper.inferIconNameForAction("LAUNCH_APP", "C:\\Windows\\notepad.exe"))
+        assertEquals("youtube", IconMapper.inferIconNameForAction("OPEN_URL", "https://www.youtube.com"))
+        assertEquals("ytmusic", IconMapper.inferIconNameForAction("OPEN_URL", "https://music.youtube.com"))
+        assertEquals("twitch", IconMapper.inferIconNameForAction("OPEN_URL", "https://www.twitch.tv"))
+        assertEquals("netflix", IconMapper.inferIconNameForAction("OPEN_URL", "https://www.netflix.com"))
+        assertEquals("gemini", IconMapper.inferIconNameForAction("OPEN_URL", "https://gemini.google.com"))
+        assertEquals("gmail", IconMapper.inferIconNameForAction("OPEN_URL", "https://mail.google.com"))
+        assertEquals("steam", IconMapper.inferIconNameForAction("OPEN_URL", "https://store.steampowered.com"))
+        assertEquals("geforcenow", IconMapper.inferIconNameForAction("OPEN_URL", "https://play.geforcenow.com"))
+        assertEquals("amazon", IconMapper.inferIconNameForAction("OPEN_URL", "https://www.amazon.com"))
+        assertEquals("mercadolibre", IconMapper.inferIconNameForAction("OPEN_URL", "https://www.mercadolibre.com"))
+        assertEquals("duckduckgo", IconMapper.inferIconNameForAction("OPEN_URL", "https://duckduckgo.com"))
+        assertEquals("spotify", IconMapper.inferIconNameForAction("MEDIA_CONTROL", "SPOTIFY_PLAY_PAUSE"))
+        assertEquals("sliders", IconMapper.inferIconNameForAction("AUDIO_MIXER", "SLIDER:APP:spotify.exe"))
+        assertEquals("dice", IconMapper.inferIconNameForAction("SOUNDBOARD", "RANDOM:C:\\SFX"))
+        // Logos vectoriales de marca (Opción 2 Híbrida + 50 sitios populares) y compatibilidad con emojis heredados
+        listOf(
+            "spotify", "obs", "tiktok", "voicemeeter", "youtube", "twitch", "whatsapp", "google", "chatgpt", "discord",
+            "kick", "netflix", "primevideo", "disneyplus", "ytmusic", "instagram", "facebook", "x_twitter", "twitter",
+            "reddit", "telegram", "linkedin", "pinterest", "gemini", "claude", "perplexity", "deepseek", "copilot",
+            "gmail", "outlook", "gdrive", "gcalendar", "notion", "canva", "figma", "github", "bing", "duckduckgo",
+            "brave", "yahoo", "wikipedia", "translate", "deepl", "gmaps", "speedtest", "steam", "epicgames", "xbox",
+            "playstation", "nintendo", "roblox", "gog", "geforcenow", "amazon", "mercadolibre", "aliexpress", "temu",
+            "ebay", "shein", "walmart", "etsy",
+        ).forEach { brand ->
+            assertNotNull("Expected brand vector for $brand", IconMapper.getIcon(brand))
+        }
+        assertNotNull(IconMapper.getIcon("🎚️"))
         assertTrue(IconMapper.isBase64Icon("data:image/png;base64,iVBORw0KGgo="))
     }
 

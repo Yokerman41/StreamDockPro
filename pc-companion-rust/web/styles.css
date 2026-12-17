@@ -422,6 +422,34 @@ html, body {
   gap: 8px;
   flex-shrink: 0;
   height: 100%;
+  max-width: 44vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.volume-docks::-webkit-scrollbar {
+  display: none;
+}
+
+.deck-tile.audio-slider-tile {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.audio-tile-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  transition: height 0.04s linear;
+  z-index: 0;
+}
+
+.deck-tile.audio-slider-tile > *:not(.audio-tile-fill) {
+  position: relative;
+  z-index: 1;
 }
 
 .fader-dock {

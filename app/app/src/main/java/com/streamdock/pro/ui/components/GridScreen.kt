@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.PlayArrow
@@ -76,9 +78,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Button as ButtonModel
+import com.streamdock.pro.data.models.CustomVolumeBar
 import com.streamdock.pro.data.models.Profile
 import com.streamdock.pro.data.models.Workspace
 import com.streamdock.pro.network.dto.ActionResultEvent
+import com.streamdock.pro.network.dto.AudioMixerState
 import com.streamdock.pro.network.dto.AudioState
 import com.streamdock.pro.network.dto.LiveStateSnapshot
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
@@ -148,6 +152,7 @@ private fun resolveLiveWidgetPair(
 private fun resolveLiveTally(
     button: ButtonModel?,
     audioState: AudioState?,
+    audioMixerState: AudioMixerState?,
     voicemeeterState: VoicemeeterState?,
     tiktokState: TikTokLiveStudioState?,
     liveState: LiveStateSnapshot? = null,
@@ -159,7 +164,7 @@ private fun resolveLiveTally(
     val value = button.actionValue.trim()
     val upperVal = value.uppercase()
 
-    // 0. Live OBS & Windows Mic Tally (v3.0)
+    // 0. Live OBS & Windows Mic / Audio Hub Tally
     if ((type == "OBS_SCENE_SWITCH" || type == "OBS_CONTROL") && liveState?.obs?.connected == true) {
         if (upperVal.contains("STREAM") && liveState.obs.streaming) {
             return TileLiveTally(isLive = true)
@@ -174,8 +179,39 @@ private fun resolveLiveTally(
             }
         }
     }
-    if (type == "AUDIO_MIXER" && upperVal == "TOGGLE_MIC_MUTE" && liveState?.micMuted == true) {
+    if ((type == "AUDIO_MIXER" || upperVal.startsWith("MIC_MUTE")) &&
+        (upperVal == "TOGGLE_MIC_MUTE" || upperVal == "MIC_MUTE_TOGGLE") &&
+        (liveState?.micMuted == true || audioMixerState?.micMuted == true)
+    ) {
         return TileLiveTally(isMuted = true)
+    }
+    if (audioMixerState != null) {
+        when {
+            upperVal.startsWith("DEVICE_MUTE:") -> {
+                val target = value.substringAfter(":")
+                val dev = (audioMixerState.outputs + audioMixerState.inputs).firstOrNull {
+                    it.id.equals(target, ignoreCase = true) || it.name.equals(target, ignoreCase = true)
+                }
+                if (dev != null) return TileLiveTally(isMuted = dev.muted)
+            }
+            upperVal.startsWith("APP_MUTE:") -> {
+                val target = value.substringAfter(":")
+                val sess = audioMixerState.sessions.firstOrNull {
+                    it.processName.equals(target, ignoreCase = true) || it.displayName.equals(target, ignoreCase = true)
+                }
+                if (sess != null) return TileLiveTally(isMuted = sess.muted)
+            }
+            upperVal.startsWith("SET_AUDIO_OUTPUT:") -> {
+                val target = value.substringAfter(":")
+                val active = audioMixerState.defaultOutputId.equals(target, ignoreCase = true)
+                return TileLiveTally(isActive = active)
+            }
+            upperVal.startsWith("SET_AUDIO_INPUT:") -> {
+                val target = value.substringAfter(":")
+                val active = audioMixerState.defaultInputId.equals(target, ignoreCase = true)
+                return TileLiveTally(isActive = active)
+            }
+        }
     }
 
     // 1. Audio PC & Spotify
@@ -267,6 +303,14 @@ fun GridScreen(
     isEditMode: Boolean = false,
     isConsoleMode: Boolean = false,
     audioState: AudioState? = null,
+    audioMixerState: AudioMixerState? = null,
+    onFetchAudioMixer: () -> Unit = {},
+    onSetDeviceVolume: (String, Int) -> Unit = { _, _ -> },
+    onToggleDeviceMute: (String) -> Unit = {},
+    onSetAppVolume: (String, Int) -> Unit = { _, _ -> },
+    onToggleAppMute: (String) -> Unit = {},
+    onToggleMicMute: () -> Unit = {},
+    onRemoveCustomVolumeBar: (profileId: String, barId: String) -> Unit = { _, _ -> },
     voicemeeterState: VoicemeeterState? = null,
     onFetchVoicemeeterState: () -> Unit = {},
     obsScenes: List<String> = emptyList(),
@@ -336,6 +380,8 @@ fun GridScreen(
     var lastSpotifySendTime by remember { mutableLongStateOf(0L) }
     val vmSliderPercents = remember { mutableStateMapOf<String, Int>() }
     val lastVmSendTimes = remember { mutableMapOf<String, Long>() }
+    val customAudioPercents = remember { mutableStateMapOf<String, Int>() }
+    val lastCustomAudioSendTimes = remember { mutableMapOf<String, Long>() }
 
     // Sincronizar los faders de volumen con el volumen real de Windows y Spotify
     LaunchedEffect(audioState) {
@@ -346,6 +392,28 @@ fun GridScreen(
         }
         if (now - lastSpotifySendTime > SLIDER_REMOTE_SYNC_GRACE_MS) {
             spotifyVolumePercent = state.spotifyVolumePercent.coerceIn(0, 100)
+        }
+    }
+
+    // Sincronizar faders del Hub de Audio (dispositivos, cables virtuales, micrófonos y apps WASAPI)
+    LaunchedEffect(audioMixerState) {
+        val mix = audioMixerState ?: return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (now - (lastCustomAudioSendTimes["mic:DEFAULT_MIC"] ?: 0L) > SLIDER_REMOTE_SYNC_GRACE_MS) {
+            customAudioPercents["mic:DEFAULT_MIC"] = mix.micVolumePercent.coerceIn(0, 100)
+        }
+        (mix.outputs + mix.inputs).forEach { dev ->
+            val key = "dev:${dev.id}"
+            if (now - (lastCustomAudioSendTimes[key] ?: 0L) > SLIDER_REMOTE_SYNC_GRACE_MS) {
+                customAudioPercents[key] = dev.volumePercent.coerceIn(0, 100)
+            }
+        }
+        mix.sessions.forEach { sess ->
+            val target = sess.processName.ifBlank { sess.displayName }
+            val key = "app:${target.lowercase()}"
+            if (now - (lastCustomAudioSendTimes[key] ?: 0L) > SLIDER_REMOTE_SYNC_GRACE_MS) {
+                customAudioPercents[key] = sess.volumePercent.coerceIn(0, 100)
+            }
         }
     }
 
@@ -406,6 +474,27 @@ fun GridScreen(
         if (forceSend || now - lastSent >= 45L) {
             lastVmSendTimes[actionKey] = now
             onQuickAction("VOICEMEETER", "$actionKey:$clamped")
+        }
+    }
+
+    val updateCustomAudioVolume: (String, String, Int, Boolean) -> Unit = { kind, target, newPct, forceSend ->
+        val clamped = newPct.coerceIn(0, 100)
+        val normKind = kind.lowercase()
+        val key = when (normKind) {
+            "mic" -> "mic:DEFAULT_MIC"
+            "app" -> "app:${target.lowercase()}"
+            else -> "dev:$target"
+        }
+        customAudioPercents[key] = clamped
+        val now = System.currentTimeMillis()
+        val lastSent = lastCustomAudioSendTimes[key] ?: 0L
+        if (forceSend || now - lastSent >= 45L) {
+            lastCustomAudioSendTimes[key] = now
+            when (normKind) {
+                "mic" -> onSetMicVolume(clamped)
+                "app" -> onSetAppVolume(target, clamped)
+                else -> onSetDeviceVolume(target, clamped)
+            }
         }
     }
 
@@ -600,10 +689,26 @@ fun GridScreen(
                 val hasPcDock = currentProfile.showPcVolumeDock || activePcSliderBtn != null
                 val hasSpotifyDock = currentProfile.showSpotifyVolumeDock || activeSpotifySliderBtn != null
                 val hasVoicemeeterDock = currentProfile.showVoicemeeterVolumeDock
+                val needsAudioMixerLive = currentProfile.customVolumeBars.isNotEmpty() ||
+                    currentProfileButtons.values.any { b ->
+                        b.actionType.equals("AUDIO_MIXER", ignoreCase = true) ||
+                            b.actionValue.startsWith("VOLUME_SLIDER_DEVICE:", ignoreCase = true) ||
+                            b.actionValue.startsWith("VOLUME_SLIDER_APP:", ignoreCase = true) ||
+                            b.actionValue.startsWith("VOLUME_SLIDER_MIC", ignoreCase = true)
+                    }
 
                 LaunchedEffect(currentProfile.id, hasVoicemeeterDock, connectionState) {
                     if (hasVoicemeeterDock && connectionState == WebSocketClient.ConnectionState.CONNECTED) {
                         onFetchVoicemeeterState()
+                    }
+                }
+
+                LaunchedEffect(currentProfile.id, needsAudioMixerLive, connectionState) {
+                    if (needsAudioMixerLive && connectionState == WebSocketClient.ConnectionState.CONNECTED) {
+                        while (true) {
+                            onFetchAudioMixer()
+                            delay(2500L)
+                        }
                     }
                 }
 
@@ -754,10 +859,11 @@ fun GridScreen(
                 val showPcDock = pageProfile.showPcVolumeDock || pcVolumeSliderButton != null
                 val showSpotifyDock = pageProfile.showSpotifyVolumeDock || spotifyVolumeSliderButton != null
                 val showVoicemeeterDock = pageProfile.showVoicemeeterVolumeDock
+                val customBars = pageProfile.customVolumeBars
                 val vmDockTarget = com.streamdock.pro.data.repository.StreamDockRepository
                     .normalizeVoicemeeterDockTarget(pageProfile.voicemeeterDockTarget)
                 val vmDockActionKey = "VOLUME_SLIDER_VM_$vmDockTarget"
-                val hasVolumeBarSpace = showPcDock || showSpotifyDock || showVoicemeeterDock
+                val hasVolumeBarSpace = showPcDock || showSpotifyDock || showVoicemeeterDock || customBars.isNotEmpty()
 
                 val rawRows = pageProfile.gridRows.coerceAtLeast(1)
                 val rawCols = pageProfile.gridCols.coerceAtLeast(1)
@@ -803,11 +909,18 @@ fun GridScreen(
                                 val button = pageButtonsByPos[index]
                                 val isBeingMoved = movingFromPosition == index
                                 val isMoveTarget = movingFromPosition != null && movingFromPosition != index
-                                val isPcSliderTile = button?.actionValue.equals("VOLUME_SLIDER_PC", ignoreCase = true)
-                                val isSpotifySliderTile = button?.actionValue.equals("VOLUME_SLIDER_SPOTIFY", ignoreCase = true)
-                                val isVmSliderTile = button?.actionValue?.startsWith("VOLUME_SLIDER_VM_", ignoreCase = true) == true
-                                val vmActionKey = button?.actionValue.orEmpty()
-                                val liveTally = resolveLiveTally(button, audioState, voicemeeterState, tiktokState, liveState)
+                                val rawActionVal = button?.actionValue.orEmpty()
+                                val isPcSliderTile = rawActionVal.equals("VOLUME_SLIDER_PC", ignoreCase = true)
+                                val isSpotifySliderTile = rawActionVal.equals("VOLUME_SLIDER_SPOTIFY", ignoreCase = true)
+                                val isVmSliderTile = rawActionVal.startsWith("VOLUME_SLIDER_VM_", ignoreCase = true)
+                                val isDeviceSliderTile = rawActionVal.startsWith("VOLUME_SLIDER_DEVICE:", ignoreCase = true)
+                                val isAppSliderTile = rawActionVal.startsWith("VOLUME_SLIDER_APP:", ignoreCase = true)
+                                val isMicSliderTile = rawActionVal.equals("VOLUME_SLIDER_MIC", ignoreCase = true) ||
+                                    rawActionVal.startsWith("VOLUME_SLIDER_MIC:", ignoreCase = true)
+                                val vmActionKey = rawActionVal
+                                val deviceSliderTarget = if (isDeviceSliderTile) rawActionVal.substringAfter(":") else ""
+                                val appSliderTarget = if (isAppSliderTile) rawActionVal.substringAfter(":") else ""
+                                val liveTally = resolveLiveTally(button, audioState, audioMixerState, voicemeeterState, tiktokState, liveState)
                                 val widgetPair = resolveLiveWidgetPair(button, liveState)
                                 val toggleKey = "${pageProfile.id}:$index"
                                 val isToggledOn = button?.toggleStateEnabled == true && (toggleStates[toggleKey] == true)
@@ -872,12 +985,18 @@ fun GridScreen(
                                         isPcSliderTile -> pcVolumePercent
                                         isSpotifySliderTile -> spotifyVolumePercent
                                         isVmSliderTile -> vmSliderPercents[vmActionKey] ?: 100
+                                        isDeviceSliderTile -> customAudioPercents["dev:$deviceSliderTarget"] ?: 80
+                                        isAppSliderTile -> customAudioPercents["app:${appSliderTarget.lowercase()}"] ?: 100
+                                        isMicSliderTile -> customAudioPercents["mic:DEFAULT_MIC"] ?: (audioMixerState?.micVolumePercent ?: 80)
                                         else -> null
                                     },
                                     onSliderVolumeChange = when {
                                         isPcSliderTile -> { pct, final -> updatePcVolume(pct, final) }
                                         isSpotifySliderTile -> { pct, final -> updateSpotifyVolume(pct, final) }
                                         isVmSliderTile -> { pct, final -> updateVmVolume(vmActionKey, pct, final) }
+                                        isDeviceSliderTile -> { pct, final -> updateCustomAudioVolume("output", deviceSliderTarget, pct, final) }
+                                        isAppSliderTile -> { pct, final -> updateCustomAudioVolume("app", appSliderTarget, pct, final) }
+                                        isMicSliderTile -> { pct, final -> updateCustomAudioVolume("mic", "DEFAULT_MIC", pct, final) }
                                         else -> null
                                     },
                                     onPushToTalkChange = if (button?.isPushToTalk == true) {
@@ -985,6 +1104,9 @@ fun GridScreen(
                             showPcDock = showPcDock,
                             showSpotifyDock = showSpotifyDock,
                             showVoicemeeterDock = showVoicemeeterDock,
+                            customVolumeBars = customBars,
+                            audioMixerState = audioMixerState,
+                            customAudioPercents = customAudioPercents,
                             pcVolumePercent = pcVolumePercent,
                             spotifyVolumePercent = spotifyVolumePercent,
                             voicemeeterVolumePercent = vmSliderPercents[vmDockActionKey] ?: 80,
@@ -995,6 +1117,19 @@ fun GridScreen(
                             onPcVolumeChange = updatePcVolume,
                             onSpotifyVolumeChange = updateSpotifyVolume,
                             onVoicemeeterVolumeChange = { pct, final -> updateVmVolume(vmDockActionKey, pct, final) },
+                            onCustomVolumeChange = { bar, pct, final ->
+                                updateCustomAudioVolume(bar.kind, bar.target, pct, final)
+                            },
+                            onMuteCustomBar = { bar ->
+                                when (bar.kind.lowercase()) {
+                                    "mic" -> onToggleMicMute()
+                                    "app" -> onToggleAppMute(bar.target)
+                                    else -> onToggleDeviceMute(bar.target)
+                                }
+                            },
+                            onRemoveCustomBar = { bar ->
+                                onRemoveCustomVolumeBar(pageProfile.id, bar.id)
+                            },
                             onCycleVoicemeeterChannel = { onCycleProfileVoicemeeterDockTarget(pageProfile.id) },
                             onMutePc = { onQuickAction("MEDIA_CONTROL", "VOLUME_MUTE") },
                             onMuteSpotify = { onQuickAction("MEDIA_CONTROL", "SPOTIFY_MUTE") },
@@ -1012,11 +1147,23 @@ fun GridScreen(
     }
 }
 
+private fun parseHexColorSafe(hex: String?, fallback: Color): Color {
+    if (hex.isNullOrBlank()) return fallback
+    return try {
+        Color(android.graphics.Color.parseColor(hex.trim()))
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
 @Composable
 private fun ProfileVolumeFaderDock(
     showPcDock: Boolean,
     showSpotifyDock: Boolean,
     showVoicemeeterDock: Boolean,
+    customVolumeBars: List<CustomVolumeBar>,
+    audioMixerState: AudioMixerState?,
+    customAudioPercents: Map<String, Int>,
     pcVolumePercent: Int,
     spotifyVolumePercent: Int,
     voicemeeterVolumePercent: Int,
@@ -1027,6 +1174,9 @@ private fun ProfileVolumeFaderDock(
     onPcVolumeChange: (Int, Boolean) -> Unit,
     onSpotifyVolumeChange: (Int, Boolean) -> Unit,
     onVoicemeeterVolumeChange: (Int, Boolean) -> Unit,
+    onCustomVolumeChange: (CustomVolumeBar, Int, Boolean) -> Unit,
+    onMuteCustomBar: (CustomVolumeBar) -> Unit,
+    onRemoveCustomBar: (CustomVolumeBar) -> Unit,
     onCycleVoicemeeterChannel: () -> Unit,
     onMutePc: () -> Unit,
     onMuteSpotify: () -> Unit,
@@ -1036,11 +1186,11 @@ private fun ProfileVolumeFaderDock(
     onCloseVoicemeeterDock: () -> Unit,
 ) {
     val cDock = LocalStreamDockColors.current
-    val activeBarCount = listOf(showPcDock, showSpotifyDock, showVoicemeeterDock).count { it }
+    val activeBarCount = listOf(showPcDock, showSpotifyDock, showVoicemeeterDock).count { it } + customVolumeBars.size
     val barWidth = when {
-        isCompact && activeBarCount >= 3 -> 44.dp
+        isCompact && activeBarCount >= 3 -> 46.dp
         isCompact -> 50.dp
-        else -> 56.dp
+        else -> 58.dp
     }
     Surface(
         color = cDock.sidebarBg,
@@ -1064,7 +1214,9 @@ private fun ProfileVolumeFaderDock(
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp),
             ) {
                 if (showPcDock) {
@@ -1109,6 +1261,56 @@ private fun ProfileVolumeFaderDock(
                         onVolumeChange = onVoicemeeterVolumeChange,
                         onMuteClick = onMuteVoicemeeter,
                         onEditClick = onCloseVoicemeeterDock,
+                    )
+                }
+
+                customVolumeBars.forEach { bar ->
+                    val kind = bar.kind.lowercase()
+                    val key = when (kind) {
+                        "mic" -> "mic:DEFAULT_MIC"
+                        "app" -> "app:${bar.target.lowercase()}"
+                        else -> "dev:${bar.target}"
+                    }
+                    val muted = when (kind) {
+                        "mic" -> audioMixerState?.micMuted == true
+                        "app" -> audioMixerState?.sessions?.firstOrNull {
+                            it.processName.equals(bar.target, ignoreCase = true) ||
+                                it.displayName.equals(bar.target, ignoreCase = true)
+                        }?.muted == true
+                        else -> (audioMixerState?.outputs.orEmpty() + audioMixerState?.inputs.orEmpty()).firstOrNull {
+                            it.id.equals(bar.target, ignoreCase = true) ||
+                                it.name.equals(bar.target, ignoreCase = true)
+                        }?.muted == true
+                    }
+                    val pct = customAudioPercents[key] ?: when (kind) {
+                        "mic" -> audioMixerState?.micVolumePercent ?: 80
+                        "app" -> audioMixerState?.sessions?.firstOrNull {
+                            it.processName.equals(bar.target, ignoreCase = true) ||
+                                it.displayName.equals(bar.target, ignoreCase = true)
+                        }?.volumePercent ?: 100
+                        else -> (audioMixerState?.outputs.orEmpty() + audioMixerState?.inputs.orEmpty()).firstOrNull {
+                            it.id.equals(bar.target, ignoreCase = true) ||
+                                it.name.equals(bar.target, ignoreCase = true)
+                        }?.volumePercent ?: 80
+                    }
+                    val barIcon = when (kind) {
+                        "mic", "input" -> Icons.Default.Mic
+                        "virtual_cable" -> Icons.Default.Tune
+                        "app" -> Icons.Default.GraphicEq
+                        else -> Icons.AutoMirrored.Filled.VolumeUp
+                    }
+                    val shortTitle = bar.label.trim().let { if (it.length > 6) it.take(5) + "…" else it }.ifBlank { "AUD" }
+                    VerticalVolumeFaderBar(
+                        title = shortTitle,
+                        icon = barIcon,
+                        accentColor = parseHexColorSafe(bar.color, Color(0xFF3B82F6)),
+                        volumePercent = pct.coerceIn(0, 100),
+                        barWidth = barWidth,
+                        isEditMode = isEditMode,
+                        isMuted = muted,
+                        onVolumeChange = { newPct, final -> onCustomVolumeChange(bar, newPct, final) },
+                        onMuteClick = { onMuteCustomBar(bar) },
+                        onEditClick = { if (isEditMode) onRemoveCustomBar(bar) else onMuteCustomBar(bar) },
                     )
                 }
             }
