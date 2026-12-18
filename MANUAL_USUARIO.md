@@ -23,6 +23,7 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil 
 13. [Administrador de Tareas Remoto](#13-administrador-de-tareas-remoto)
 14. [Multi-Idioma y Seguridad por PIN](#14-multi-idioma-y-seguridad-por-pin)
 15. [Solución de Problemas (FAQ)](#15-solución-de-problemas-faq)
+16. [Galería Visual Completa (53 Capturas: 28 PC + 25 Android)](#16-galería-visual-completa-53-capturas-28-pc--25-android)
 
 ---
 
@@ -57,7 +58,7 @@ Todas las versiones incluyen el **Servidor Rust v3.1.0** (silencioso, sin ventan
 5. **Protección de Instancia Única (`v3.1.0`)**:
    - Stream Dock Pro impide abrir dos copias al mismo tiempo. Si ya está en ejecución (incluso minimizado en la bandeja del sistema), al intentar abrirlo nuevamente restaura la ventana existente y muestra un aviso localizado en tu idioma sin interrumpir el servidor Rust ni tus conexiones activas.
 
-![Protección de instancia única en Windows](./assets/screenshots/18_pc_instancia_unica.png)
+![Protección de instancia única en Windows](./assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png)
 *Aviso localizado de instancia única que protege tu servidor Rust y evita ejecuciones duplicadas*
 
 ### En Android (Teléfono o Tablet)
@@ -100,7 +101,7 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 * **Modo Horizontal Lateral (`↻`)**: al girar el teléfono (o pulsar el botón **`↻`**), la barra de herramientas compacta se ubica en el lateral derecho para maximizar el tamaño de los botones y las barras de volumen.
 * **Control instantáneo desde el PC**: desde **`🌐 Web`** puedes ver/copiar la URL y el PIN, **✏️ Cambiar PIN** sin perder tus botones, ver cuántos navegadores están conectados o pulsar **`🔒 Revocar Web`** en la barra superior para desconectar inmediatamente todos los navegadores.
 
-![Ventana Acceso Web LAN con PIN permanente de 6 dígitos](./assets/screenshots/12_pc_ventana_web_pin.png)
+![Ventana Acceso Web LAN con PIN permanente de 6 dígitos](./assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png)
 *Ventana emergente `🌐 Web` — URL local, PIN permanente de 6 dígitos y control de sesiones*
 
 ---
@@ -112,13 +113,13 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 * **Deck Flotante Virtual (`Ctrl+Alt+Space`)**: abre una mini consola siempre visible encima de cualquier programa o juego en tu propio monitor de Windows.
 * **Tipografía Inter v4.1 embebida y escala visual cómoda**: fuentes `Inter` integradas en el ejecutable para máxima legibilidad en pantallas 1080p, 1440p y 4K tanto en modo **Oscuro (`MacDark`)** como **Claro (`MacLight`)**.
 
-![Editor de Escritorio PC — Modo Oscuro (MacDark)](./assets/screenshots/01_pc_server_dark.png)
-*Editor de Escritorio PC v3.1.0 en modo Oscuro (`MacDark`) con tipografía Inter v4.1, iconos vectoriales y controles circulares a la derecha*
+![Editor de Escritorio PC — Modo Oscuro (MacDark)](./assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png)
+*Editor de Escritorio PC v3.1.0 en modo Oscuro (`MacDark`) con tipografía Inter v4.1, iconos HD y controles circulares a la derecha*
 
-![Editor de Escritorio PC — Modo Claro (MacLight)](./assets/screenshots/02_pc_server_light.png)
+![Editor de Escritorio PC — Modo Claro (MacLight)](./assets/screenshots/full_showcase/pc/24_pc_tema_claro.png)
 *Editor de Escritorio PC v3.1.0 en modo Claro (`MacLight`)*
 
-![Deck Flotante Virtual sobre el Escritorio](./assets/screenshots/11_pc_ventana_flotante.png)
+![Deck Flotante Virtual sobre el Escritorio](./assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png)
 *Deck Flotante Virtual (`Ctrl+Alt+Space`) siempre visible encima de cualquier programa o juego*
 
 ---
@@ -132,16 +133,22 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 * **Live Tally en tiempo real**: tus botones reflejan estados reales en vivo (OBS `EN VIVO` / `REC` / escena activa / micrófono silenciado).
 * **Dial Rotatorio Virtual**: rueda táctil con vibración háptica para ajustar Volumen Maestro, Micrófono, Timeline o Zoom con precisión.
 
-![App Android — Panel Deck en estilo macOS Studio (Oscuro)](./assets/screenshots/03_android_panel_mac_dark.png)
+![App Android — Panel Deck en estilo macOS Studio (Oscuro)](./assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png)
 *App Android — Estilo `macOS Studio` (Oscuro)*
 
-![App Android — Panel Deck en estilo Graphite Zen (Oscuro)](./assets/screenshots/07_android_panel_zen_dark.png)
+![App Android — Panel Deck en estilo macOS Studio (Claro)](./assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png)
+*App Android — Estilo `macOS Studio` (Claro)*
+
+![App Android — Panel Deck en estilo Graphite Zen (Oscuro)](./assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png)
 *App Android — Estilo `Graphite Zen` (Oscuro)*
 
-![App Android — Panel Deck en estilo Graphite Zen (Claro)](./assets/screenshots/08_android_panel_zen_light.png)
+![App Android — Panel Deck en estilo Graphite Zen (Claro)](./assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png)
 *App Android — Estilo `Graphite Zen` (Claro)*
 
-![App Android — Selector Visual de Apariencia y Tema en Conexión](./assets/screenshots/06_android_conexion_apariencia.png)
+![App Android — Modo Consola Fullscreen](./assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png)
+*App Android — Modo Consola Fullscreen con gestos laterales para cambiar de página*
+
+![App Android — Selector Visual de Apariencia y Tema en Conexión](./assets/screenshots/full_showcase/android/16_android_conexion_y_apariencia.png)
 *Selector en vivo de Estilo y Modo de Color (Oscuro / Claro / Automático)*
 
 ---
@@ -160,14 +167,14 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 1. Selecciona un perfil y asigna un ejecutable en **Auto-activar con app (.exe)** (ej. `obs64.exe`, `cod.exe`, `Spotify.exe`).
 2. Activa el interruptor **Auto-perfil** en la barra superior. Cuando esa ventana pase al frente en Windows, tu deck cambiará de página automáticamente.
 
-![Creador de Perfiles 1×1 hasta 8×8](./assets/screenshots/13_pc_ventana_nuevo_perfil.png)
+![Creador de Perfiles 1×1 hasta 8×8](./assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png)
 *Creador de Perfiles (`+ Nuevo`) con presets rápidos y cuadrículas libres `1×1`–`8×8`*
 
-![Perfil Multimedia 4×4 con 3 barras de volumen](./assets/screenshots/09_pc_perfil_multimedia.png)
-*Perfil `Multimedia` (`4×4`) con 3 barras verticales simultáneas (`PC`, `SPO` y `VM Mic`)*
+![Perfil Multimedia 4×5 con 3 barras de volumen](./assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png)
+*Perfil `Multimedia` (`4×5`) con 3 barras verticales simultáneas (`PC`, `SPO` y `VM`)*
 
-![Perfil Stream 4×4 conectado a OBS Studio](./assets/screenshots/10_pc_perfil_stream_obs.png)
-*Perfil `Stream` (`4×4`) conectado en vivo a OBS Studio WebSocket v5*
+![Perfil Stream 4×5 conectado a OBS Studio](./assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png)
+*Perfil `Stream` (`4×5`) conectado en vivo a OBS Studio WebSocket v5*
 
 ---
 
@@ -201,11 +208,14 @@ Disponible para todas las categorías debajo del inspector de tecla:
 * **⇄ Alternar 2 estados visuales (ON / OFF)**: despliega texto de estado ON y 6 colores rápidos para teclas tipo interruptor.
 * **Ancho (Columnas) y Alto (Filas) (`1..4`)**: crea botones anchos o grandes dentro de la cuadrícula.
 
-![Catálogo de 58 sitios populares en Abrir URL con iconos vectoriales y drag & drop](./assets/screenshots/16_pc_abrir_url_catalogo.png)
+![Catálogo de 58 sitios populares en Abrir URL con iconos vectoriales y drag & drop](./assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png)
 *Inspector `🌐 Abrir URL` v3.1.0 con 58 sitios populares en 7 categorías, buscador, logos vectoriales de marca y drag & drop directo al panel*
 
-![Catálogo de 104 Atajos de Windows y Comportamiento Pro](./assets/screenshots/15_pc_atajos_windows.png)
-*Inspector `⌨️ Atajo` con catálogo buscable de 104 atajos de Windows + tarjeta `COMPORTAMIENTO Y APARIENCIA`*
+![Catálogo de 104 Atajos de Windows](./assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png)
+*Inspector `⌨️ Atajo` con catálogo buscable de 104 atajos de Windows*
+
+![Comportamiento y Apariencia](./assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png)
+*Tarjeta `COMPORTAMIENTO Y APARIENCIA` (Confirmar 1,2 s, Push-to-Talk, Toggle 2 estados y Span 1..4)*
 
 ---
 
@@ -227,8 +237,8 @@ Muchos juegos no se abren desde su `.exe` final, sino a través de accesos `.url
 4. **Campo `PROCESO REAL A CONTROLAR (.EXE)` + Botón en Vivo `🎯 Abierto`**:
    - Si algún launcher exótico no puede deducirse desde su acceso directo, abre el juego, pulsa **`🎯 Abierto`** dentro de **`🚀 Abrir app`**, elige la ventana real del juego en la lista (puedes refrescar con **`↻`**) y pulsa **Guardar**. El acceso directo original para abrir y reiniciar el juego se mantiene intacto.
 
-![Abrir app Pro — Proceso real, selector Abierto, Acción Secundaria y Doble Toque](./assets/screenshots/14_pc_abrir_app_pro.png)
-*Inspector `🚀 Abrir app` mostrando proceso real (`FortniteClient-Win64-Shipping.exe`), selector en vivo `🎯 Abierto`, Acción Secundaria y Doble Toque*
+![Abrir app Pro — Proceso real, selector Abierto, Acción Secundaria y Doble Toque](./assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png)
+*Inspector `🚀 Abrir app` mostrando proceso real, selector en vivo `🎯 Abierto`, Acción Secundaria y Doble Toque*
 
 ---
 
@@ -252,8 +262,17 @@ Las 3 barras se sincronizan simultáneamente en el **Editor PC**, la **App Andro
 * **🟢 Spotify Escritorio**: funciona sin API keys mediante `WM_APPCOMMAND` y CoreAudio por proceso.
 * **🔊 Soundboard Monocanal Instantáneo (`v3.1.0`)**: motor dedicado en hilo nativo (`soundboard-mci-worker`) que reproduce clips MP3/WAV/OGG/M4A o carpetas aleatorias con volumen personalizado y `STOP_ALL`. Al pulsar repetidamente el mismo botón (o activar otro efecto distinto), **cancela de inmediato el sonido en curso y reinicia desde `0:00` sin solaparse**.
 
-![Perfil SONIDOS y Soundboard monocanal instantáneo](./assets/screenshots/17_pc_soundboard_monocanal.png)
+![Perfil SONIDOS y Soundboard monocanal instantáneo](./assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png)
 *Perfil `SONIDOS` e inspector `🔊 Soundboard` v3.1.0 con motor monocanal instantáneo sin solapamiento*
+
+![App Android — Panel Quick Deck y Salidas de Audio](./assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png)
+*App Android — Panel Quick Deck con salidas de audio de Windows y cables virtuales*
+
+![App Android — Consola Dedicada OBS Studio](./assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png)
+*App Android — Consola dedicada OBS Studio (escenas, fuentes, directo y grabación)*
+
+![App Android — Consola Dedicada TikTok LIVE](./assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png)
+*App Android — Consola dedicada TikTok LIVE Studio*
 
 * **🤖 Servidor MCP (`POST /mcp`)**: expone 9 herramientas JSON-RPC 2.0 locales (`list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`) para automatización con agentes IA locales.
 
@@ -265,8 +284,11 @@ Supervisa tu PC desde Android o desde el **Web Deck LAN** con tarjetas codificad
 
 > 🌡️ **Temperatura del CPU (°C)**: deja abierto **HWiNFO64** (*Shared Memory Support*) o **LibreHardwareMonitor** (*Web Server*) en tu PC y Stream Dock Pro mostrará los °C automáticamente.
 
-![App Android — Monitor PC en tiempo real con colores por marca](./assets/screenshots/04_android_monitor_pc.png)
-*Monitor PC en vivo con tarjetas diferenciadas por marca*
+![App Android — Monitor PC en tiempo real con colores por marca](./assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png)
+*Monitor PC en vivo — CPU AMD y GPU NVIDIA diferenciadas por color de marca*
+
+![App Android — Monitor PC RAM, Red y Discos](./assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png)
+*Monitor PC en vivo — Memoria RAM, tráfico de red y espacio en discos*
 
 ---
 
@@ -276,16 +298,22 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 * **Iconos reales de Windows** extraídos de cada `.exe`.
 * Filtros de **Aplicaciones** vs **Todos los procesos**, buscador en tiempo real, RAM, PID y diálogo de confirmación antes de finalizar.
 
-![App Android — Administrador de Tareas con iconos reales de Windows](./assets/screenshots/05_android_tareas.png)
+![App Android — Administrador de Tareas con iconos reales de Windows](./assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png)
 *Administrador de Tareas con iconos nativos de Windows*
 
 ---
 
 ## 14. Multi-Idioma y Seguridad por PIN
 
-* **Multi-Idioma en caliente**: cambia entre `Auto`, **Español, English, Deutsch, Português y Français** sin reiniciar.
+* **Multi-Idioma en caliente**: cambia entre `Auto`, **Español, English, Deutsch, Português y Français** sin reiniciar (traducción completa en PC y Android).
 * **PIN LAN para App Android**: protege tu servidor en redes compartidas (`Conexión → Seguridad LAN`).
 * **PIN permanente de 6 dígitos para Web Deck**: registro independiente en **`🌐 Web`** + confirmación visual obligatoria en el PC + botón **`🔒 Revocar Web`**.
+
+![Servidor PC — Selector de 5 idiomas en vivo](./assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png)
+*Selector en vivo de los 5 idiomas en el Servidor PC*
+
+![App Android — Idiomas, Wi-Fi LAN, USB ADB y PIN](./assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png)
+*Selector de 5 idiomas, Wi-Fi LAN, cable USB ADB y PIN de seguridad en la App Android*
 
 ---
 
@@ -301,6 +329,79 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 | **OBS Studio no conecta** | WebSocket v5 desactivado o contraseña incorrecta | Habilita WebSocket v5 en OBS (puerto `4455`) y verifica la contraseña. |
 | **Al abrir Stream Dock Pro dice que ya está en ejecución** | Protección de instancia única activa (puede estar en la bandeja) | La app restaura automáticamente la ventana existente desde la bandeja del sistema para evitar duplicar el servidor Rust; no necesitas abrir una segunda copia. |
 | **Spotify no cambia de volumen** | Sesión de audio de Spotify sin inicializar | Reproduce 1 segundo de música en Spotify de escritorio para registrar su sesión en Windows CoreAudio. |
+
+---
+
+## 16. Galería Visual Completa (53 Capturas: 28 PC + 25 Android)
+
+<details>
+<summary><strong>💻 Servidor PC — 28 Capturas (6 Perfiles + 13 Categorías + Ventanas y Detalles)</strong></summary>
+
+| # | Sección | Archivo |
+| :---: | :--- | :--- |
+| 01 | Perfil POWER (4×1) | [01_pc_perfil_power_4x1.png](./assets/screenshots/full_showcase/pc/01_pc_perfil_power_4x1.png) |
+| 02 | Perfil Programas y Juegos (5×5) | [02_pc_perfil_programas_y_juegos_5x5.png](./assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png) |
+| 03 | Perfil Stream (4×5) | [03_pc_perfil_stream_4x5.png](./assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png) |
+| 04 | Perfil Multimedia (4×5) + 3 Faders | [04_pc_perfil_multimedia_4x5.png](./assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png) |
+| 05 | Perfil SONIDOS (4×5) | [05_pc_perfil_sonidos_4x5.png](./assets/screenshots/full_showcase/pc/05_pc_perfil_sonidos_4x5.png) |
+| 06 | Perfil Páginas Web (4×4) | [06_pc_perfil_paginas_web_4x4.png](./assets/screenshots/full_showcase/pc/06_pc_perfil_paginas_web_4x4.png) |
+| 07 | Categoría Audio PC y 3 Barras de Volumen | [07_pc_func_audio_pc_y_3_barras_volumen.png](./assets/screenshots/full_showcase/pc/07_pc_func_audio_pc_y_3_barras_volumen.png) |
+| 08 | Categoría Spotify | [08_pc_func_spotify.png](./assets/screenshots/full_showcase/pc/08_pc_func_spotify.png) |
+| 09 | Categoría OBS Studio | [09_pc_func_obs_studio.png](./assets/screenshots/full_showcase/pc/09_pc_func_obs_studio.png) |
+| 10 | Categoría TikTok LIVE | [10_pc_func_tiktok_live.png](./assets/screenshots/full_showcase/pc/10_pc_func_tiktok_live.png) |
+| 11 | Categoría Voicemeeter | [11_pc_func_voicemeeter.png](./assets/screenshots/full_showcase/pc/11_pc_func_voicemeeter.png) |
+| 12 | Categoría Abrir App y Acciones Secundarias | [12_pc_func_abrir_app_y_acciones_secundarias.png](./assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png) |
+| 13 | Categoría Ventanas | [13_pc_func_ventanas.png](./assets/screenshots/full_showcase/pc/13_pc_func_ventanas.png) |
+| 14 | Categoría Atajos (104 Atajos Windows) | [14_pc_func_atajos_windows_104.png](./assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png) |
+| 15 | Categoría Página / Panel | [15_pc_func_pagina_panel.png](./assets/screenshots/full_showcase/pc/15_pc_func_pagina_panel.png) |
+| 16 | Categoría Sistema y Energía | [16_pc_func_sistema_energia.png](./assets/screenshots/full_showcase/pc/16_pc_func_sistema_energia.png) |
+| 17 | Categoría Mezclador Audio WASAPI | [17_pc_func_mezclador_audio_wasapi.png](./assets/screenshots/full_showcase/pc/17_pc_func_mezclador_audio_wasapi.png) |
+| 18 | Categoría Soundboard Monocanal | [18_pc_func_soundboard_monocanal.png](./assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png) |
+| 19 | Categoría Abrir URL (Catálogo 58 Sitios) | [19_pc_func_abrir_url_catalogo_58.png](./assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png) |
+| 20 | Detalle Comportamiento y Apariencia | [20_pc_detalle_comportamiento_y_apariencia.png](./assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png) |
+| 21 | Detalle Menú Contextual de Tecla | [21_pc_detalle_menu_contextual_tecla.png](./assets/screenshots/full_showcase/pc/21_pc_detalle_menu_contextual_tecla.png) |
+| 22 | Detalle Selector Multi-Dispositivo | [22_pc_detalle_selector_dispositivos.png](./assets/screenshots/full_showcase/pc/22_pc_detalle_selector_dispositivos.png) |
+| 23 | Detalle Selector de 5 Idiomas | [23_pc_detalle_selector_idiomas.png](./assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png) |
+| 24 | Tema Claro (`MacLight`) | [24_pc_tema_claro.png](./assets/screenshots/full_showcase/pc/24_pc_tema_claro.png) |
+| 25 | Ventana Nuevo Perfil (`1×1`–`8×8`) | [25_pc_ventana_nuevo_perfil.png](./assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png) |
+| 26 | Ventana Acceso Web LAN + PIN | [26_pc_ventana_dispositivo_web_pin.png](./assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png) |
+| 27 | Ventana Deck Flotante Virtual | [27_pc_ventana_deck_flotante.png](./assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png) |
+| 28 | Alerta de Instancia Única | [28_pc_alerta_instancia_unica.png](./assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png) |
+
+</details>
+
+<details>
+<summary><strong>📱 App Android — 25 Capturas (Perfiles, Edición, Monitor PC, Tareas, Paneles y Temas)</strong></summary>
+
+| # | Pantalla | Archivo |
+| :---: | :--- | :--- |
+| 01 | Perfil POWER (4×1) | [01_android_perfil_power_4x1.png](./assets/screenshots/full_showcase/android/01_android_perfil_power_4x1.png) |
+| 02 | Perfil Programas y Juegos (5×5) | [02_android_perfil_programas_y_juegos_5x5.png](./assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png) |
+| 03 | Perfil Stream (4×5) | [03_android_perfil_stream_4x5.png](./assets/screenshots/full_showcase/android/03_android_perfil_stream_4x5.png) |
+| 04 | Perfil Multimedia (4×5) + 3 Faders | [04_android_perfil_multimedia_4x5.png](./assets/screenshots/full_showcase/android/04_android_perfil_multimedia_4x5.png) |
+| 05 | Perfil SONIDOS (4×5) | [05_android_perfil_sonidos_4x5.png](./assets/screenshots/full_showcase/android/05_android_perfil_sonidos_4x5.png) |
+| 06 | Perfil Páginas Web (4×4) | [06_android_perfil_paginas_web_4x4.png](./assets/screenshots/full_showcase/android/06_android_perfil_paginas_web_4x4.png) |
+| 07 | Modo Edición Táctil | [07_android_modo_edicion.png](./assets/screenshots/full_showcase/android/07_android_modo_edicion.png) |
+| 08 | Editor de Tecla (12 Categorías) | [08_android_editor_de_tecla.png](./assets/screenshots/full_showcase/android/08_android_editor_de_tecla.png) |
+| 09 | Catálogo 58 Webs y Estilo de Tecla | [09_android_editor_de_tecla_catalogo_y_estilo.png](./assets/screenshots/full_showcase/android/09_android_editor_de_tecla_catalogo_y_estilo.png) |
+| 10 | Diálogo Nueva Página | [10_android_dialogo_nueva_pagina.png](./assets/screenshots/full_showcase/android/10_android_dialogo_nueva_pagina.png) |
+| 11 | Modo Consola Fullscreen | [11_android_modo_consola_fullscreen.png](./assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png) |
+| 12 | Categoría Ventanas en Editor | [12_android_editor_ventanas_y_acciones.png](./assets/screenshots/full_showcase/android/12_android_editor_ventanas_y_acciones.png) |
+| 13 | Monitor PC — CPU y GPU | [13_android_monitor_pc_cpu_gpu.png](./assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png) |
+| 14 | Monitor PC — RAM, Red y Discos | [14_android_monitor_pc_ram_discos.png](./assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png) |
+| 15 | Gestor de Tareas Remoto | [15_android_gestor_de_tareas.png](./assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png) |
+| 16 | Conexión y Selector de Apariencia | [16_android_conexion_y_apariencia.png](./assets/screenshots/full_showcase/android/16_android_conexion_y_apariencia.png) |
+| 17 | 5 Idiomas, Wi-Fi LAN, USB ADB y PIN | [17_android_conexion_idioma_y_red.png](./assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png) |
+| 18 | Panel Quick Deck y Salidas de Audio | [18_android_panel_quick_deck.png](./assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png) |
+| 19 | Mezclador WASAPI y Voicemeeter | [19_android_panel_mezclador_y_voicemeeter.png](./assets/screenshots/full_showcase/android/19_android_panel_mezclador_y_voicemeeter.png) |
+| 20 | Consola Dedicada OBS Studio | [20_android_panel_obs_studio.png](./assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png) |
+| 21 | Consola Dedicada TikTok LIVE | [21_android_panel_tiktok_live.png](./assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png) |
+| 22 | Estilo `macOS Studio` (Claro) | [22_android_estilo_macos_claro.png](./assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png) |
+| 23 | Estilo `Graphite Zen` (Oscuro) | [23_android_estilo_graphite_zen_oscuro.png](./assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png) |
+| 24 | Estilo `Graphite Zen` (Claro) | [24_android_estilo_graphite_zen_claro.png](./assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png) |
+| 25 | Modo Vertical (Portrait) | [25_android_modo_vertical_portrait.png](./assets/screenshots/full_showcase/android/25_android_modo_vertical_portrait.png) |
+
+</details>
 
 ---
 

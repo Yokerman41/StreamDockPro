@@ -595,6 +595,36 @@
       .layout { display: block; padding: 0; }
       .section-card, .hero-banner, .shot-card { break-inside: avoid; box-shadow: none; margin-bottom: 16px; }
     }
+
+    .manual-filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .manual-filter-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text-soft);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .manual-filter-btn:hover,
+    .manual-filter-btn.active {
+      border-color: var(--accent);
+      background: rgba(10, 132, 255, 0.18);
+      color: var(--text);
+    }
+
+    .shot-card.hidden-gal { display: none; }
+    .shot-card.portrait-shot img { object-fit: contain; background: #0c0e14; max-height: 280px; }
   </style>
 </head>
 <body>
@@ -609,7 +639,7 @@
         <span style="background:#28c840"></span>
       </span>
       <span>Stream Dock Pro</span>
-      <span class="badge-ver">Manual v3.0</span>
+      <span class="badge-ver">Manual v3.1</span>
     </a>
   </div>
 
@@ -645,6 +675,7 @@
       <li><a class="toc-link" href="#tareas">13. Administrador de Tareas</a></li>
       <li><a class="toc-link" href="#idioma-pin">14. Idiomas y Seguridad PIN</a></li>
       <li><a class="toc-link" href="#faq">15. Solución de Problemas</a></li>
+      <li><a class="toc-link" href="#galeria-completa">16. 📸 Galería Completa (53)</a></li>
     </ul>
   </aside>
 
@@ -707,8 +738,8 @@
         <strong>🛡️ Protección de Instancia Única (v3.1.0):</strong> Stream Dock Pro evita abrir dos copias simultáneas. Si intentas ejecutarlo mientras ya está activo (incluso oculto en la bandeja), restaura la ventana existente y muestra un aviso localizado en tu idioma sin detener el servidor Rust ni desconectar tus dispositivos.
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/18_pc_instancia_unica.png" data-lightbox-caption="Protección de instancia única — Aviso localizado y restauración automática sin cortar el servidor">
-          <img src="assets/screenshots/18_pc_instancia_unica.png" alt="Aviso de instancia única en Stream Dock Pro v3.1.0" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png" data-lightbox-caption="Protección de instancia única — Aviso localizado y restauración automática sin cortar el servidor">
+          <img src="assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png" alt="Aviso de instancia única en Stream Dock Pro v3.1.0" loading="lazy" />
           <figcaption><span>Protección de Instancia Única (aviso localizado)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
@@ -756,9 +787,13 @@
         </div>
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/12_pc_ventana_web_pin.png" data-lightbox-caption="Ventana Acceso Web LAN — URL local, PIN permanente de 6 dígitos y revocación">
-          <img src="assets/screenshots/12_pc_ventana_web_pin.png" alt="Ventana Acceso Web LAN con PIN de 6 dígitos" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png" data-lightbox-caption="Ventana Acceso Web LAN — URL local, PIN permanente de 6 dígitos y revocación">
+          <img src="assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png" alt="Ventana Acceso Web LAN con PIN de 6 dígitos" loading="lazy" />
           <figcaption><span>Ventana Acceso Web LAN — PIN Permanente de 6 dígitos</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/22_pc_detalle_selector_dispositivos.png" data-lightbox-caption="Selector Multi-Dispositivo — Teléfonos Android Online y Dispositivo Web LAN">
+          <img src="assets/screenshots/full_showcase/pc/22_pc_detalle_selector_dispositivos.png" alt="Selector Multi-Dispositivo en Servidor PC" loading="lazy" />
+          <figcaption><span>Selector Multi-Dispositivo (Android + Web)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -774,17 +809,21 @@
         <li><strong>Drag &amp; Drop universal + Guardado en lote</strong>: arrastra acciones de las 13 categorías, tarjetas del catálogo de 58 URLs, enlaces del navegador, accesos directos (<code>.exe</code> / <code>.lnk</code> / <code>.url</code>) o <strong>apps UWP del Menú Inicio</strong> directo a cualquier tecla y guarda todo a la vez con <strong>● Guardar (N)</strong>.</li>
       </ul>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/01_pc_server_dark.png" data-lightbox-caption="Editor de Escritorio PC v3.1.0 — Modo Oscuro (MacDark) con Inter v4.1 e iconos vectoriales">
-          <img src="assets/screenshots/01_pc_server_dark.png" alt="Editor PC Modo Oscuro v3.1.0" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" data-lightbox-caption="Editor de Escritorio PC v3.1.0 — Modo Oscuro (MacDark) con Inter v4.1 e iconos HD">
+          <img src="assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" alt="Editor PC Modo Oscuro v3.1.0" loading="lazy" />
           <figcaption><span>Editor PC v3.1.0 — Modo Oscuro (MacDark)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/02_pc_server_light.png" data-lightbox-caption="Editor de Escritorio PC v3.1.0 — Modo Claro (MacLight)">
-          <img src="assets/screenshots/02_pc_server_light.png" alt="Editor PC Modo Claro v3.1.0" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/24_pc_tema_claro.png" data-lightbox-caption="Editor de Escritorio PC v3.1.0 — Modo Claro (MacLight)">
+          <img src="assets/screenshots/full_showcase/pc/24_pc_tema_claro.png" alt="Editor PC Modo Claro v3.1.0" loading="lazy" />
           <figcaption><span>Editor PC v3.1.0 — Modo Claro (MacLight)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/11_pc_ventana_flotante.png" data-lightbox-caption="Deck Flotante Virtual (Ctrl+Alt+Space) siempre encima de tu escritorio">
-          <img src="assets/screenshots/11_pc_ventana_flotante.png" alt="Deck Flotante Virtual sobre el Editor PC" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png" data-lightbox-caption="Deck Flotante Virtual (Ctrl+Alt+Space) siempre encima de tu escritorio">
+          <img src="assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png" alt="Deck Flotante Virtual sobre el Editor PC" loading="lazy" />
           <figcaption><span>Deck Flotante Virtual (Ctrl+Alt+Space)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/21_pc_detalle_menu_contextual_tecla.png" data-lightbox-caption="Menú contextual en tecla — Probar, Duplicar, Copiar estilo, Icono personalizado y Limpiar">
+          <img src="assets/screenshots/full_showcase/pc/21_pc_detalle_menu_contextual_tecla.png" alt="Menú contextual de tecla en Editor PC" loading="lazy" />
+          <figcaption><span>Menú Contextual Rápido de Tecla</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -804,21 +843,29 @@
         </div>
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/03_android_panel_mac_dark.png" data-lightbox-caption="App Android — Panel Deck en estilo macOS Studio (Oscuro)">
-          <img src="assets/screenshots/03_android_panel_mac_dark.png" alt="Android Panel Deck macOS Studio Oscuro" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png" data-lightbox-caption="App Android — Panel Deck en estilo macOS Studio (Oscuro)">
+          <img src="assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png" alt="Android Panel Deck macOS Studio Oscuro" loading="lazy" />
           <figcaption><span>Panel Deck — macOS Studio (Oscuro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/07_android_panel_zen_dark.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Oscuro)">
-          <img src="assets/screenshots/07_android_panel_zen_dark.png" alt="Android Panel Deck Graphite Zen Oscuro" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png" data-lightbox-caption="App Android — Panel Deck en estilo macOS Studio (Claro)">
+          <img src="assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png" alt="Android Panel Deck macOS Studio Claro" loading="lazy" />
+          <figcaption><span>Panel Deck — macOS Studio (Claro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Oscuro)">
+          <img src="assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png" alt="Android Panel Deck Graphite Zen Oscuro" loading="lazy" />
           <figcaption><span>Panel Deck — Graphite Zen (Oscuro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/08_android_panel_zen_light.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Claro)">
-          <img src="assets/screenshots/08_android_panel_zen_light.png" alt="Android Panel Deck Graphite Zen Claro" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png" data-lightbox-caption="App Android — Panel Deck en estilo Graphite Zen (Claro)">
+          <img src="assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png" alt="Android Panel Deck Graphite Zen Claro" loading="lazy" />
           <figcaption><span>Panel Deck — Graphite Zen (Claro)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/06_android_conexion_apariencia.png" data-lightbox-caption="App Android — Selector Visual de Apariencia y Tema en Conexión">
-          <img src="assets/screenshots/06_android_conexion_apariencia.png" alt="Android Selector de Apariencia y Tema" loading="lazy" />
-          <figcaption><span>Conexión — Selector de Apariencia y Tema</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png" data-lightbox-caption="App Android — Modo Consola Fullscreen con gestos laterales de página">
+          <img src="assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png" alt="Android Modo Consola Fullscreen" loading="lazy" />
+          <figcaption><span>Modo Consola Fullscreen (100% Pantalla)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card portrait-shot" data-lightbox-src="assets/screenshots/full_showcase/android/25_android_modo_vertical_portrait.png" data-lightbox-caption="App Android — Modo Vertical (Portrait) con dock compacto adaptable">
+          <img src="assets/screenshots/full_showcase/android/25_android_modo_vertical_portrait.png" alt="Android Modo Vertical Portrait" loading="lazy" />
+          <figcaption><span>Modo Vertical (Portrait) Adaptable</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -833,17 +880,21 @@
         <li><strong>Auto-Perfil</strong>: vincula un <code>.exe</code> (ej. <code>obs64.exe</code> o <code>cod.exe</code>) y activa <strong>Auto-perfil</strong> en la barra superior para cambiar de página automáticamente al abrir ese programa.</li>
       </ul>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/13_pc_ventana_nuevo_perfil.png" data-lightbox-caption="Creador de Perfiles — Cuadrículas libres de 1×1 hasta 8×8 con vista previa">
-          <img src="assets/screenshots/13_pc_ventana_nuevo_perfil.png" alt="Ventana Nuevo Perfil con cuadrícula personalizable 1x1 a 8x8" loading="lazy" />
-          <figcaption><span>Creador de Perfiles (1×1 hasta 8×8)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png" data-lightbox-caption="Creador de Perfiles PC — Cuadrículas libres de 1×1 hasta 8×8 con vista previa">
+          <img src="assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png" alt="Ventana Nuevo Perfil con cuadrícula personalizable 1x1 a 8x8" loading="lazy" />
+          <figcaption><span>Creador de Perfiles PC (1×1 hasta 8×8)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/09_pc_perfil_multimedia.png" data-lightbox-caption="Perfil Multimedia (4×4) con 3 barras verticales de volumen simultáneas">
-          <img src="assets/screenshots/09_pc_perfil_multimedia.png" alt="Perfil Multimedia con 3 barras verticales de volumen" loading="lazy" />
-          <figcaption><span>Perfil Multimedia (4×4) — 3 Barras de Volumen</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/10_android_dialogo_nueva_pagina.png" data-lightbox-caption="App Android — Diálogo Nueva Página con selección de cuadrícula">
+          <img src="assets/screenshots/full_showcase/android/10_android_dialogo_nueva_pagina.png" alt="Diálogo Nueva Página en Android" loading="lazy" />
+          <figcaption><span>Android — Diálogo Nueva Página</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/10_pc_perfil_stream_obs.png" data-lightbox-caption="Perfil Stream (4×4) conectado a OBS Studio WebSocket v5">
-          <img src="assets/screenshots/10_pc_perfil_stream_obs.png" alt="Perfil Stream conectado a OBS Studio WebSocket v5" loading="lazy" />
-          <figcaption><span>Perfil Stream (4×4) — OBS Studio Conectado</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png" data-lightbox-caption="Perfil Multimedia (4×5) con 3 barras verticales de volumen simultáneas">
+          <img src="assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png" alt="Perfil Multimedia con 3 barras verticales de volumen" loading="lazy" />
+          <figcaption><span>Perfil Multimedia — 3 Barras de Volumen</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png" data-lightbox-caption="Perfil Stream (4×5) conectado a OBS Studio WebSocket v5">
+          <img src="assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png" alt="Perfil Stream conectado a OBS Studio WebSocket v5" loading="lazy" />
+          <figcaption><span>Perfil Stream — OBS Studio + Auto-Perfil</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -872,13 +923,21 @@
         </div>
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/16_pc_abrir_url_catalogo.png" data-lightbox-caption="Catálogo de 58 sitios populares en Abrir URL con 7 categorías, logos vectoriales de marca y drag &amp; drop">
-          <img src="assets/screenshots/16_pc_abrir_url_catalogo.png" alt="Inspector Abrir URL v3.1.0 con catálogo de 58 sitios y logos vectoriales" loading="lazy" />
-          <figcaption><span>Abrir URL v3.1.0 — 58 Sitios Populares, Logos Vectoriales y Drag &amp; Drop</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png" data-lightbox-caption="Catálogo de 58 sitios populares en Abrir URL con 7 categorías, logos vectoriales de marca y drag &amp; drop">
+          <img src="assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png" alt="Inspector Abrir URL v3.1.0 con catálogo de 58 sitios y logos vectoriales" loading="lazy" />
+          <figcaption><span>Abrir URL v3.1.0 — 58 Sitios Populares y Logos Vectoriales</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/15_pc_atajos_windows.png" data-lightbox-caption="Catálogo buscable de 104 Atajos de Windows + Tarjeta Comportamiento y Apariencia">
-          <img src="assets/screenshots/15_pc_atajos_windows.png" alt="Inspector Atajo con catálogo de 104 atajos de Windows y Comportamiento" loading="lazy" />
-          <figcaption><span>104 Atajos de Windows + Comportamiento y Apariencia</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png" data-lightbox-caption="Catálogo buscable de 104 Atajos de Windows + Grabador en vivo">
+          <img src="assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png" alt="Inspector Atajo con catálogo de 104 atajos de Windows" loading="lazy" />
+          <figcaption><span>104 Atajos de Windows + Grabador en Vivo</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png" data-lightbox-caption="Tarjeta Comportamiento y Apariencia — Confirmar 1,2 s, Push-to-Talk, Toggle 2 estados y Span 1..4">
+          <img src="assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png" alt="Tarjeta Comportamiento y Apariencia en Editor PC" loading="lazy" />
+          <figcaption><span>Comportamiento (Confirmar, PTT, Toggle) y Apariencia</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/08_android_editor_de_tecla.png" data-lightbox-caption="App Android — Editor de Tecla con 12 categorías y catálogo de 58 páginas web">
+          <img src="assets/screenshots/full_showcase/android/08_android_editor_de_tecla.png" alt="Editor de Tecla en Android" loading="lazy" />
+          <figcaption><span>Android — Editor de Tecla (12 Categorías)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -905,9 +964,17 @@
         </div>
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/14_pc_abrir_app_pro.png" data-lightbox-caption="Abrir app Pro — Proceso real (Fortnite), selector Abierto, Acción Secundaria y Doble Toque">
-          <img src="assets/screenshots/14_pc_abrir_app_pro.png" alt="Inspector Abrir app Pro con Proceso Real y selector Abierto" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png" data-lightbox-caption="Abrir app Pro — Proceso real, selector Abierto, Acción Secundaria y Doble Toque">
+          <img src="assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png" alt="Inspector Abrir app Pro con Proceso Real y selector Abierto" loading="lazy" />
           <figcaption><span>Abrir app Pro — Proceso Real, 🎯 Abierto, Pulsación Larga y Doble Toque</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/13_pc_func_ventanas.png" data-lightbox-caption="Categoría Ventanas — Minimizar, Maximizar, Cerrar y Escritorio (Win+D)">
+          <img src="assets/screenshots/full_showcase/pc/13_pc_func_ventanas.png" alt="Inspector Ventanas de Windows en Editor PC" loading="lazy" />
+          <figcaption><span>PC — Control Directo de Ventanas</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/12_android_editor_ventanas_y_acciones.png" data-lightbox-caption="Android — Control de Ventanas en el Editor de Tecla">
+          <img src="assets/screenshots/full_showcase/android/12_android_editor_ventanas_y_acciones.png" alt="Editor Android categoría Ventanas" loading="lazy" />
+          <figcaption><span>Android — Categoría Ventanas en Editor</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -923,6 +990,16 @@
       </ul>
       <div class="callout callout-info">
         Las 3 barras se muestran y sincronizan en tiempo real al mismo tiempo tanto en el <strong>Editor PC</strong> como en la <strong>App Android</strong> y el <strong>Web Deck LAN</strong>.
+      </div>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/07_pc_func_audio_pc_y_3_barras_volumen.png" data-lightbox-caption="Editor PC — 3 Barras de Volumen simultáneas (PC, Spotify y Voicemeeter)">
+          <img src="assets/screenshots/full_showcase/pc/07_pc_func_audio_pc_y_3_barras_volumen.png" alt="3 Barras de volumen simultáneas en Editor PC" loading="lazy" />
+          <figcaption><span>PC — 3 Barras Verticales Activas</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/04_android_perfil_multimedia_4x5.png" data-lightbox-caption="App Android — Perfil Multimedia con 3 faders verticales táctiles en vivo">
+          <img src="assets/screenshots/full_showcase/android/04_android_perfil_multimedia_4x5.png" alt="3 Barras de volumen táctiles en App Android" loading="lazy" />
+          <figcaption><span>Android — 3 Faders Táctiles Sincronizados</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
       </div>
     </section>
 
@@ -948,9 +1025,21 @@
         </div>
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/17_pc_soundboard_monocanal.png" data-lightbox-caption="Perfil SONIDOS e Inspector Soundboard v3.1.0 — Reproducción monocanal instantánea sin solapamiento">
-          <img src="assets/screenshots/17_pc_soundboard_monocanal.png" alt="Inspector Soundboard monocanal instantáneo en Stream Dock Pro v3.1.0" loading="lazy" />
-          <figcaption><span>Soundboard Monocanal Instantáneo v3.1.0 (Perfil SONIDOS)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png" data-lightbox-caption="Perfil SONIDOS e Inspector Soundboard v3.1.0 — Reproducción monocanal instantánea sin solapamiento">
+          <img src="assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png" alt="Inspector Soundboard monocanal instantáneo en Stream Dock Pro v3.1.0" loading="lazy" />
+          <figcaption><span>PC — Soundboard Monocanal Instantáneo v3.1.0</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png" data-lightbox-caption="App Android — Panel Quick Deck con Salidas de Audio de Windows y Cables Virtuales">
+          <img src="assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png" alt="Panel Quick Deck y salidas de audio en Android" loading="lazy" />
+          <figcaption><span>Android — Quick Deck y Salidas de Audio</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png" data-lightbox-caption="App Android — Consola dedicada OBS Studio (Escenas, Directo y Grabación)">
+          <img src="assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png" alt="Consola dedicada OBS Studio en Android" loading="lazy" />
+          <figcaption><span>Android — Consola Dedicada OBS Studio</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png" data-lightbox-caption="App Android — Consola dedicada TikTok LIVE Studio">
+          <img src="assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png" alt="Consola dedicada TikTok LIVE en Android" loading="lazy" />
+          <figcaption><span>Android — Consola Dedicada TikTok LIVE</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -972,9 +1061,13 @@
         <strong>🌡️ Mostrar Temperatura del CPU (°C):</strong> deja abierto en tu PC <strong>HWiNFO64</strong> (<em>Shared Memory Support</em>) o <strong>LibreHardwareMonitor</strong> (<em>Web Server</em>) y Stream Dock Pro leerá los °C automáticamente.
       </div>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/04_android_monitor_pc.png" data-lightbox-caption="Monitor PC en tiempo real — AMD (rojo), NVIDIA (verde), RAM, Red y Discos">
-          <img src="assets/screenshots/04_android_monitor_pc.png" alt="Android Monitor PC en vivo" loading="lazy" />
-          <figcaption><span>Monitor PC en vivo (colores por marca)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png" data-lightbox-caption="Monitor PC en tiempo real — AMD (rojo), NVIDIA (verde), frecuencias y temperaturas">
+          <img src="assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png" alt="Android Monitor PC CPU y GPU en vivo" loading="lazy" />
+          <figcaption><span>Monitor PC — CPU y GPU por Marca</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png" data-lightbox-caption="Monitor PC en tiempo real — RAM, tráfico de Red y Almacenamiento">
+          <img src="assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png" alt="Android Monitor PC RAM, Red y Discos" loading="lazy" />
+          <figcaption><span>Monitor PC — RAM, Red y Almacenamiento</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
     </section>
@@ -988,8 +1081,8 @@
         <li>Buscador en vivo, pestañas <em>Aplicaciones</em> / <em>Todos</em>, uso de RAM, PID y confirmación de seguridad.</li>
       </ul>
       <div class="shot-grid">
-        <figure class="shot-card" data-lightbox-src="assets/screenshots/05_android_tareas.png" data-lightbox-caption="Administrador de Tareas Remoto — Iconos reales extraídos de ejecutables de Windows">
-          <img src="assets/screenshots/05_android_tareas.png" alt="Android Administrador de Tareas" loading="lazy" />
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png" data-lightbox-caption="Administrador de Tareas Remoto — Iconos reales extraídos de ejecutables de Windows">
+          <img src="assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png" alt="Android Administrador de Tareas" loading="lazy" />
           <figcaption><span>Administrador de Tareas (iconos reales de Windows)</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
         </figure>
       </div>
@@ -999,9 +1092,19 @@
     <section class="section-card" id="idioma-pin">
       <h2><span class="sec-num">14</span> Multi-Idioma y Seguridad por PIN</h2>
       <ul>
-        <li><strong>Multi-Idioma en caliente</strong>: Español, English, Deutsch, Português, Français y detección automática <code>Auto</code>.</li>
+        <li><strong>Multi-Idioma en caliente</strong>: Español, English, Deutsch, Português, Français y detección automática <code>Auto</code> con traducción instantánea del 100% de la interfaz en PC y Android.</li>
         <li><strong>PIN LAN (Android) + PIN Permanente de 6 Dígitos (Web Deck)</strong>: doble capa de protección local con confirmación visual en PC y revocación inmediata.</li>
       </ul>
+      <div class="shot-grid">
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" data-lightbox-caption="Servidor PC — Selector de 5 idiomas en vivo (Español, English, Deutsch, Português, Français)">
+          <img src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" alt="Selector de 5 idiomas en Servidor PC" loading="lazy" />
+          <figcaption><span>PC — Selector de 5 Idiomas en Vivo</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png" data-lightbox-caption="App Android — Selector de 5 idiomas, Wi-Fi LAN, USB ADB y Seguridad por PIN">
+          <img src="assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png" alt="Selector de idiomas y conexión en App Android" loading="lazy" />
+          <figcaption><span>Android — 5 Idiomas, Wi-Fi/USB y PIN LAN</span><span class="shot-zoom-hint">🔍 Ampliar</span></figcaption>
+        </figure>
+      </div>
     </section>
 
     <!-- 15 -->
@@ -1047,6 +1150,245 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- 16 -->
+    <section class="section-card" id="galeria-completa">
+      <h2><span class="sec-num">16</span> 📸 Galería Visual Completa (53 Capturas: 28 PC + 25 Android)</h2>
+      <p>Referencia visual exhaustiva de los <strong>6 perfiles</strong>, las <strong>13 categorías de acción</strong>, ventanas emergentes, paneles dedicados, estilos y temas del Servidor PC y la App Android. Haz clic en cualquier imagen para abrir el visor ampliable con navegación <code>←</code> / <code>→</code>.</p>
+
+      <div class="manual-filter-tabs" role="tablist" aria-label="Filtrar galería del manual">
+        <button type="button" class="manual-filter-btn active" data-gal-filter="all">Todas (53)</button>
+        <button type="button" class="manual-filter-btn" data-gal-filter="pc-perf">Perfiles PC (6)</button>
+        <button type="button" class="manual-filter-btn" data-gal-filter="pc-cat">13 Categorías PC (13)</button>
+        <button type="button" class="manual-filter-btn" data-gal-filter="pc-det">Ventanas y Detalles PC (9)</button>
+        <button type="button" class="manual-filter-btn" data-gal-filter="and-perf">Perfiles y Edición Android (12)</button>
+        <button type="button" class="manual-filter-btn" data-gal-filter="and-pan">Paneles, Monitor y Temas Android (13)</button>
+      </div>
+
+      <div class="shot-grid" id="manualFullGallery">
+        <!-- PC: 6 Perfiles -->
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/01_pc_perfil_power_4x1.png" data-lightbox-caption="PC 01/28 — Perfil POWER (4×1)">
+          <img src="assets/screenshots/full_showcase/pc/01_pc_perfil_power_4x1.png" alt="PC Perfil POWER 4x1" loading="lazy" />
+          <figcaption><span>PC · Perfil POWER (4×1)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" data-lightbox-caption="PC 02/28 — Perfil Programas y Juegos (5×5)">
+          <img src="assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" alt="PC Perfil Programas y Juegos 5x5" loading="lazy" />
+          <figcaption><span>PC · Programas y Juegos (5×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png" data-lightbox-caption="PC 03/28 — Perfil Stream (4×5)">
+          <img src="assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png" alt="PC Perfil Stream 4x5" loading="lazy" />
+          <figcaption><span>PC · Perfil Stream (4×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png" data-lightbox-caption="PC 04/28 — Perfil Multimedia (4×5) con 3 faders">
+          <img src="assets/screenshots/full_showcase/pc/04_pc_perfil_multimedia_4x5.png" alt="PC Perfil Multimedia 4x5" loading="lazy" />
+          <figcaption><span>PC · Perfil Multimedia (4×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/05_pc_perfil_sonidos_4x5.png" data-lightbox-caption="PC 05/28 — Perfil SONIDOS (4×5)">
+          <img src="assets/screenshots/full_showcase/pc/05_pc_perfil_sonidos_4x5.png" alt="PC Perfil SONIDOS 4x5" loading="lazy" />
+          <figcaption><span>PC · Perfil SONIDOS (4×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-perf" data-lightbox-src="assets/screenshots/full_showcase/pc/06_pc_perfil_paginas_web_4x4.png" data-lightbox-caption="PC 06/28 — Perfil Páginas Web (4×4)">
+          <img src="assets/screenshots/full_showcase/pc/06_pc_perfil_paginas_web_4x4.png" alt="PC Perfil Paginas Web 4x4" loading="lazy" />
+          <figcaption><span>PC · Perfil Páginas Web (4×4)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+
+        <!-- PC: 13 Categorías -->
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/07_pc_func_audio_pc_y_3_barras_volumen.png" data-lightbox-caption="PC 07/28 — Categoría Audio PC y 3 barras de volumen">
+          <img src="assets/screenshots/full_showcase/pc/07_pc_func_audio_pc_y_3_barras_volumen.png" alt="PC Audio PC y 3 barras de volumen" loading="lazy" />
+          <figcaption><span>PC · Audio PC + 3 Barras</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/08_pc_func_spotify.png" data-lightbox-caption="PC 08/28 — Categoría Spotify">
+          <img src="assets/screenshots/full_showcase/pc/08_pc_func_spotify.png" alt="PC Spotify" loading="lazy" />
+          <figcaption><span>PC · Categoría Spotify</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/09_pc_func_obs_studio.png" data-lightbox-caption="PC 09/28 — Categoría OBS Studio">
+          <img src="assets/screenshots/full_showcase/pc/09_pc_func_obs_studio.png" alt="PC OBS Studio" loading="lazy" />
+          <figcaption><span>PC · Categoría OBS Studio</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/10_pc_func_tiktok_live.png" data-lightbox-caption="PC 10/28 — Categoría TikTok LIVE Studio">
+          <img src="assets/screenshots/full_showcase/pc/10_pc_func_tiktok_live.png" alt="PC TikTok LIVE" loading="lazy" />
+          <figcaption><span>PC · Categoría TikTok LIVE</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/11_pc_func_voicemeeter.png" data-lightbox-caption="PC 11/28 — Categoría Voicemeeter">
+          <img src="assets/screenshots/full_showcase/pc/11_pc_func_voicemeeter.png" alt="PC Voicemeeter" loading="lazy" />
+          <figcaption><span>PC · Categoría Voicemeeter</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png" data-lightbox-caption="PC 12/28 — Categoría Abrir App y Acciones Secundarias">
+          <img src="assets/screenshots/full_showcase/pc/12_pc_func_abrir_app_y_acciones_secundarias.png" alt="PC Abrir App y Acciones Secundarias" loading="lazy" />
+          <figcaption><span>PC · Abrir App + Secundarias</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/13_pc_func_ventanas.png" data-lightbox-caption="PC 13/28 — Categoría Ventanas">
+          <img src="assets/screenshots/full_showcase/pc/13_pc_func_ventanas.png" alt="PC Ventanas" loading="lazy" />
+          <figcaption><span>PC · Categoría Ventanas</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png" data-lightbox-caption="PC 14/28 — Categoría Atajos (104 Atajos de Windows)">
+          <img src="assets/screenshots/full_showcase/pc/14_pc_func_atajos_windows_104.png" alt="PC Atajos Windows 104" loading="lazy" />
+          <figcaption><span>PC · 104 Atajos de Windows</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/15_pc_func_pagina_panel.png" data-lightbox-caption="PC 15/28 — Categoría Página / Panel">
+          <img src="assets/screenshots/full_showcase/pc/15_pc_func_pagina_panel.png" alt="PC Pagina Panel" loading="lazy" />
+          <figcaption><span>PC · Página / Panel</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/16_pc_func_sistema_energia.png" data-lightbox-caption="PC 16/28 — Categoría Sistema y Energía">
+          <img src="assets/screenshots/full_showcase/pc/16_pc_func_sistema_energia.png" alt="PC Sistema y Energia" loading="lazy" />
+          <figcaption><span>PC · Sistema y Energía</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/17_pc_func_mezclador_audio_wasapi.png" data-lightbox-caption="PC 17/28 — Categoría Mezclador Audio WASAPI">
+          <img src="assets/screenshots/full_showcase/pc/17_pc_func_mezclador_audio_wasapi.png" alt="PC Mezclador Audio WASAPI" loading="lazy" />
+          <figcaption><span>PC · Mezclador WASAPI</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png" data-lightbox-caption="PC 18/28 — Categoría Soundboard Monocanal">
+          <img src="assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png" alt="PC Soundboard Monocanal" loading="lazy" />
+          <figcaption><span>PC · Soundboard Monocanal</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-cat" data-lightbox-src="assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png" data-lightbox-caption="PC 19/28 — Categoría Abrir URL (Catálogo 58 sitios)">
+          <img src="assets/screenshots/full_showcase/pc/19_pc_func_abrir_url_catalogo_58.png" alt="PC Abrir URL Catalogo 58" loading="lazy" />
+          <figcaption><span>PC · Abrir URL (58 Sitios)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+
+        <!-- PC: Detalles, Menús, Temas y Ventanas -->
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png" data-lightbox-caption="PC 20/28 — Comportamiento y Apariencia">
+          <img src="assets/screenshots/full_showcase/pc/20_pc_detalle_comportamiento_y_apariencia.png" alt="PC Comportamiento y Apariencia" loading="lazy" />
+          <figcaption><span>PC · Comportamiento y Apariencia</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/21_pc_detalle_menu_contextual_tecla.png" data-lightbox-caption="PC 21/28 — Menú Contextual de Tecla">
+          <img src="assets/screenshots/full_showcase/pc/21_pc_detalle_menu_contextual_tecla.png" alt="PC Menu Contextual Tecla" loading="lazy" />
+          <figcaption><span>PC · Menú Contextual de Tecla</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/22_pc_detalle_selector_dispositivos.png" data-lightbox-caption="PC 22/28 — Selector Multi-Dispositivo">
+          <img src="assets/screenshots/full_showcase/pc/22_pc_detalle_selector_dispositivos.png" alt="PC Selector de Dispositivos" loading="lazy" />
+          <figcaption><span>PC · Selector de Dispositivos</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" data-lightbox-caption="PC 23/28 — Selector de 5 Idiomas">
+          <img src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" alt="PC Selector de Idiomas" loading="lazy" />
+          <figcaption><span>PC · Selector de 5 Idiomas</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/24_pc_tema_claro.png" data-lightbox-caption="PC 24/28 — Tema Claro (MacLight)">
+          <img src="assets/screenshots/full_showcase/pc/24_pc_tema_claro.png" alt="PC Tema Claro" loading="lazy" />
+          <figcaption><span>PC · Tema Claro (MacLight)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png" data-lightbox-caption="PC 25/28 — Ventana Nuevo Perfil (1×1 a 8×8)">
+          <img src="assets/screenshots/full_showcase/pc/25_pc_ventana_nuevo_perfil.png" alt="PC Ventana Nuevo Perfil" loading="lazy" />
+          <figcaption><span>PC · Ventana Nuevo Perfil</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png" data-lightbox-caption="PC 26/28 — Ventana Acceso Web LAN y PIN">
+          <img src="assets/screenshots/full_showcase/pc/26_pc_ventana_dispositivo_web_pin.png" alt="PC Ventana Dispositivo Web PIN" loading="lazy" />
+          <figcaption><span>PC · Acceso Web LAN + PIN</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png" data-lightbox-caption="PC 27/28 — Ventana Deck Flotante Virtual">
+          <img src="assets/screenshots/full_showcase/pc/27_pc_ventana_deck_flotante.png" alt="PC Ventana Deck Flotante" loading="lazy" />
+          <figcaption><span>PC · Deck Flotante Virtual</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="pc-det" data-lightbox-src="assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png" data-lightbox-caption="PC 28/28 — Alerta de Instancia Única">
+          <img src="assets/screenshots/full_showcase/pc/28_pc_alerta_instancia_unica.png" alt="PC Alerta Instancia Unica" loading="lazy" />
+          <figcaption><span>PC · Alerta Instancia Única</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+
+        <!-- Android: 6 Perfiles + Edición -->
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/01_android_perfil_power_4x1.png" data-lightbox-caption="Android 01/25 — Perfil POWER (4×1)">
+          <img src="assets/screenshots/full_showcase/android/01_android_perfil_power_4x1.png" alt="Android Perfil POWER" loading="lazy" />
+          <figcaption><span>Android · Perfil POWER (4×1)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png" data-lightbox-caption="Android 02/25 — Perfil Programas y Juegos (5×5)">
+          <img src="assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png" alt="Android Programas y Juegos" loading="lazy" />
+          <figcaption><span>Android · Programas y Juegos (5×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/03_android_perfil_stream_4x5.png" data-lightbox-caption="Android 03/25 — Perfil Stream (4×5)">
+          <img src="assets/screenshots/full_showcase/android/03_android_perfil_stream_4x5.png" alt="Android Perfil Stream" loading="lazy" />
+          <figcaption><span>Android · Perfil Stream (4×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/04_android_perfil_multimedia_4x5.png" data-lightbox-caption="Android 04/25 — Perfil Multimedia (4×5) + 3 Faders">
+          <img src="assets/screenshots/full_showcase/android/04_android_perfil_multimedia_4x5.png" alt="Android Perfil Multimedia" loading="lazy" />
+          <figcaption><span>Android · Multimedia + 3 Faders</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/05_android_perfil_sonidos_4x5.png" data-lightbox-caption="Android 05/25 — Perfil SONIDOS (4×5)">
+          <img src="assets/screenshots/full_showcase/android/05_android_perfil_sonidos_4x5.png" alt="Android Perfil SONIDOS" loading="lazy" />
+          <figcaption><span>Android · Perfil SONIDOS (4×5)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/06_android_perfil_paginas_web_4x4.png" data-lightbox-caption="Android 06/25 — Perfil Páginas Web (4×4)">
+          <img src="assets/screenshots/full_showcase/android/06_android_perfil_paginas_web_4x4.png" alt="Android Paginas Web" loading="lazy" />
+          <figcaption><span>Android · Páginas Web (4×4)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/07_android_modo_edicion.png" data-lightbox-caption="Android 07/25 — Modo Edición Táctil">
+          <img src="assets/screenshots/full_showcase/android/07_android_modo_edicion.png" alt="Android Modo Edicion" loading="lazy" />
+          <figcaption><span>Android · Modo Edición Táctil</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/08_android_editor_de_tecla.png" data-lightbox-caption="Android 08/25 — Editor de Tecla (12 Categorías)">
+          <img src="assets/screenshots/full_showcase/android/08_android_editor_de_tecla.png" alt="Android Editor de Tecla" loading="lazy" />
+          <figcaption><span>Android · Editor de Tecla</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/09_android_editor_de_tecla_catalogo_y_estilo.png" data-lightbox-caption="Android 09/25 — Catálogo 58 Webs y Estilo de Tecla">
+          <img src="assets/screenshots/full_showcase/android/09_android_editor_de_tecla_catalogo_y_estilo.png" alt="Android Catalogo Webs y Estilo" loading="lazy" />
+          <figcaption><span>Android · Catálogo 58 Webs y Estilo</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/10_android_dialogo_nueva_pagina.png" data-lightbox-caption="Android 10/25 — Diálogo Nueva Página">
+          <img src="assets/screenshots/full_showcase/android/10_android_dialogo_nueva_pagina.png" alt="Android Dialogo Nueva Pagina" loading="lazy" />
+          <figcaption><span>Android · Diálogo Nueva Página</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png" data-lightbox-caption="Android 11/25 — Modo Consola Fullscreen">
+          <img src="assets/screenshots/full_showcase/android/11_android_modo_consola_fullscreen.png" alt="Android Modo Consola Fullscreen" loading="lazy" />
+          <figcaption><span>Android · Modo Consola Fullscreen</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-perf" data-lightbox-src="assets/screenshots/full_showcase/android/12_android_editor_ventanas_y_acciones.png" data-lightbox-caption="Android 12/25 — Categoría Ventanas en Editor">
+          <img src="assets/screenshots/full_showcase/android/12_android_editor_ventanas_y_acciones.png" alt="Android Editor Ventanas" loading="lazy" />
+          <figcaption><span>Android · Ventanas en Editor</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+
+        <!-- Android: Paneles, Monitor, Tareas y Temas -->
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png" data-lightbox-caption="Android 13/25 — Monitor PC (CPU AMD y GPU NVIDIA)">
+          <img src="assets/screenshots/full_showcase/android/13_android_monitor_pc_cpu_gpu.png" alt="Android Monitor PC CPU GPU" loading="lazy" />
+          <figcaption><span>Android · Monitor PC (CPU/GPU)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png" data-lightbox-caption="Android 14/25 — Monitor PC (RAM, Red y Discos)">
+          <img src="assets/screenshots/full_showcase/android/14_android_monitor_pc_ram_discos.png" alt="Android Monitor PC RAM Discos" loading="lazy" />
+          <figcaption><span>Android · Monitor PC (RAM/Discos)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png" data-lightbox-caption="Android 15/25 — Gestor de Tareas Remoto">
+          <img src="assets/screenshots/full_showcase/android/15_android_gestor_de_tareas.png" alt="Android Gestor de Tareas" loading="lazy" />
+          <figcaption><span>Android · Gestor de Tareas</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/16_android_conexion_y_apariencia.png" data-lightbox-caption="Android 16/25 — Conexión y Selector de Apariencia">
+          <img src="assets/screenshots/full_showcase/android/16_android_conexion_y_apariencia.png" alt="Android Conexion y Apariencia" loading="lazy" />
+          <figcaption><span>Android · Conexión y Apariencia</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png" data-lightbox-caption="Android 17/25 — 5 Idiomas, Wi-Fi LAN, USB ADB y PIN">
+          <img src="assets/screenshots/full_showcase/android/17_android_conexion_idioma_y_red.png" alt="Android Idiomas y Red" loading="lazy" />
+          <figcaption><span>Android · Idiomas, Wi-Fi y USB</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png" data-lightbox-caption="Android 18/25 — Panel Quick Deck y Salidas de Audio">
+          <img src="assets/screenshots/full_showcase/android/18_android_panel_quick_deck.png" alt="Android Quick Deck" loading="lazy" />
+          <figcaption><span>Android · Panel Quick Deck</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/19_android_panel_mezclador_y_voicemeeter.png" data-lightbox-caption="Android 19/25 — Mezclador WASAPI y Voicemeeter">
+          <img src="assets/screenshots/full_showcase/android/19_android_panel_mezclador_y_voicemeeter.png" alt="Android Mezclador y Voicemeeter" loading="lazy" />
+          <figcaption><span>Android · Mezclador y Voicemeeter</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png" data-lightbox-caption="Android 20/25 — Consola Dedicada OBS Studio">
+          <img src="assets/screenshots/full_showcase/android/20_android_panel_obs_studio.png" alt="Android Consola OBS Studio" loading="lazy" />
+          <figcaption><span>Android · Consola OBS Studio</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png" data-lightbox-caption="Android 21/25 — Consola Dedicada TikTok LIVE">
+          <img src="assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png" alt="Android Consola TikTok LIVE" loading="lazy" />
+          <figcaption><span>Android · Consola TikTok LIVE</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png" data-lightbox-caption="Android 22/25 — Estilo macOS Studio (Claro)">
+          <img src="assets/screenshots/full_showcase/android/22_android_estilo_macos_claro.png" alt="Android macOS Studio Claro" loading="lazy" />
+          <figcaption><span>Android · macOS Studio (Claro)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png" data-lightbox-caption="Android 23/25 — Estilo Graphite Zen (Oscuro)">
+          <img src="assets/screenshots/full_showcase/android/23_android_estilo_graphite_zen_oscuro.png" alt="Android Graphite Zen Oscuro" loading="lazy" />
+          <figcaption><span>Android · Graphite Zen (Oscuro)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png" data-lightbox-caption="Android 24/25 — Estilo Graphite Zen (Claro)">
+          <img src="assets/screenshots/full_showcase/android/24_android_estilo_graphite_zen_claro.png" alt="Android Graphite Zen Claro" loading="lazy" />
+          <figcaption><span>Android · Graphite Zen (Claro)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
+        <figure class="shot-card portrait-shot" data-gal="and-pan" data-lightbox-src="assets/screenshots/full_showcase/android/25_android_modo_vertical_portrait.png" data-lightbox-caption="Android 25/25 — Modo Vertical (Portrait)">
+          <img src="assets/screenshots/full_showcase/android/25_android_modo_vertical_portrait.png" alt="Android Modo Vertical Portrait" loading="lazy" />
+          <figcaption><span>Android · Modo Vertical (Portrait)</span><span class="shot-zoom-hint">🔍</span></figcaption>
+        </figure>
       </div>
     </section>
 
@@ -1138,21 +1480,37 @@
       searchInput.focus();
     });
 
-    // Interactive Lightbox for screenshots
-    const shots = Array.from(document.querySelectorAll('.shot-card'));
+    // Filter tabs for Section 16 full gallery
+    const galButtons = Array.from(document.querySelectorAll('.manual-filter-btn'));
+    const galCards = Array.from(document.querySelectorAll('#manualFullGallery .shot-card'));
+    galButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-gal-filter');
+        galButtons.forEach(b => b.classList.toggle('active', b === btn));
+        galCards.forEach(card => {
+          const show = filter === 'all' || card.getAttribute('data-gal') === filter;
+          card.classList.toggle('hidden-gal', !show);
+        });
+      });
+    });
+
+    // Interactive Lightbox for screenshots (skips hidden filtered cards)
+    const allShots = Array.from(document.querySelectorAll('.shot-card'));
     const lightbox = document.getElementById('lightbox');
     const lbImg = document.getElementById('lbImg');
     const lbCaption = document.getElementById('lbCaption');
+    let visibleShots = allShots;
     let currentIndex = 0;
 
     function openLightbox(idx) {
-      currentIndex = (idx + shots.length) % shots.length;
-      const card = shots[currentIndex];
+      if (!visibleShots.length) return;
+      currentIndex = (idx + visibleShots.length) % visibleShots.length;
+      const card = visibleShots[currentIndex];
       const src = card.getAttribute('data-lightbox-src');
       const cap = card.getAttribute('data-lightbox-caption') || '';
       lbImg.src = src;
       lbImg.alt = cap;
-      lbCaption.textContent = cap + ' (' + (currentIndex + 1) + ' / ' + shots.length + ')';
+      lbCaption.textContent = cap + ' (' + (currentIndex + 1) + ' / ' + visibleShots.length + ')';
       lightbox.classList.add('open');
     }
 
@@ -1160,8 +1518,12 @@
       lightbox.classList.remove('open');
     }
 
-    shots.forEach((card, i) => {
-      card.addEventListener('click', () => openLightbox(i));
+    allShots.forEach(card => {
+      card.addEventListener('click', () => {
+        visibleShots = allShots.filter(c => !c.classList.contains('hidden-gal'));
+        const idx = Math.max(0, visibleShots.indexOf(card));
+        openLightbox(idx);
+      });
     });
 
     document.getElementById('lbPrev').addEventListener('click', () => openLightbox(currentIndex - 1));
