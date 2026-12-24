@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stream Dock Pro v3.2.0, consola táctil para Windows, Android y Web Deck LAN</title>
   <meta name="description" content="Stream Dock Pro v3.2.0: consola táctil local para Windows, Android y navegador Web LAN con Dial Rotativo inline, seguridad DPAPI y Android Keystore, OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Deck Flotante táctil, Soundboard monocanal y cuadrículas de 1×1 a 8×8." />
+  <link rel="canonical" href="https://yokerman41.github.io/StreamDockPro/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:url" content="https://yokerman41.github.io/StreamDockPro/" />
+  <meta property="og:title" content="Stream Dock Pro v3.2.0 — Consola táctil para Windows, Android y Web Deck LAN" />
+  <meta property="og:description" content="Controla OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Dial Rotativo inline y tus juegos desde Android o navegador LAN sin nube." />
+  <meta property="og:image" content="https://yokerman41.github.io/StreamDockPro/assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stream Dock Pro v3.2.0 — Consola táctil para Windows, Android y Web Deck LAN" />
+  <meta name="twitter:description" content="Control táctil local con Dial Rotativo inline, seguridad DPAPI/Keystore, OBS + SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify y Web Deck LAN." />
+  <meta name="twitter:image" content="https://yokerman41.github.io/StreamDockPro/assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" />
   <link rel="icon" type="image/svg+xml" href="./pc-companion-rust/web/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1047,7 +1058,7 @@
           <div class="console-body">
             <div class="deck-grid" id="demoDeckGrid"></div>
 
-            <div class="volume-dock">
+            <div class="volume-dock" id="volumeDock">
               <div class="volume-dock-title">Volumen</div>
               <div class="faders-row">
                 <div class="fader-col pc" id="faderColPc">
@@ -1137,12 +1148,12 @@
           </article>
 
           <article class="spotlight-cell">
-            <h3>Deck Flotante táctil y Web Deck LAN permanente</h3>
-            <p>Usa una segunda pantalla táctil en Windows o cualquier iPhone, iPad o Android de tu red Wi-Fi sin instalar aplicaciones adicionales.</p>
+            <h3>Dial Rotativo inline, Deck Flotante y Web Deck LAN</h3>
+            <p>Convierte cualquier botón en un dial táctil de 270°, usa una segunda pantalla en Windows o abre el Web Deck desde cualquier navegador sin instalar nada.</p>
             <ul class="spec-list">
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Deck Flotante (<code>Ctrl+Alt+Space</code>) rediseñado con la apariencia, faders y navegación del Web Deck</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Web Deck LAN con perfil persistente <code>WEB-DEVICE-MAIN</code>, PIN de 6 dígitos y revocación en 1 clic</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Dial Rotatorio háptico en Android, Monitor PC por marca y servidor local MCP JSON-RPC</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong>Dial Rotativo inline</strong> en PC, Android y Rust para Edición, Navegación y Diseño (<code>Timeline</code>, <code>Zoom</code>, <code>Scroll</code>, <code>Pestañas</code> y <code>Pincel</code>)</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Deck Flotante (<code>Ctrl+Alt+Space</code>) rediseñado y Web Deck LAN con PIN permanente de 6 dígitos y revocación en 1 clic</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Monitor PC por marca, servidor local MCP JSON-RPC en loopback y controles de ventana siempre visibles en WPF</span></li>
             </ul>
           </article>
 
@@ -1157,12 +1168,12 @@
           </article>
 
           <article class="spotlight-cell">
-            <h3>Soundboard monocanal, 60 logos y 58 URLs</h3>
-            <p>Audio instantáneo sin solapamiento, catálogo de sitios populares con arrastrar y soltar e higiene de instancia única en Windows.</p>
+            <h3>Seguridad local reforzada, Soundboard y 60 logos</h3>
+            <p>Secretos cifrados en el propio sistema, audio instantáneo sin solapamiento y catálogo de 58 sitios populares listos para arrastrar.</p>
             <ul class="spec-list">
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Motor MCI nativo para MP3, WAV, OGG y M4A: al repetir un efecto corta el anterior y reinicia en <code>0:00</code></span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>60 logotipos vectoriales oficiales y 58 sitios populares en 7 categorías listos para arrastrar</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Protección de instancia única en Windows, guardado en lote y respaldos <code>.sdprofile</code></span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Cifrado <strong>Windows DPAPI</strong> + escrituras atómicas, <strong>Android Keystore AES-256-GCM</strong> para el PIN y <em>rate-limiting</em> anti-fuerza bruta</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Soundboard monocanal MCI para MP3, WAV, OGG y M4A: corta el efecto anterior y reinicia en <code>0:00</code></span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>60 logos vectoriales, 58 sitios en 7 categorías, instancia única en Windows y respaldos <code>.sdprofile</code></span></li>
             </ul>
           </article>
         </div>
@@ -1205,7 +1216,7 @@
             <img src="./assets/screenshots/full_showcase/pc/03_pc_perfil_stream_4x5.png" alt="Servidor PC , Perfil Stream (4×5) con OBS Studio y Voicemeeter" width="2576" height="1408" loading="lazy" />
             <figcaption class="shot-caption">
               <strong>PC: Perfil Stream (4×5)</strong>
-              <span>Escenas OBS, grabación, Replay, controles TikTok LIVE, Auto-perfil (`obs64.exe`) y fader Voicemeeter.</span>
+              <span>Escenas OBS, grabación, Replay, controles TikTok LIVE, Auto-perfil (<code>obs64.exe</code>) y fader Voicemeeter.</span>
             </figcaption>
           </figure>
           <figure class="shot-card" data-cat="pc-profiles" tabindex="0" role="button" onclick="openLightboxCard(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightboxCard(this);}">
@@ -1309,7 +1320,7 @@
           <figure class="shot-card" data-cat="pc-cats" tabindex="0" role="button" onclick="openLightboxCard(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightboxCard(this);}">
             <img src="./assets/screenshots/full_showcase/pc/18_pc_func_soundboard_monocanal.png" alt="Inspector Soundboard Monocanal Instantáneo" width="2576" height="1408" loading="lazy" />
             <figcaption class="shot-caption">
-              <strong>Categoría 12: Soundboard Monocanal v3.1.0</strong>
+              <strong>Categoría 12: Soundboard Monocanal</strong>
               <span>Hilo MCI nativo dedicado: corta el efecto previo y reinicia desde 0:00 al instante + STOP_ALL.</span>
             </figcaption>
           </figure>
@@ -1627,8 +1638,8 @@
 
         <div class="pro-strip">
           <div class="pro-strip-copy">
-            <strong>Comportamiento y apariencia en todas las categorías</strong>
-            <p>Configura confirmación manteniendo pulsado 1,2 s, modo Push-to-Talk, interruptor de 2 estados visuales (ON/OFF) con texto y color propio, y celdas expandidas de 1 a 4 columnas o filas.</p>
+            <strong>Comportamiento, Dial Rotativo inline y apariencia en todas las categorías</strong>
+            <p>Activa el Dial Rotativo inline (Timeline, Zoom, Scroll, Pestañas y Pincel), confirmación manteniendo pulsado 1,2 s, modo Push-to-Talk, interruptor de 2 estados visuales (ON/OFF) con texto y color propio, y celdas expandidas de 1 a 4 columnas o filas.</p>
           </div>
           <a href="./manual.html#pro-acciones" class="btn btn--quiet">Abrir guía detallada</a>
         </div>
@@ -1918,6 +1929,14 @@
       col.style.display = hidden ? 'flex' : 'none';
       pill.classList.toggle('muted-off', !hidden);
       pill.classList.toggle('fader-on', hidden);
+      const dock = document.getElementById('volumeDock');
+      if (dock) {
+        const anyVisible = ['faderColPc', 'faderColSpo', 'faderColVm'].some((id) => {
+          const el = document.getElementById(id);
+          return el && el.style.display !== 'none';
+        });
+        dock.style.display = anyVisible ? 'flex' : 'none';
+      }
       output.textContent = hidden
         ? `Barra vertical de ${cfg.name} activada.`
         : `Barra vertical de ${cfg.name} ocultada del perfil.`;
