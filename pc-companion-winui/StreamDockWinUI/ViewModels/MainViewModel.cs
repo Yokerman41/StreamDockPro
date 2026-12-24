@@ -169,6 +169,8 @@ namespace StreamDockWinUI.ViewModels
             OnPropertyChanged(nameof(WebAccessTooltip));
             OnPropertyChanged(nameof(LinkedAppHeaderText));
             OnPropertyChanged(nameof(FilteredUrlCountLabel));
+            OnPropertyChanged(nameof(AutoSwitchButtonPlaceholderText));
+            OnPropertyChanged(nameof(SelectedButtonAutoSwitchHint));
             foreach (var cat in UrlCategories)
             {
                 cat.RefreshLocalizedLabel();
@@ -322,11 +324,22 @@ namespace StreamDockWinUI.ViewModels
                 or nameof(ButtonModel.ColSpan)
                 or nameof(ButtonModel.RowSpan)
                 or nameof(ButtonModel.LiveWidget)
-                or nameof(ButtonModel.FolderAutoReturnSec))
+                or nameof(ButtonModel.FolderAutoReturnSec)
+                or nameof(ButtonModel.WidgetKind)
+                or nameof(ButtonModel.DialMin)
+                or nameof(ButtonModel.DialMax)
+                or nameof(ButtonModel.DialStep)
+                or nameof(ButtonModel.DialValue)
+                or nameof(ButtonModel.DialUnit)
+                or nameof(ButtonModel.DialTarget)
+                or nameof(ButtonModel.DialPressActionType)
+                or nameof(ButtonModel.DialPressActionValue))
             {
                 MarkButtonUnsaved(sender as ButtonModel ?? _trackedSelectedButton);
             }
         }
+
+        public ButtonModel.DialActionPreset[] AvailableDialActionPresets => ButtonModel.CoherentDialPresets;
 
         [ObservableProperty]
         private bool _hasPcVolumeBarInProfile;
@@ -424,8 +437,36 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private ObservableCollection<ObsPresetItem> _tikTokSources = new();
 
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokMicChannels = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokAudioChannels = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokSoundEffects = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokVibes = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokVoteTypes = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokCameraEffects = new();
+
+        [ObservableProperty]
+        private ObservableCollection<ObsPresetItem> _tikTokAudioFilters = new();
+
         public bool HasTikTokScenes => TikTokScenes.Count > 0;
         public bool HasTikTokSources => TikTokSources.Count > 0;
+        public bool HasTikTokMicChannels => TikTokMicChannels.Count > 0;
+        public bool HasTikTokAudioChannels => TikTokAudioChannels.Count > 0;
+        public bool HasTikTokSoundEffects => TikTokSoundEffects.Count > 0;
+        public bool HasTikTokVibes => TikTokVibes.Count > 0;
+        public bool HasTikTokVoteTypes => TikTokVoteTypes.Count > 0;
+        public bool HasTikTokCameraEffects => TikTokCameraEffects.Count > 0;
+        public bool HasTikTokAudioFilters => TikTokAudioFilters.Count > 0;
 
         [ObservableProperty]
         private bool _isSpotifyInstalled = SpotifyController.IsSpotifyInstalled();
@@ -466,6 +507,7 @@ namespace StreamDockWinUI.ViewModels
             _autoSwitchTimer?.Stop();
             _webSocketService.OnMessageReceived -= HandleWebSocketMessage;
             _webSocketService.OnConnected -= HandleWebSocketConnected;
+            _webSocketService.OnDisconnected -= HandleWebSocketDisconnected;
             _webSocketService.Dispose();
         }
 

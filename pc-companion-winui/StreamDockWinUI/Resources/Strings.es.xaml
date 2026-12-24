@@ -40,6 +40,11 @@
     <sys:String x:Key="Str_ProfileName">Nombre</sys:String>
     <sys:String x:Key="Str_AutoSwitchApp">Auto-activar con app (.exe)</sys:String>
     <sys:String x:Key="Str_TooltipAutoProcess">Ej.: obs64.exe, Spotify.exe, chrome.exe</sys:String>
+    <sys:String x:Key="Str_AutoSwitchButton">Auto-activar al pulsar botón</sys:String>
+    <sys:String x:Key="Str_TooltipAutoSwitchButton">Vincula botones ya configurados de otros perfiles para activar este perfil automáticamente al pulsarlos (independiente del .exe)</sys:String>
+    <sys:String x:Key="Str_SelectButtonToLink">+ Vincular botón configurado...</sys:String>
+    <sys:String x:Key="Str_NoButtonsToLink">Sin botones disponibles en otros perfiles</sys:String>
+    <sys:String x:Key="Str_AutoSwitchButtonLinkedHint">↪ Auto-activa perfil: {0}</sys:String>
     <sys:String x:Key="Str_GridHeader">CUADRÍCULA (FILAS × COLUMNAS)</sys:String>
     <sys:String x:Key="Str_Rows">Filas</sys:String>
     <sys:String x:Key="Str_TooltipRows">Cantidad de filas de botones (1 a 8)</sys:String>
@@ -334,7 +339,18 @@
     <sys:String x:Key="Str_TikTokGoalSub">Objetivo de regalos</sys:String>
     <sys:String x:Key="Str_TikTokSfx">Efecto sonido</sys:String>
     <sys:String x:Key="Str_TikTokSfxSub">Efectos de sonido</sys:String>
-    <sys:String x:Key="Str_TikTokSliderTip">💡 TikTok LIVE Studio no expone controles deslizantes por canal; usa Audio PC, Spotify o Voicemeeter para faders continuos.</sys:String>
+    <sys:String x:Key="Str_TikTokViewerWishes">Deseos LIVE</sys:String>
+    <sys:String x:Key="Str_TikTokViewerWishesSub">Deseos espectadores</sys:String>
+    <sys:String x:Key="Str_TikTokVibeBtn">Vibe</sys:String>
+    <sys:String x:Key="Str_TikTokVibeBtnSub">Ambiente / música</sys:String>
+    <sys:String x:Key="Str_TikTokMicsHeader">MICRÓFONOS TIKTOK (SILENCIAR)</sys:String>
+    <sys:String x:Key="Str_TikTokAudioChannelsHeader">CANALES DE AUDIO TIKTOK (SILENCIAR)</sys:String>
+    <sys:String x:Key="Str_TikTokSoundboardHeader">SOUNDBOARD NATIVO TIKTOK</sys:String>
+    <sys:String x:Key="Str_TikTokVibesHeader">VIBES DETECTADOS</sys:String>
+    <sys:String x:Key="Str_TikTokVotesHeader">TIPOS DE ENCUESTA DETECTADOS</sys:String>
+    <sys:String x:Key="Str_TikTokCameraEffectsHeader">EFECTOS DE CÁMARA</sys:String>
+    <sys:String x:Key="Str_TikTokAudioFiltersHeader">FILTROS DE AUDIO (PLANTILLAS / EQ / REVERB)</sys:String>
+    <sys:String x:Key="Str_TikTokSliderTip">💡 Escanea TikTok LIVE Studio para cargar escenas, fuentes, micrófonos, canales de audio, soundboard, vibes, encuestas, efectos de cámara y filtros. La app Android incluye además faders de volumen en vivo por canal.</sys:String>
 
     <!-- Behavior & Appearance -->
     <sys:String x:Key="Str_CommandAssignedHeader">COMANDO / RUTA ASIGNADA</sys:String>

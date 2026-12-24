@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Threading;
@@ -22,6 +23,7 @@ namespace StreamDockWinUI
         private EventWaitHandle? _activateInstanceEvent;
         private CancellationTokenSource? _activateListenerCts;
         private UsbAdbMonitor? _adbMonitor;
+        private static readonly HttpClient LocalControlHttp = new() { Timeout = TimeSpan.FromMilliseconds(500) };
 
         public static bool StartMinimized { get; private set; }
 
@@ -203,13 +205,30 @@ namespace StreamDockWinUI
         {
             try
             {
-                foreach (var proc in Process.GetProcessesByName("pc-companion-rust"))
+                var running = Process.GetProcessesByName("pc-companion-rust");
+                if (running.Length == 0)
+                {
+                    return;
+                }
+
+                // 1. Intentar cierre ordenado vía loopback para no interrumpir escrituras a disco
+                try
+                {
+                    using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8081/internal/shutdown");
+                    using var resp = LocalControlHttp.Send(req);
+                }
+                catch
+                {
+                }
+
+                // 2. Esperar hasta 900ms a que finalice limpiamente; solo hacer Kill() si sigue vivo
+                foreach (var proc in running)
                 {
                     try
                     {
                         using (proc)
                         {
-                            if (!proc.HasExited)
+                            if (!proc.HasExited && !proc.WaitForExit(900))
                             {
                                 proc.Kill();
                                 proc.WaitForExit(1500);

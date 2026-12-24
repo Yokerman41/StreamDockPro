@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -11,6 +12,8 @@ use tokio::net::TcpStream;
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::timeout;
 use tracing::{info, warn};
+
+use crate::plugins::se_live::SeLivePlugin;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObsConfig {
@@ -29,6 +32,17 @@ pub struct ObsLiveStatus {
     pub record_timecode: String,
     pub current_scene: String,
     pub active_fps: f64,
+    #[serde(default)]
+    pub se_live_detected: bool,
+    /// Canvas name (e.g. "Vertical") -> active scene name (e.g. "Gameplay 1")
+    #[serde(default)]
+    pub canvas_scenes: HashMap<String, String>,
+    /// "Canvas|Scene|Source" (SE.Live) or "Scene|Source" (OBS Main) -> visible
+    #[serde(default)]
+    pub source_visibility: HashMap<String, bool>,
+    /// SE.Live Multi-Streaming target name -> enabled
+    #[serde(default)]
+    pub multistream_targets: HashMap<String, bool>,
 }
 
 impl Default for ObsConfig {
@@ -73,10 +87,9 @@ impl ObsWebsocketPlugin {
         if let Some(path) = Self::settings_file_path() {
             if let Ok(content) = fs::read_to_string(&path) {
                 let clean = content.trim_start_matches('\u{feff}');
-                if let Ok(cfg) = serde_json::from_str::<ObsConfig>(clean) {
-                    if !cfg.password.is_empty() {
-                        return cfg;
-                    }
+                if let Ok(mut cfg) = serde_json::from_str::<ObsConfig>(clean) {
+                    cfg.password = crate::utils::secure_storage::unprotect_secret(&cfg.password);
+                    return cfg;
                 }
             }
         }
@@ -119,8 +132,13 @@ impl ObsWebsocketPlugin {
             password,
         };
         if let Some(path) = Self::settings_file_path() {
-            if let Ok(json_str) = serde_json::to_string_pretty(&cfg) {
-                let _ = fs::write(path, json_str);
+            let persisted = ObsConfig {
+                host: cfg.host.clone(),
+                port: cfg.port,
+                password: crate::utils::secure_storage::protect_secret(&cfg.password),
+            };
+            if let Ok(json_str) = serde_json::to_string_pretty(&persisted) {
+                let _ = crate::utils::secure_storage::write_atomic(&path, &json_str);
             }
         }
         if let Ok(mut guard) = OBS_CONFIG.write() {
@@ -246,7 +264,13 @@ impl ObsWebsocketPlugin {
             }
         }
 
-        // 3. Quick actions
+        // 3. StreamElements SE.Live custom canvases, scenes, sources & controls
+        let se_items = tokio::task::spawn_blocking(SeLivePlugin::fetch_action_items)
+            .await
+            .unwrap_or_default();
+        items.extend(se_items);
+
+        // 4. Quick actions
         items.push("START_RECORD".to_string());
         items.push("PAUSE_RECORD".to_string());
         items.push("START_STREAM".to_string());
@@ -309,6 +333,62 @@ impl ObsWebsocketPlugin {
             .and_then(|v| v.as_f64())
             .unwrap_or(0.0);
 
+        // Collect OBS Main scene item visibility for current scene
+        let mut main_source_visibility: HashMap<String, bool> = HashMap::new();
+        if !current_scene.is_empty() {
+            if let Ok(items_resp) = Self::execute_request_with_retry(
+                "GetSceneItemList",
+                Some(json!({ "sceneName": current_scene })),
+            )
+            .await
+            {
+                if let Some(arr) = items_resp
+                    .pointer("/responseData/sceneItems")
+                    .and_then(|v| v.as_array())
+                {
+                    for item in arr {
+                        if let (Some(src), Some(en)) = (
+                            item.get("sourceName").and_then(|v| v.as_str()),
+                            item.get("sceneItemEnabled").and_then(|v| v.as_bool()),
+                        ) {
+                            main_source_visibility
+                                .insert(format!("{current_scene}|{src}"), en);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Probe SE.Live unique scene sources via GetSourceActive (reuses persistent WS, ~1-2ms)
+        let (_, probes) = SeLivePlugin::get_scene_probe_sources();
+        let mut obs_active_probes: HashMap<(String, String), bool> = HashMap::new();
+        for (canvas_name, scene_name, probe_source) in probes {
+            if let Ok(resp) = Self::execute_request_with_retry(
+                "GetSourceActive",
+                Some(json!({ "sourceName": probe_source })),
+            )
+            .await
+            {
+                let showing = resp
+                    .pointer("/responseData/videoShowing")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                obs_active_probes.insert((canvas_name, scene_name), showing);
+            }
+        }
+
+        let main_scene_clone = current_scene.clone();
+        let (se_live_detected, canvas_scenes, mut source_visibility, multistream_targets) =
+            tokio::task::spawn_blocking(move || {
+                SeLivePlugin::collect_live_maps(&main_scene_clone, &obs_active_probes)
+            })
+            .await
+            .unwrap_or_default();
+
+        for (k, v) in main_source_visibility {
+            source_visibility.insert(k, v);
+        }
+
         Some(ObsLiveStatus {
             connected: true,
             streaming,
@@ -318,6 +398,10 @@ impl ObsWebsocketPlugin {
             record_timecode,
             current_scene,
             active_fps: (active_fps * 10.0).round() / 10.0,
+            se_live_detected,
+            canvas_scenes,
+            source_visibility,
+            multistream_targets,
         })
     }
 
@@ -401,6 +485,49 @@ impl ObsWebsocketPlugin {
             }
             return Ok(());
         }
+        // StreamElements SE.Live hotkeys (alerts & overlays via OBS WebSocket TriggerHotkeyByName)
+        if val.eq_ignore_ascii_case("SELIVE_MUTE_ALERTS") {
+            Self::execute_request_with_retry(
+                "TriggerHotkeyByName",
+                Some(json!({ "hotkeyName": "Mute alerts" })),
+            )
+            .await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("SELIVE_SKIP_ALERT") {
+            Self::execute_request_with_retry(
+                "TriggerHotkeyByName",
+                Some(json!({ "hotkeyName": "Skip alert" })),
+            )
+            .await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("SELIVE_RELOAD_OVERLAYS") {
+            Self::execute_request_with_retry(
+                "TriggerHotkeyByName",
+                Some(json!({ "hotkeyName": "Reload overlays" })),
+            )
+            .await?;
+            return Ok(());
+        }
+        if val.eq_ignore_ascii_case("SELIVE_EMPTY_CUP") {
+            Self::execute_request_with_retry(
+                "TriggerHotkeyByName",
+                Some(json!({ "hotkeyName": "Empty cup" })),
+            )
+            .await?;
+            return Ok(());
+        }
+
+        // StreamElements SE.Live multi-canvas scenes, sources, recording, replay & multistream targets
+        if SeLivePlugin::is_se_live_action(val) {
+            let owned = val.to_string();
+            tokio::task::spawn_blocking(move || SeLivePlugin::execute_uia_action(&owned))
+                .await
+                .map_err(|e| format!("Error ejecutando acción SE.Live: {e}"))??;
+            return Ok(());
+        }
+
         if let Some(rest) = val.strip_prefix("SOURCE_TOGGLE:") {
             if let Some((scene_name, source_name)) = rest.split_once('|') {
                 let scene_name = scene_name.trim();
@@ -409,29 +536,48 @@ impl ObsWebsocketPlugin {
                     "GetSceneItemId",
                     Some(json!({ "sceneName": scene_name, "sourceName": source_name })),
                 )
-                .await?;
-                if let Some(item_id) = id_resp
-                    .pointer("/responseData/sceneItemId")
-                    .and_then(|v| v.as_i64())
-                {
-                    let en_resp = Self::execute_request_with_retry(
-                        "GetSceneItemEnabled",
-                        Some(json!({ "sceneName": scene_name, "sceneItemId": item_id })),
-                    )
-                    .await?;
-                    let current_enabled = en_resp
-                        .pointer("/responseData/sceneItemEnabled")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    Self::execute_request_with_retry(
-                        "SetSceneItemEnabled",
-                        Some(json!({
-                            "sceneName": scene_name,
-                            "sceneItemId": item_id,
-                            "sceneItemEnabled": !current_enabled
-                        })),
-                    )
-                    .await?;
+                .await;
+
+                match id_resp {
+                    Ok(resp) => {
+                        if let Some(item_id) = resp
+                            .pointer("/responseData/sceneItemId")
+                            .and_then(|v| v.as_i64())
+                        {
+                            let en_resp = Self::execute_request_with_retry(
+                                "GetSceneItemEnabled",
+                                Some(json!({ "sceneName": scene_name, "sceneItemId": item_id })),
+                            )
+                            .await?;
+                            let current_enabled = en_resp
+                                .pointer("/responseData/sceneItemEnabled")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(true);
+                            Self::execute_request_with_retry(
+                                "SetSceneItemEnabled",
+                                Some(json!({
+                                    "sceneName": scene_name,
+                                    "sceneItemId": item_id,
+                                    "sceneItemEnabled": !current_enabled
+                                })),
+                            )
+                            .await?;
+                            return Ok(());
+                        }
+                    }
+                    Err(main_err) => {
+                        // Smart fallback: if the source lives inside an SE.Live custom canvas (e.g. Vertical),
+                        // toggle it seamlessly there so existing buttons work immediately!
+                        let src_owned = source_name.to_string();
+                        if let Ok(Ok(_)) = tokio::task::spawn_blocking(move || {
+                            SeLivePlugin::try_toggle_source_fallback(&src_owned)
+                        })
+                        .await
+                        {
+                            return Ok(());
+                        }
+                        return Err(main_err);
+                    }
                 }
             }
             return Ok(());

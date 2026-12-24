@@ -44,6 +44,26 @@ pub struct MacroStep {
     pub delay_ms: u64,
 }
 
+fn default_widget_kind() -> String {
+    "button".to_string()
+}
+
+fn default_dial_max() -> i32 {
+    100
+}
+
+fn default_dial_step() -> i32 {
+    5
+}
+
+fn default_dial_value() -> i32 {
+    50
+}
+
+fn default_dial_unit() -> String {
+    "%".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Button {
     pub id: String,
@@ -96,6 +116,25 @@ pub struct Button {
     pub folder_auto_return_sec: u16,
     #[serde(default)]
     pub macro_steps: Vec<MacroStep>,
+    // Rotary Dial Widget (100% backward compatible)
+    #[serde(default = "default_widget_kind")]
+    pub widget_kind: String,
+    #[serde(default)]
+    pub dial_min: i32,
+    #[serde(default = "default_dial_max")]
+    pub dial_max: i32,
+    #[serde(default = "default_dial_step")]
+    pub dial_step: i32,
+    #[serde(default = "default_dial_value")]
+    pub dial_value: i32,
+    #[serde(default = "default_dial_unit")]
+    pub dial_unit: String,
+    #[serde(default)]
+    pub dial_target: String,
+    #[serde(default)]
+    pub dial_press_action_type: Option<String>,
+    #[serde(default)]
+    pub dial_press_action_value: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,6 +143,8 @@ pub struct Profile {
     pub name: String,
     #[serde(default)]
     pub auto_switch_process: Option<String>,
+    #[serde(default)]
+    pub auto_switch_button_ids: Vec<String>,
     #[serde(default)]
     pub is_default: bool,
     #[serde(default)]
@@ -152,6 +193,7 @@ impl Workspace {
             id: default_profile_id.clone(),
             name: "Default Profile".to_string(),
             auto_switch_process: None,
+            auto_switch_button_ids: Vec::new(),
             is_default: true,
             icon_name: "home".to_string(),
             background_color: "#1E1E2E".to_string(),
@@ -332,6 +374,90 @@ mod tests {
         assert_eq!(reparsed.profiles[0].grid_cols, 3);
         assert_eq!(reparsed.profiles[1].grid_rows, 5);
         assert_eq!(reparsed.profiles[1].grid_cols, 6);
+    }
+
+    #[test]
+    fn auto_switch_button_ids_defaults_and_roundtrips() {
+        let json = r##"{
+            "client_uuid": "uuid-btn-trigger",
+            "version": 9,
+            "active_profile_id": "prof-home",
+            "profiles": [
+                {
+                    "id": "prof-home",
+                    "name": "Inicio"
+                },
+                {
+                    "id": "prof-stream",
+                    "name": "Stream",
+                    "auto_switch_button_ids": ["btn-prof-home-0", "btn-prof-home-4"]
+                }
+            ],
+            "buttons": []
+        }"##;
+        let ws: Workspace = serde_json::from_str(json).expect("Valid auto_switch_button_ids JSON");
+        assert!(ws.profiles[0].auto_switch_button_ids.is_empty());
+        assert_eq!(
+            ws.profiles[1].auto_switch_button_ids,
+            vec!["btn-prof-home-0".to_string(), "btn-prof-home-4".to_string()]
+        );
+
+        let reserialized = serde_json::to_string(&ws).expect("serialize");
+        let reparsed: Workspace = serde_json::from_str(&reserialized).expect("reparse");
+        assert_eq!(reparsed.profiles[1].auto_switch_button_ids.len(), 2);
+        assert_eq!(reparsed.profiles[1].auto_switch_button_ids[0], "btn-prof-home-0");
+    }
+
+    #[test]
+    fn rotary_dial_fields_default_and_roundtrip() {
+        let json = r##"{
+            "client_uuid": "uuid-dial",
+            "version": 10,
+            "active_profile_id": "prof-1",
+            "profiles": [
+                { "id": "prof-1", "name": "Edición" }
+            ],
+            "buttons": [
+                {
+                    "id": "btn-prof-1-0",
+                    "profile_id": "prof-1",
+                    "position": 0,
+                    "label": "Timeline",
+                    "action_type": "NONE",
+                    "action_value": "",
+                    "widget_kind": "dial",
+                    "dial_min": 0,
+                    "dial_max": 100,
+                    "dial_step": 5,
+                    "dial_value": 40,
+                    "dial_unit": "%",
+                    "dial_target": "SCRUB"
+                },
+                {
+                    "id": "btn-prof-1-1",
+                    "profile_id": "prof-1",
+                    "position": 1,
+                    "label": "Normal",
+                    "action_type": "HOTKEY",
+                    "action_value": "CTRL+S"
+                }
+            ]
+        }"##;
+        let ws: Workspace = serde_json::from_str(json).expect("Valid dial workspace JSON");
+        assert_eq!(ws.buttons[0].widget_kind, "dial");
+        assert_eq!(ws.buttons[0].dial_target, "SCRUB");
+        assert_eq!(ws.buttons[0].dial_value, 40);
+        assert_eq!(ws.buttons[0].dial_step, 5);
+        assert_eq!(ws.buttons[1].widget_kind, "button");
+        assert_eq!(ws.buttons[1].dial_max, 100);
+        assert_eq!(ws.buttons[1].dial_value, 50);
+        assert_eq!(ws.buttons[1].dial_unit, "%");
+
+        let reserialized = serde_json::to_string(&ws).expect("serialize");
+        let reparsed: Workspace = serde_json::from_str(&reserialized).expect("reparse");
+        assert_eq!(reparsed.buttons[0].widget_kind, "dial");
+        assert_eq!(reparsed.buttons[0].dial_target, "SCRUB");
+        assert_eq!(reparsed.buttons[0].dial_value, 40);
     }
 }
 

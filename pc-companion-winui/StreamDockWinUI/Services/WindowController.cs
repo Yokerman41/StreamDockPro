@@ -352,7 +352,7 @@ namespace StreamDockWinUI.Services
         public static string? ExtractPrimaryExeFromSpec(string? spec)
         {
             if (string.IsNullOrWhiteSpace(spec)) return null;
-            var first = spec.Split(';')[0].Trim().Trim('"');
+            var first = spec.Split('|')[0].Split(';')[0].Trim().Trim('"');
             if (first.StartsWith("dir=", StringComparison.OrdinalIgnoreCase) ||
                 first.StartsWith("title=", StringComparison.OrdinalIgnoreCase))
                 return null;

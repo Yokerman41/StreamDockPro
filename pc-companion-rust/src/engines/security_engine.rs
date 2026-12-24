@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use crate::utils::secure_storage::{
+    protect_opt_secret, unprotect_opt_secret, write_atomic,
+};
 
 pub const DEFAULT_WEB_DEVICE_NAME: &str = "🌐 Dispositivo Web";
 
@@ -21,6 +24,15 @@ impl Default for WebDeviceConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersistedWebSession {
+    pub session_key: String,
+    pub client_id: String,
+    pub display_name: String,
+    pub ip: String,
+    pub approved_at_ms: u64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct SecurityConfigFile {
     #[serde(default)]
@@ -31,6 +43,8 @@ struct SecurityConfigFile {
     web_pin: Option<String>,
     #[serde(default)]
     web_device_name: Option<String>,
+    #[serde(default)]
+    approved_web_sessions: Vec<PersistedWebSession>,
 }
 
 pub struct SecurityEngine;
@@ -73,18 +87,9 @@ impl SecurityEngine {
     }
 
     fn write_config_file(path: &Path, cfg: &SecurityConfigFile) -> std::io::Result<()> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let payload = serde_json::to_string_pretty(cfg)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, payload)?;
-        if path.exists() {
-            let _ = fs::remove_file(path);
-        }
-        fs::rename(tmp, path)
+        write_atomic(path, &payload)
     }
 
     /// Carga el PIN opcional de emparejamiento LAN:
@@ -103,10 +108,7 @@ impl SecurityEngine {
 
     pub fn load_pairing_pin_from_path(path: &Path) -> Option<String> {
         let parsed = Self::read_config_file(path);
-        parsed
-            .pairing_pin
-            .map(|p| p.trim().to_string())
-            .filter(|p| !p.is_empty())
+        unprotect_opt_secret(parsed.pairing_pin)
     }
 
     pub fn save_pairing_pin(pin: Option<&str>) -> std::io::Result<()> {
@@ -115,9 +117,7 @@ impl SecurityEngine {
 
     pub fn save_pairing_pin_to_path(path: &Path, pin: Option<&str>) -> std::io::Result<()> {
         let mut current = Self::read_config_file(path);
-        current.pairing_pin = pin
-            .map(|p| p.trim().to_string())
-            .filter(|p| !p.is_empty());
+        current.pairing_pin = protect_opt_secret(pin);
         Self::write_config_file(path, &current)
     }
 
@@ -128,9 +128,7 @@ impl SecurityEngine {
 
     pub fn load_web_device_config_from_path(path: &Path) -> WebDeviceConfig {
         let parsed = Self::read_config_file(path);
-        let pin = parsed
-            .web_pin
-            .map(|p| p.trim().to_string())
+        let pin = unprotect_opt_secret(parsed.web_pin)
             .filter(|p| Self::is_valid_six_digit_pin(p));
         let registered = parsed.web_registered && pin.is_some();
         let device_name = parsed
@@ -162,13 +160,36 @@ impl SecurityEngine {
             .map(|p| p.trim().to_string())
             .filter(|p| Self::is_valid_six_digit_pin(p));
         current.web_registered = config.registered && valid_pin.is_some();
-        current.web_pin = valid_pin;
+        current.web_pin = protect_opt_secret(valid_pin.as_deref());
         let name = config.device_name.trim();
         current.web_device_name = Some(if name.is_empty() {
             DEFAULT_WEB_DEVICE_NAME.to_string()
         } else {
             name.to_string()
         });
+        Self::write_config_file(path, &current)
+    }
+
+    /// Carga las sesiones Web Deck previamente aprobadas (para sobrevivir reinicios del servidor PC).
+    pub fn load_approved_web_sessions() -> Vec<PersistedWebSession> {
+        Self::load_approved_web_sessions_from_path(&Self::config_path())
+    }
+
+    pub fn load_approved_web_sessions_from_path(path: &Path) -> Vec<PersistedWebSession> {
+        Self::read_config_file(path).approved_web_sessions
+    }
+
+    /// Persiste de forma atómica la lista de sesiones Web Deck aprobadas.
+    pub fn save_approved_web_sessions(sessions: &[PersistedWebSession]) -> std::io::Result<()> {
+        Self::save_approved_web_sessions_to_path(&Self::config_path(), sessions)
+    }
+
+    pub fn save_approved_web_sessions_to_path(
+        path: &Path,
+        sessions: &[PersistedWebSession],
+    ) -> std::io::Result<()> {
+        let mut current = Self::read_config_file(path);
+        current.approved_web_sessions = sessions.to_vec();
         Self::write_config_file(path, &current)
     }
 }

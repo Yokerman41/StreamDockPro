@@ -1054,15 +1054,60 @@
     const type = String(btn.action_type || '').toUpperCase();
     const val = String(btn.action_value || '').toUpperCase();
 
-    if (type === 'OBS_SCENE_SWITCH' && obs) {
-      if ((val.includes('STREAM') || val === 'TOGGLE_STREAM') && obs.is_streaming) {
+    if ((type === 'OBS_SCENE_SWITCH' || type === 'OBS_CONTROL') && obs) {
+      const rawVal = String(btn.action_value || '').trim();
+      const streaming = Boolean(obs.streaming || obs.is_streaming);
+      const recording = Boolean(obs.recording || obs.is_recording);
+      if ((val === 'START_STREAM' || val === 'STOP_STREAM' || val === 'TOGGLE_STREAM') && streaming) {
         return { cls: 'tally-live', badge: 'LIVE' };
       }
-      if ((val.includes('RECORD') || val === 'TOGGLE_RECORD') && obs.is_recording) {
+      if ((val === 'START_RECORD' || val === 'STOP_RECORD' || val === 'TOGGLE_RECORD') && recording) {
         return { cls: 'tally-rec', badge: 'REC' };
       }
-      if (obs.current_scene && btn.action_value && obs.current_scene.toLowerCase() === btn.action_value.toLowerCase()) {
-        return { cls: 'tally-active', badge: 'ACTIVA' };
+      if (val.startsWith('SELIVE_SCENE:')) {
+        const rest = rawVal.slice('SELIVE_SCENE:'.length);
+        const sep = rest.indexOf('|');
+        if (sep > 0 && obs.canvas_scenes) {
+          const canvasName = rest.slice(0, sep).trim();
+          const sceneName = rest.slice(sep + 1).trim();
+          const matchedEntry = Object.entries(obs.canvas_scenes).find(
+            ([k]) => k.toLowerCase() === canvasName.toLowerCase()
+          );
+          if (matchedEntry && String(matchedEntry[1] || '').toLowerCase() === sceneName.toLowerCase()) {
+            return { cls: 'tally-active', badge: 'ACTIVA' };
+          }
+        }
+      } else if (val.startsWith('SELIVE_SOURCE_TOGGLE:')) {
+        const key = rawVal.slice('SELIVE_SOURCE_TOGGLE:'.length).trim().toLowerCase();
+        if (obs.source_visibility) {
+          const found = Object.entries(obs.source_visibility).find(([k]) => k.toLowerCase() === key);
+          if (found && found[1]) return { cls: 'tally-active', badge: 'ON' };
+        }
+      } else if (val.startsWith('SOURCE_TOGGLE:')) {
+        const key = rawVal.slice('SOURCE_TOGGLE:'.length).trim().toLowerCase();
+        if (obs.source_visibility) {
+          const exact = Object.entries(obs.source_visibility).find(([k]) => k.toLowerCase() === key);
+          if (exact && exact[1]) return { cls: 'tally-active', badge: 'ON' };
+          const sep = key.indexOf('|');
+          if (sep > 0) {
+            const tail = '|' + key.slice(sep + 1).trim();
+            const fallback = Object.entries(obs.source_visibility).find(([k]) => k.toLowerCase().endsWith(tail));
+            if (fallback && fallback[1]) return { cls: 'tally-active', badge: 'ON' };
+          }
+        }
+      } else if (val.startsWith('SELIVE_MULTISTREAM_TOGGLE:')) {
+        const target = rawVal.slice('SELIVE_MULTISTREAM_TOGGLE:'.length).trim().toLowerCase();
+        if (obs.multistream_targets) {
+          const found = Object.entries(obs.multistream_targets).find(([k]) => k.toLowerCase() === target);
+          if (found && found[1]) return { cls: 'tally-active', badge: 'ON' };
+        }
+      } else if (obs.current_scene && rawVal && !val.startsWith('SELIVE_')) {
+        const targetScene = val.startsWith('SWITCH_SCENE:')
+          ? rawVal.slice('SWITCH_SCENE:'.length).trim()
+          : (val.startsWith('SCENE:') ? rawVal.slice('SCENE:'.length).trim() : rawVal);
+        if (targetScene && obs.current_scene.toLowerCase() === targetScene.toLowerCase()) {
+          return { cls: 'tally-active', badge: 'ACTIVA' };
+        }
       }
     }
 
@@ -1954,9 +1999,14 @@
       return 'soundboard';
     }
     if (t === 'OBS_SCENE_SWITCH') {
-      if (v.includes('RECORD')) return v.includes('PAUSE') ? 'pause' : 'record';
-      if (v.includes('STREAM')) return 'stream';
-      if (v.includes('REPLAY')) return 'replay';
+      if (v.startsWith('SELIVE_SCENE:')) return 'layers';
+      if (v.startsWith('SOURCE_TOGGLE:') || v.startsWith('SELIVE_SOURCE_TOGGLE:')) return 'eye';
+      if (v.startsWith('SELIVE_SOURCE_LOCK:')) return 'lock';
+      if (v.startsWith('SELIVE_RECORD:') || v.includes('RECORD')) return v.includes('PAUSE') ? 'pause' : 'record';
+      if (v.startsWith('SELIVE_REPLAY:') || v.includes('REPLAY')) return 'replay';
+      if (v.startsWith('SELIVE_MULTISTREAM_TOGGLE:') || v.includes('STREAM')) return 'stream';
+      if (v === 'SELIVE_SKIP_ALERT') return 'next';
+      if (v === 'SELIVE_RELOAD_OVERLAYS') return 'refresh';
       if (v.includes('MUTE')) return 'mic_off';
       return 'obs';
     }

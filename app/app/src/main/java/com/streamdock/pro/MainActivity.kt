@@ -156,6 +156,8 @@ class MainActivity : ComponentActivity() {
                             onRemoveCustomVolumeBar = viewModel::removeCustomVolumeBarFromProfile,
                             onButtonToggleOrAction = viewModel::triggerButtonToggleOrAction,
                             onButtonDoubleTap = { btn -> viewModel.triggerButtonDoubleTap(btn) },
+                            onDialRotate = viewModel::onDialRotate,
+                            onDialPress = viewModel::onDialPress,
                         )
                     }
                 }

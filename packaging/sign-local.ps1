@@ -6,19 +6,19 @@
 
 .EXAMPLE
     # Con Certum SimplySign abierto e iniciado sesión (selección automática /a):
-    .\packaging\sign-local.ps1 -Version "3.1.0"
+    .\packaging\sign-local.ps1 -Version "3.2.0"
 
 .EXAMPLE
     # Especificando la huella SHA-1 exacta de tu certificado:
-    .\packaging\sign-local.ps1 -Version "3.1.0" -Thumbprint "A1B2C3D4E5F6..."
+    .\packaging\sign-local.ps1 -Version "3.2.0" -Thumbprint "A1B2C3D4E5F6..."
 
 .EXAMPLE
     # Con archivo .pfx local (no recomendado para producción, útil en pruebas):
-    .\packaging\sign-local.ps1 -Version "3.1.0" -PfxPath "C:\certs\dev.pfx" -PfxPassword "clave"
+    .\packaging\sign-local.ps1 -Version "3.2.0" -PfxPath "C:\certs\dev.pfx" -PfxPassword "clave"
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "3.1.0",
+    [string]$Version = "3.2.0",
     [string]$Thumbprint = $env:CERT_SHA1_THUMBPRINT,
     [string]$PfxPath = $env:CERT_PFX_PATH,
     [string]$PfxPassword = $env:CERT_PFX_PASSWORD,

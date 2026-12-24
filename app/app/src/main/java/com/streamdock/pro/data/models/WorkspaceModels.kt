@@ -37,6 +37,16 @@ data class Button(
     val liveWidget: String? = null,
     val folderAutoReturnSec: Int = 0,
     val macroSteps: List<MacroStep> = emptyList(),
+    // Rotary Dial widget fields
+    val widgetKind: String = "button",
+    val dialMin: Int = 0,
+    val dialMax: Int = 100,
+    val dialStep: Int = 5,
+    val dialValue: Int = 50,
+    val dialUnit: String = "%",
+    val dialTarget: String = "",
+    val dialPressActionType: String? = null,
+    val dialPressActionValue: String? = null,
 ) {
     companion object {
         fun isDestructiveAction(actionType: String?, actionValue: String?): Boolean {
@@ -62,6 +72,7 @@ data class Profile(
     val id: String,
     val name: String,
     val autoSwitchProcess: String? = null,
+    val autoSwitchButtonIds: List<String> = emptyList(),
     val isDefault: Boolean = false,
     val iconName: String,
     val backgroundColor: String,

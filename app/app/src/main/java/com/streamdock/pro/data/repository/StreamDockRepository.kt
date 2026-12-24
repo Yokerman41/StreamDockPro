@@ -143,6 +143,7 @@ class StreamDockRepository(
                 id = p.profile.id,
                 name = p.profile.name,
                 autoSwitchProcess = p.profile.autoSwitchProcess,
+                autoSwitchButtonIds = decodeStringList(p.profile.autoSwitchButtonIdsJson),
                 isDefault = p.profile.isDefault,
                 iconName = p.profile.iconName,
                 backgroundColor = p.profile.backgroundColor,
@@ -188,6 +189,15 @@ class StreamDockRepository(
                     liveWidget = b.liveWidget,
                     folderAutoReturnSec = b.folderAutoReturnSec,
                     macroSteps = decodeMacroSteps(b.macroStepsJson),
+                    widgetKind = b.widgetKind.ifBlank { "button" },
+                    dialMin = b.dialMin,
+                    dialMax = if (b.dialMax > b.dialMin) b.dialMax else b.dialMin + 100,
+                    dialStep = b.dialStep.coerceAtLeast(1),
+                    dialValue = b.dialValue,
+                    dialUnit = b.dialUnit,
+                    dialTarget = b.dialTarget,
+                    dialPressActionType = b.dialPressActionType,
+                    dialPressActionValue = b.dialPressActionValue,
                 )
             }
         }
@@ -221,6 +231,7 @@ class StreamDockRepository(
                     workspaceId = workspace.clientUuid,
                     name = p.name,
                     autoSwitchProcess = p.autoSwitchProcess,
+                    autoSwitchButtonIdsJson = if (p.autoSwitchButtonIds.isEmpty()) null else gson.toJson(p.autoSwitchButtonIds),
                     isDefault = p.isDefault,
                     iconName = p.iconName,
                     backgroundColor = p.backgroundColor,
@@ -486,15 +497,6 @@ class StreamDockRepository(
         )
     }
 
-    private fun isButtonConfigured(b: ButtonModel): Boolean {
-        val hasAction = b.actionType.isNotBlank() && b.actionType != "NONE"
-        val hasLabel = b.label.isNotBlank()
-        val hasIcon = b.iconName.isNotBlank() && b.iconName != "none" && b.iconName != "default"
-        val bg = b.backgroundColor?.uppercase()
-        val hasCustomColor = !bg.isNullOrBlank() && bg != "#1A1B26" && bg != "#1E1E2E"
-        return hasAction || hasLabel || hasIcon || hasCustomColor
-    }
-
     fun updateWorkspace(workspace: Workspace) {
         _workspace.value = workspace
         saveToDb(workspace)
@@ -578,6 +580,15 @@ class StreamDockRepository(
         liveWidget = liveWidget,
         folderAutoReturnSec = folderAutoReturnSec,
         macroStepsJson = if (macroSteps.isEmpty()) null else gson.toJson(macroSteps),
+        widgetKind = widgetKind.ifBlank { "button" },
+        dialMin = dialMin,
+        dialMax = if (dialMax > dialMin) dialMax else dialMin + 100,
+        dialStep = dialStep.coerceAtLeast(1),
+        dialValue = dialValue,
+        dialUnit = dialUnit,
+        dialTarget = dialTarget,
+        dialPressActionType = dialPressActionType,
+        dialPressActionValue = dialPressActionValue,
     )
 
     private fun decodeMacroSteps(json: String?): List<MacroStep> {
@@ -594,6 +605,17 @@ class StreamDockRepository(
         return try {
             gson.fromJson(json, Array<CustomVolumeBar>::class.java)?.toList().orEmpty()
                 .filter { it.target.isNotBlank() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun decodeStringList(json: String?): List<String> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            gson.fromJson(json, Array<String>::class.java)?.toList().orEmpty()
+                .mapNotNull { it.asNullable()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                .distinct()
         } catch (_: Exception) {
             emptyList()
         }
@@ -666,7 +688,78 @@ class StreamDockRepository(
                             },
                         )
                     }
-                    _tiktokState.value = parsed.copy(scenes = safeScenes)
+                    val safeAudioList = parsed.audioList.asNullable().orEmpty().map { ch ->
+                        ch.copy(
+                            id = ch.id.asNullable().orEmpty(),
+                            name = ch.name.asNullable().orEmpty(),
+                        )
+                    }
+                    val safeMicList = parsed.micList.asNullable().orEmpty().map { ch ->
+                        ch.copy(
+                            id = ch.id.asNullable().orEmpty(),
+                            name = ch.name.asNullable().orEmpty(),
+                        )
+                    }
+                    val safeSoundEffects = parsed.soundEffects.asNullable().orEmpty()
+                        .mapNotNull { it.asNullable()?.takeIf { s -> s.isNotBlank() } }
+                    val safeVibes = parsed.vibes.asNullable().orEmpty().map { v ->
+                        v.copy(
+                            id = v.id.asNullable().orEmpty(),
+                            name = v.name.asNullable().orEmpty(),
+                        )
+                    }
+                    val safeVoteTypes = parsed.voteTypes.asNullable().orEmpty()
+                        .mapNotNull { it.asNullable()?.takeIf { s -> s.isNotBlank() } }
+                    val safeCameraSources = parsed.cameraSources.asNullable().orEmpty().map { cam ->
+                        cam.copy(
+                            label = cam.label.asNullable().orEmpty(),
+                            value = cam.value.asNullable().orEmpty(),
+                            activeEffectId = cam.activeEffectId.asNullable().orEmpty(),
+                        )
+                    }
+                    val safeCameraCategories = parsed.cameraEffectCategories.asNullable().orEmpty().map { cat ->
+                        cat.copy(
+                            key = cat.key.asNullable().orEmpty(),
+                            name = cat.name.asNullable().orEmpty(),
+                            effects = cat.effects.asNullable().orEmpty().map { eff ->
+                                eff.copy(
+                                    label = eff.label.asNullable().orEmpty(),
+                                    value = eff.value.asNullable().orEmpty(),
+                                )
+                            },
+                        )
+                    }
+                    val rawFilters = parsed.audioFilters.asNullable()
+                    val safeAudioFilters = com.streamdock.pro.network.dto.TikTokAudioFiltersState(
+                        devices = rawFilters?.devices.asNullable().orEmpty().map { d ->
+                            d.copy(
+                                label = d.label.asNullable().orEmpty(),
+                                value = d.value.asNullable().orEmpty(),
+                            )
+                        },
+                        categories = rawFilters?.categories.asNullable().orEmpty().map { c ->
+                            c.copy(
+                                filterType = c.filterType.asNullable().orEmpty(),
+                                presets = c.presets.asNullable().orEmpty()
+                                    .mapNotNull { it.asNullable()?.takeIf { p -> p.isNotBlank() } },
+                            )
+                        },
+                        activeByDevice = rawFilters?.activeByDevice.asNullable().orEmpty()
+                            .mapValues { (_, inner) ->
+                                inner.asNullable().orEmpty().mapValues { (_, v) -> v.asNullable().orEmpty() }
+                            },
+                    )
+                    _tiktokState.value = parsed.copy(
+                        scenes = safeScenes,
+                        audioList = safeAudioList,
+                        micList = safeMicList,
+                        soundEffects = safeSoundEffects,
+                        vibes = safeVibes,
+                        voteTypes = safeVoteTypes,
+                        cameraSources = safeCameraSources,
+                        cameraEffectCategories = safeCameraCategories,
+                        audioFilters = safeAudioFilters,
+                    )
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error procesando '$type'", e)
@@ -759,7 +852,10 @@ class StreamDockRepository(
 
                             val action = payload.get("action")?.takeIf { it.isJsonPrimitive }?.asString
                             val isDeleted = action == "delete_button" ||
-                                (updatedBtn.actionType == "NONE" && updatedBtn.label.isBlank() && updatedBtn.iconName == "none")
+                                (updatedBtn.actionType == "NONE" &&
+                                    updatedBtn.label.isBlank() &&
+                                    updatedBtn.iconName == "none" &&
+                                    !updatedBtn.widgetKind.equals("dial", ignoreCase = true))
 
                             if (isDeleted) {
                                 // Borrado no destructivo: limpia solo la ranura eliminada sin compactar
@@ -901,6 +997,35 @@ class StreamDockRepository(
                         )
                     }
                 }
+
+                MessageTypes.DIAL_STATE_UPDATE -> {
+                    val buttonId = payload.get("button_id")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+                    val value = payload.get("value")?.takeIf { it.isJsonPrimitive }?.asInt
+                    if (buttonId.isNotBlank() && value != null) {
+                        val current = _workspace.value
+                        if (current != null) {
+                            var changed = false
+                            val updatedButtons = current.buttons.map { btn ->
+                                if (btn.id == buttonId) {
+                                    val minV = btn.dialMin
+                                    val maxV = if (btn.dialMax > minV) btn.dialMax else minV + 100
+                                    val clamped = value.coerceIn(minV, maxV)
+                                    if (btn.dialValue != clamped) {
+                                        changed = true
+                                        btn.copy(dialValue = clamped)
+                                    } else {
+                                        btn
+                                    }
+                                } else {
+                                    btn
+                                }
+                            }
+                            if (changed) {
+                                _workspace.value = current.copy(buttons = updatedButtons)
+                            }
+                        }
+                    }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error procesando mensaje '$type'", e)
@@ -965,6 +1090,9 @@ class StreamDockRepository(
                 id = id,
                 name = p.name.asNullable()?.takeIf { it.isNotBlank() } ?: "Página",
                 autoSwitchProcess = p.autoSwitchProcess,
+                autoSwitchButtonIds = p.autoSwitchButtonIds.asNullable().orEmpty()
+                    .mapNotNull { it.asNullable()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                    .distinct(),
                 isDefault = p.isDefault,
                 iconName = p.iconName.asNullable()?.takeIf { it.isNotBlank() } ?: "home",
                 backgroundColor = p.backgroundColor.asNullable()?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_BG,
@@ -1064,6 +1192,15 @@ class StreamDockRepository(
             liveWidget = b.liveWidget.asNullable()?.takeIf { it.isNotBlank() },
             folderAutoReturnSec = b.folderAutoReturnSec.coerceAtLeast(0),
             macroSteps = safeSteps,
+            widgetKind = b.widgetKind.asNullable()?.takeIf { it.isNotBlank() } ?: "button",
+            dialMin = b.dialMin,
+            dialMax = if (b.dialMax > b.dialMin) b.dialMax else b.dialMin + 100,
+            dialStep = b.dialStep.coerceAtLeast(1),
+            dialValue = b.dialValue,
+            dialUnit = b.dialUnit.asNullable() ?: "%",
+            dialTarget = b.dialTarget.asNullable().orEmpty(),
+            dialPressActionType = b.dialPressActionType.asNullable()?.takeIf { it.isNotBlank() },
+            dialPressActionValue = b.dialPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -1383,6 +1520,55 @@ class StreamDockRepository(
         webSocketClient?.sendAction(payload)
     }
 
+    fun sendDialRotate(
+        buttonId: String,
+        delta: Int,
+        value: Int,
+        dialTarget: String,
+    ) {
+        val current = _workspace.value
+        if (current != null && buttonId.isNotBlank()) {
+            val updatedButtons = current.buttons.map { btn ->
+                if (btn.id == buttonId) btn.copy(dialValue = value) else btn
+            }
+            _workspace.value = current.copy(buttons = updatedButtons)
+        }
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.DIAL_ROTATE,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("button_id", buttonId)
+                    addProperty("delta", delta)
+                    addProperty("value", value)
+                    addProperty("dial_target", dialTarget.ifBlank { "SCRUB" })
+                },
+            ),
+        )
+    }
+
+    fun sendDialPress(
+        buttonId: String,
+        dialTarget: String,
+        actionType: String?,
+        actionValue: String?,
+    ) {
+        webSocketClient?.sendEnvelope(
+            WsEnvelope(
+                type = MessageTypes.DIAL_PRESS,
+                uuid = clientUuid,
+                timestamp = System.currentTimeMillis(),
+                payload = JsonObject().apply {
+                    addProperty("button_id", buttonId)
+                    addProperty("dial_target", dialTarget.ifBlank { "SCRUB" })
+                    addProperty("action_type", actionType.orEmpty())
+                    addProperty("action_value", actionValue.orEmpty())
+                },
+            ),
+        )
+    }
+
     // ==========================================
     // Gestión de la conexión
     // ==========================================
@@ -1484,6 +1670,16 @@ class StreamDockRepository(
         fun normalizeVoicemeeterDockTarget(raw: String?): String {
             val norm = raw?.trim()?.uppercase()
             return if (norm in VM_DOCK_TARGETS) norm!! else "STRIP0"
+        }
+
+        fun isButtonConfigured(b: ButtonModel): Boolean {
+            val hasAction = b.actionType.isNotBlank() && b.actionType != "NONE"
+            val hasLabel = b.label.isNotBlank()
+            val hasIcon = b.iconName.isNotBlank() && b.iconName != "none" && b.iconName != "default"
+            val bg = b.backgroundColor?.uppercase()
+            val hasCustomColor = !bg.isNullOrBlank() && bg != "#1A1B26" && bg != "#1E1E2E"
+            val isDial = b.widgetKind.equals("dial", ignoreCase = true)
+            return hasAction || hasLabel || hasIcon || hasCustomColor || isDial
         }
     }
 }

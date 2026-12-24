@@ -112,6 +112,13 @@ fun ButtonTile(
     isMovingSource: Boolean = false,
     isMoveDestinationCandidate: Boolean = false,
     tileHeight: Dp? = null,
+    isDialTile: Boolean = false,
+    dialMin: Int = 0,
+    dialMax: Int = 100,
+    dialStep: Int = 5,
+    dialValue: Int = 50,
+    dialUnit: String = "%",
+    onDialRotate: ((delta: Int, nextValue: Int) -> Unit)? = null,
     sliderVolumePercent: Int? = null,
     onSliderVolumeChange: ((Int, Boolean) -> Unit)? = null,
     onPushToTalkChange: ((Boolean) -> Unit)? = null,
@@ -131,6 +138,11 @@ fun ButtonTile(
     val currentOnLongClick by rememberUpdatedState(onLongClick)
     val currentOnDoubleClick by rememberUpdatedState(onDoubleClick)
     val currentOnSliderChange by rememberUpdatedState(onSliderVolumeChange)
+    val currentOnDialRotate by rememberUpdatedState(onDialRotate)
+    val currentDialMin by rememberUpdatedState(dialMin)
+    val currentDialMax by rememberUpdatedState(if (dialMax > dialMin) dialMax else dialMin + 100)
+    val currentDialStep by rememberUpdatedState(dialStep.coerceAtLeast(1))
+    val currentDialValue by rememberUpdatedState(dialValue)
     val currentOnPushToTalkChange by rememberUpdatedState(onPushToTalkChange)
     val currentOnRequireConfirmHint by rememberUpdatedState(onRequireConfirmHint)
     var confirmProgress by remember { mutableFloatStateOf(0f) }
@@ -140,11 +152,11 @@ fun ButtonTile(
 
     val hasAction = !actionType.isNullOrBlank() && actionType != "NONE"
     val hasIcon = !iconName.isNullOrBlank() && iconName != "none"
-    val isConfigured = label.isNotBlank() || hasAction || hasIcon || !liveWidgetPrimary.isNullOrBlank()
-    val activeSliderPct = if (onSliderVolumeChange != null) sliderVolumePercent else null
+    val isConfigured = label.isNotBlank() || hasAction || hasIcon || !liveWidgetPrimary.isNullOrBlank() || isDialTile
+    val activeSliderPct = if (!isDialTile && onSliderVolumeChange != null) sliderVolumePercent else null
     val isVolumeSliderTile = activeSliderPct != null
-    val usePushToTalk = isPushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile && onPushToTalkChange != null
-    val needsHoldConfirm = requireConfirmation && !usePushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile
+    val usePushToTalk = isPushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile && !isDialTile && onPushToTalkChange != null
+    val needsHoldConfirm = requireConfirmation && !usePushToTalk && isConfigured && !isEditMode && !isMovingSource && !isMoveDestinationCandidate && !isVolumeSliderTile && !isDialTile
     val currentUsePushToTalk by rememberUpdatedState(usePushToTalk)
     val currentNeedsHoldConfirm by rememberUpdatedState(needsHoldConfirm)
     val isDimmedOffline = isOffline && isConfigured && !isEditMode && actionType != "NAVIGATE"
@@ -292,7 +304,36 @@ fun ButtonTile(
         Modifier.aspectRatio(1f)
     }
 
-    val dragSliderModifier = if (isVolumeSliderTile && !isEditMode) {
+    val dragSliderModifier = if (isDialTile && !isEditMode && !isMovingSource && !isMoveDestinationCandidate) {
+        Modifier.pointerInput(position, isDialTile, isEditMode) {
+            var accumPx = 0f
+            var liveVal = currentDialValue
+            detectVerticalDragGestures(
+                onDragStart = {
+                    accumPx = 0f
+                    liveVal = currentDialValue
+                },
+                onVerticalDrag = { change, dragAmount ->
+                    change.consume()
+                    accumPx -= dragAmount // dragging up increases value
+                    val pxPerTick = 18f
+                    val ticks = (accumPx / pxPerTick).toInt()
+                    if (ticks != 0) {
+                        accumPx -= ticks * pxPerTick
+                        val step = currentDialStep
+                        val minV = currentDialMin
+                        val maxV = currentDialMax
+                        val nextVal = (liveVal + ticks * step).coerceIn(minV, maxV)
+                        if (nextVal != liveVal) {
+                            liveVal = nextVal
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnDialRotate?.invoke(ticks, nextVal)
+                        }
+                    }
+                },
+            )
+        }
+    } else if (isVolumeSliderTile && !isEditMode) {
         Modifier.pointerInput(position, isVolumeSliderTile, isEditMode) {
             var lastDragPct = sliderVolumePercent ?: 80
             detectVerticalDragGestures(
@@ -634,7 +675,42 @@ fun ButtonTile(
                 verticalArrangement = Arrangement.Center,
             ) {
                 val resolvedBitmap = bitmapIcon
-                if (!liveWidgetPrimary.isNullOrBlank()) {
+                if (isDialTile) {
+                    val safeMax = if (dialMax > dialMin) dialMax else dialMin + 100
+                    val ratio = ((dialValue - dialMin).toFloat() / (safeMax - dialMin).toFloat()).coerceIn(0f, 1f)
+                    val dialAccent = if (isBrightBg) Color(0xFF0284C7) else Color(0xFF38BDF8)
+                    val dialSize = if (isCompactTile) 38.dp else 48.dp
+                    Box(
+                        modifier = Modifier.size(dialSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokePx = (if (isCompactTile) 4.dp else 5.dp).toPx()
+                            drawArc(
+                                color = contrastContentColor.copy(alpha = 0.18f),
+                                startAngle = 135f,
+                                sweepAngle = 270f,
+                                useCenter = false,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            )
+                            drawArc(
+                                color = dialAccent,
+                                startAngle = 135f,
+                                sweepAngle = 270f * ratio,
+                                useCenter = false,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            )
+                        }
+                        Text(
+                            text = "${dialValue}${dialUnit}",
+                            color = contrastContentColor,
+                            fontSize = if (isCompactTile) 9.sp else 11.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                        )
+                    }
+                    if (label.isNotEmpty()) Spacer(modifier = Modifier.height(2.dp))
+                } else if (!liveWidgetPrimary.isNullOrBlank()) {
                     Text(
                         text = liveWidgetPrimary,
                         color = contrastContentColor,
@@ -726,6 +802,7 @@ fun ButtonTile(
 
         // Subtle Pro Mode / Safety corner badge (outside Edit Mode)
         val cornerBadge = when {
+            isDialTile -> "DIAL"
             isPttHeld -> "🎙️ ON"
             isMultiAction -> "⚡"
             isPushToTalk -> "🎙️"

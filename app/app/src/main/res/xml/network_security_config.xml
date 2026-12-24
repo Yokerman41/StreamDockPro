@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Stream Dock Pro connects to the user's PC companion over local LAN / USB ADB loopback
+        using ws:// on port 8081. Cleartext traffic is explicitly permitted for local network
+        IPs/loopback while trusting only system certificate authorities.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

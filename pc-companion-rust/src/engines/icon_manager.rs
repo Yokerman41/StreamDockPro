@@ -51,9 +51,23 @@ impl IconManager {
                 _ => Some("keyboard"),
             },
             "OBS_SCENE_SWITCH" => match action_value {
-                "START_RECORD" => Some("record"),
-                "START_STREAM" => Some("stream"),
-                "TOGGLE_MUTE" => Some("mic_off"),
+                "START_RECORD" | "STOP_RECORD" | "TOGGLE_RECORD" => Some("record"),
+                "START_STREAM" | "STOP_STREAM" | "TOGGLE_STREAM" => Some("stream"),
+                "PAUSE_RECORD" | "TOGGLE_RECORD_PAUSE" => Some("pause"),
+                "SAVE_REPLAY" | "TOGGLE_REPLAY" => Some("replay"),
+                "TOGGLE_MUTE" | "SELIVE_MUTE_ALERTS" => Some("mic_off"),
+                "SELIVE_SKIP_ALERT" => Some("next"),
+                "SELIVE_RELOAD_OVERLAYS" => Some("refresh"),
+                "SELIVE_EMPTY_CUP" => Some("trash"),
+                v if v.starts_with("SOURCE_TOGGLE:") || v.starts_with("SELIVE_SOURCE_TOGGLE:") => {
+                    Some("eye")
+                }
+                v if v.starts_with("SELIVE_SOURCE_LOCK:") => Some("lock"),
+                v if v.starts_with("SELIVE_RECORD:") => Some("record"),
+                v if v.starts_with("SELIVE_REPLAY:") => Some("replay"),
+                v if v.starts_with("SELIVE_MULTISTREAM_TOGGLE:") => Some("stream"),
+                v if v.starts_with("SELIVE_SCENE:") => Some("layers"),
+                v if v.starts_with("MUTE_INPUT:") => Some("mic_off"),
                 _ => Some("tv"),
             },
             "LAUNCH_APP" | "LAUNCH_SHORTCUT" => match action_value {

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión semántica del release (ej. 3.1.0)"
+        description: "Versión semántica del release (ej. 3.2.0)"
         required: true
-        default: "3.1.0"
+        default: "3.2.0"
       signing_policy_slug:
         description: "Slug de política SignPath (ej. release-signing o test-signing)"
         required: false

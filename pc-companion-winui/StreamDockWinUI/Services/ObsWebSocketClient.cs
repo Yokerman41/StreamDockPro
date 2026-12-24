@@ -241,6 +241,123 @@ namespace StreamDockWinUI.Services
                     }
                 }
 
+                // 2.5. Descubrir lienzos, escenas, fuentes y controles de StreamElements SE.Live (ej. Lienzo Vertical)
+                var seLiveSourceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seDiscovery = await Task.Run(SeLiveService.Discover);
+                if (seDiscovery.Installed)
+                {
+                    foreach (var canvas in seDiscovery.Canvases)
+                    {
+                        foreach (var scene in canvas.Scenes)
+                        {
+                            result.Scenes.Add(new ObsPresetItem
+                            {
+                                Title = scene.Name,
+                                Subtitle = scene.Active
+                                    ? $"{canvas.Name} · SE.Live (Escena activa)"
+                                    : $"{canvas.Name} · SE.Live · Cambiar escena",
+                                ActionValue = $"SELIVE_SCENE:{canvas.Name}|{scene.Name}",
+                                IconEmoji = "📱",
+                                AccentColor = "#CBA6F7",
+                                ButtonLabel = scene.Name,
+                                ButtonIconName = "layers",
+                                ButtonBgColor = "#8E44AD"
+                            });
+
+                            foreach (var src in scene.Sources)
+                            {
+                                seLiveSourceNames.Add(src.Name);
+                                result.Sources.Add(new ObsPresetItem
+                                {
+                                    Title = src.Name,
+                                    Subtitle = $"{canvas.Name} · SE.Live · Escena '{scene.Name}'",
+                                    ActionValue = $"SELIVE_SOURCE_TOGGLE:{canvas.Name}|{scene.Name}|{src.Name}",
+                                    IconEmoji = "👁️",
+                                    AccentColor = "#CBA6F7",
+                                    ButtonLabel = src.Name,
+                                    ButtonIconName = "eye",
+                                    ButtonBgColor = "#6C3483"
+                                });
+                            }
+                        }
+
+                        // Controles de grabación y replay del lienzo SE.Live
+                        result.Sources.Add(new ObsPresetItem
+                        {
+                            Title = $"Grabar {canvas.Name} (SE.Live)",
+                            Subtitle = $"Iniciar / Detener grabación en lienzo {canvas.Name}",
+                            ActionValue = $"SELIVE_RECORD:{canvas.Name}",
+                            IconEmoji = "⏺️",
+                            AccentColor = "#F38BA8",
+                            ButtonLabel = $"Rec {canvas.Name}",
+                            ButtonIconName = "record",
+                            ButtonBgColor = "#C0392B"
+                        });
+                        result.Sources.Add(new ObsPresetItem
+                        {
+                            Title = $"Replay {canvas.Name} (SE.Live)",
+                            Subtitle = $"Guardar clip / replay en lienzo {canvas.Name}",
+                            ActionValue = $"SELIVE_REPLAY:{canvas.Name}",
+                            IconEmoji = "⏪",
+                            AccentColor = "#CBA6F7",
+                            ButtonLabel = $"Clip {canvas.Name}",
+                            ButtonIconName = "replay",
+                            ButtonBgColor = "#7D3C98"
+                        });
+                    }
+
+                    // Destinos de StreamElements Multi-Streaming
+                    foreach (var target in seDiscovery.MultistreamTargets)
+                    {
+                        result.Sources.Add(new ObsPresetItem
+                        {
+                            Title = target.Name,
+                            Subtitle = $"SE.Live Multi-Streaming ({(target.Enabled ? "Activo" : "Inactivo")})",
+                            ActionValue = $"SELIVE_MULTISTREAM_TOGGLE:{target.Name}",
+                            IconEmoji = "📡",
+                            AccentColor = "#89DCEB",
+                            ButtonLabel = target.Name,
+                            ButtonIconName = "stream",
+                            ButtonBgColor = "#1F618D"
+                        });
+                    }
+
+                    // Controles rápidos de alertas y overlays de SE.Live (via OBS Hotkeys)
+                    result.Sources.Add(new ObsPresetItem
+                    {
+                        Title = "Silenciar Alertas (SE.Live)",
+                        Subtitle = "Alternar silencio de alertas de StreamElements",
+                        ActionValue = "SELIVE_MUTE_ALERTS",
+                        IconEmoji = "🔕",
+                        AccentColor = "#FAB387",
+                        ButtonLabel = "Mute Alertas",
+                        ButtonIconName = "mic_off",
+                        ButtonBgColor = "#D35400"
+                    });
+                    result.Sources.Add(new ObsPresetItem
+                    {
+                        Title = "Saltar Alerta (SE.Live)",
+                        Subtitle = "Omitir la alerta actual de StreamElements",
+                        ActionValue = "SELIVE_SKIP_ALERT",
+                        IconEmoji = "⏭️",
+                        AccentColor = "#F9E2AF",
+                        ButtonLabel = "Saltar Alerta",
+                        ButtonIconName = "next",
+                        ButtonBgColor = "#B7950B"
+                    });
+                    result.Sources.Add(new ObsPresetItem
+                    {
+                        Title = "Recargar Overlays (SE.Live)",
+                        Subtitle = "Refrescar todos los overlays de StreamElements",
+                        ActionValue = "SELIVE_RELOAD_OVERLAYS",
+                        IconEmoji = "🔄",
+                        AccentColor = "#89B4FA",
+                        ButtonLabel = "Reload SE",
+                        ButtonIconName = "refresh",
+                        ButtonBgColor = "#2E86C1"
+                    });
+                }
+
                 // 3. Obtener entradas globales / fuentes de audio (GetInputList)
                 var inputsResp = await SendRequestAsync(ws, "GetInputList", "req-inputs", null, cts.Token);
                 if (inputsResp?["requestStatus"]?["result"]?.Value<bool>() == true)
@@ -254,6 +371,10 @@ namespace StreamDockWinUI.Services
                             var inputKind = inp["unversionedInputKind"]?.ToString() ?? inp["inputKind"]?.ToString() ?? "";
                             if (!string.IsNullOrWhiteSpace(inputName))
                             {
+                                // Ignorar wrappers internos de audio de SE.Live
+                                if (inputName.StartsWith("SE.Live audio wrapper source", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+
                                 bool isAudio = inputKind.Contains("wasapi", StringComparison.OrdinalIgnoreCase)
                                             || inputKind.Contains("audio", StringComparison.OrdinalIgnoreCase)
                                             || inputKind.Contains("pulse", StringComparison.OrdinalIgnoreCase)
@@ -273,7 +394,8 @@ namespace StreamDockWinUI.Services
                                         ButtonBgColor = "#D35400"
                                     });
                                 }
-                                else if (!result.Sources.Any(s => s.ButtonLabel.Equals(inputName, StringComparison.OrdinalIgnoreCase)))
+                                else if (!seLiveSourceNames.Contains(inputName) &&
+                                         !result.Sources.Any(s => s.ButtonLabel.Equals(inputName, StringComparison.OrdinalIgnoreCase)))
                                 {
                                     var targetScene = !string.IsNullOrWhiteSpace(result.CurrentScene)
                                         ? result.CurrentScene
@@ -301,7 +423,10 @@ namespace StreamDockWinUI.Services
                 await CloseQuietlyAsync(ws);
 
                 result.Success = true;
-                result.Message = $"✓ OBS conectado: {result.Scenes.Count} escena(s) y {result.Sources.Count} fuente(s) detectadas";
+                var seSuffix = seDiscovery.Canvases.Count > 0
+                    ? $" (+ SE.Live {string.Join(", ", seDiscovery.Canvases.Select(c => c.Name))})"
+                    : string.Empty;
+                result.Message = $"✓ OBS conectado: {result.Scenes.Count} escena(s) y {result.Sources.Count} fuente(s)/controles{seSuffix}";
                 return result;
             }
             catch (Exception ex)
@@ -320,6 +445,18 @@ namespace StreamDockWinUI.Services
         {
             if (string.IsNullOrWhiteSpace(actionValue))
                 return (false, "Valor de acción vacío");
+
+            // Acciones UIA de StreamElements SE.Live (lienzo vertical, escenas, fuentes, grabación/replay, multistreaming)
+            // No requieren abrir una sesión obs-websocket adicional.
+            bool isSeLiveHotkey =
+                actionValue.Equals("SELIVE_MUTE_ALERTS", StringComparison.OrdinalIgnoreCase) ||
+                actionValue.Equals("SELIVE_SKIP_ALERT", StringComparison.OrdinalIgnoreCase) ||
+                actionValue.Equals("SELIVE_RELOAD_OVERLAYS", StringComparison.OrdinalIgnoreCase) ||
+                actionValue.Equals("SELIVE_EMPTY_CUP", StringComparison.OrdinalIgnoreCase);
+            if (SeLiveService.IsSeLiveAction(actionValue) && !isSeLiveHotkey)
+            {
+                return await Task.Run(() => SeLiveService.ExecuteUiaAction(actionValue));
+            }
 
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
             using var ws = new ClientWebSocket();
@@ -422,6 +559,35 @@ namespace StreamDockWinUI.Services
                     return (false, "No se encontraron entradas de audio en OBS");
                 }
 
+                // Acciones de alertas/overlays de StreamElements SE.Live via OBS Hotkeys
+                if (actionValue.Equals("SELIVE_MUTE_ALERTS", StringComparison.OrdinalIgnoreCase) ||
+                    actionValue.Equals("SELIVE_SKIP_ALERT", StringComparison.OrdinalIgnoreCase) ||
+                    actionValue.Equals("SELIVE_RELOAD_OVERLAYS", StringComparison.OrdinalIgnoreCase) ||
+                    actionValue.Equals("SELIVE_EMPTY_CUP", StringComparison.OrdinalIgnoreCase))
+                {
+                    string hotkeyName = actionValue.ToUpperInvariant() switch
+                    {
+                        "SELIVE_MUTE_ALERTS" => "Mute alerts",
+                        "SELIVE_SKIP_ALERT" => "Skip alert",
+                        "SELIVE_RELOAD_OVERLAYS" => "Reload overlays",
+                        "SELIVE_EMPTY_CUP" => "Empty cup",
+                        _ => string.Empty
+                    };
+                    var hkResp = await SendRequestAsync(ws, "TriggerHotkeyByName", "req-selive-hk", new { hotkeyName }, cts.Token);
+                    await CloseQuietlyAsync(ws);
+                    bool hkOk = hkResp?["requestStatus"]?["result"]?.Value<bool>() ?? false;
+                    return hkOk
+                        ? (true, $"SE.Live ejecutado: {hotkeyName}")
+                        : (false, $"OBS no encontró el atajo SE.Live '{hotkeyName}'");
+                }
+
+                // Acciones de lienzo, escenas, fuentes, grabación/replay y multistreaming de SE.Live
+                if (SeLiveService.IsSeLiveAction(actionValue))
+                {
+                    await CloseQuietlyAsync(ws);
+                    return await Task.Run(() => SeLiveService.ExecuteUiaAction(actionValue));
+                }
+
                 if (actionValue.StartsWith("SOURCE_TOGGLE:", StringComparison.OrdinalIgnoreCase))
                 {
                     var payload = actionValue.Substring("SOURCE_TOGGLE:".Length);
@@ -461,6 +627,13 @@ namespace StreamDockWinUI.Services
                             await CloseQuietlyAsync(ws);
                             return (true, $"Fuente '{sourceName}' {(currentEnabled ? "ocultada" : "mostrada")} en '{sceneName}'");
                         }
+
+                        // Fallback inteligente: si la fuente pertenece a un lienzo SE.Live (ej. Vertical)
+                        await CloseQuietlyAsync(ws);
+                        var seFallback = await Task.Run(() => SeLiveService.TryToggleSourceFallback(sourceName));
+                        if (seFallback.Success)
+                            return seFallback;
+                        return (false, $"No se encontró la fuente '{actionValue}'");
                     }
                     await CloseQuietlyAsync(ws);
                     return (false, $"No se encontró la fuente '{actionValue}'");

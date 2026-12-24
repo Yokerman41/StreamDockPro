@@ -6,18 +6,18 @@
 .EXAMPLE
     # Paquete para Microsoft Store (Partner Center firma el .msix automáticamente al subirlo):
     .\packaging\build-msix.ps1 `
-        -Version "3.1.0.0" `
+        -Version "3.2.0.0" `
         -PackageName "TU_ID_PARTNER_CENTER.StreamDockPro" `
         -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" `
         -PublisherDisplayName "Tu Nombre"
 
 .EXAMPLE
     # Paquete firmado con certificado local / Certum SimplySign para instalar fuera de la Store:
-    .\packaging\build-msix.ps1 -Version "3.1.0.0" -SignThumbprint "HUELLA_SHA1_DEL_CERTIFICADO"
+    .\packaging\build-msix.ps1 -Version "3.2.0.0" -SignThumbprint "HUELLA_SHA1_DEL_CERTIFICADO"
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "3.1.0.0",
+    [string]$Version = "3.2.0.0",
     [string]$PackageName = $env:MSIX_PACKAGE_NAME,
     [string]$Publisher = $env:MSIX_PUBLISHER,
     [string]$PublisherDisplayName = $env:MSIX_PUBLISHER_DISPLAY_NAME,
@@ -41,7 +41,7 @@ if ([string]::IsNullOrWhiteSpace($PublisherDisplayName)) { $PublisherDisplayName
 # Normalizar versión a 4 componentes (X.Y.Z.0) exigido por MSIX
 if ($Version -match '^\d+\.\d+\.\d+$') { $Version = "$Version.0" }
 if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-    throw "La versión MSIX debe tener formato Major.Minor.Build.Revision (ej. 3.1.0.0). Recibido: '$Version'"
+    throw "La versión MSIX debe tener formato Major.Minor.Build.Revision (ej. 3.2.0.0). Recibido: '$Version'"
 }
 
 function Find-WindowsSdkTool([string]$ToolName) {

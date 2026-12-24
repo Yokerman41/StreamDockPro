@@ -453,9 +453,17 @@ namespace StreamDockWinUI
                 : LocalizationService.Get("Str_TooltipThemeDark", "Switch to dark mode");
         }
 
-        private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+        public bool IsDarkTheme => _isDarkTheme;
+
+        public void ToggleSharedTheme()
         {
             ApplyTheme(!_isDarkTheme, persist: true);
+            _virtualDeckWindow?.SyncThemeVisual(_isDarkTheme);
+        }
+
+        private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleSharedTheme();
         }
 
         private void TrafficClose_Click(object sender, RoutedEventArgs e)
@@ -473,6 +481,16 @@ namespace StreamDockWinUI
             WindowState = WindowState == WindowState.Maximized
                 ? WindowState.Normal
                 : WindowState.Maximized;
+        }
+
+        private void TitleBarScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (sender is System.Windows.Controls.ScrollViewer sv && sv.ScrollableWidth > 0)
+            {
+                double nextOffset = Math.Clamp(sv.HorizontalOffset - (e.Delta * 0.6), 0.0, sv.ScrollableWidth);
+                sv.ScrollToHorizontalOffset(nextOffset);
+                e.Handled = true;
+            }
         }
 
         private void InitializeSystemTray()
@@ -951,16 +969,15 @@ namespace StreamDockWinUI
             if (DataContext is not MainViewModel vm) return;
             if (_virtualDeckWindow == null)
             {
-                _virtualDeckWindow = new Views.VirtualDeckWindow(vm);
+                _virtualDeckWindow = new Views.VirtualDeckWindow(vm, ToggleSharedTheme, () => _isDarkTheme);
             }
             if (_virtualDeckWindow.IsVisible)
             {
-                _virtualDeckWindow.Hide();
+                _virtualDeckWindow.HideDeck();
             }
             else
             {
-                _virtualDeckWindow.Show();
-                _virtualDeckWindow.Activate();
+                _virtualDeckWindow.ShowDeck();
             }
         }
     }

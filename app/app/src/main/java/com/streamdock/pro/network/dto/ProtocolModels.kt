@@ -68,6 +68,11 @@ object MessageTypes {
     const val GET_LIVE_STATE = "get_live_state"
     const val LIVE_STATE = "live_state"
     const val PAIRING_PENDING = "pairing_pending"
+
+    // Rotary Dial widgets
+    const val DIAL_ROTATE = "dial_rotate"
+    const val DIAL_PRESS = "dial_press"
+    const val DIAL_STATE_UPDATE = "dial_state_update"
 }
 
 data class ActionResultEvent(
@@ -179,6 +184,58 @@ data class TikTokScene(
     val sources: List<TikTokSource> = emptyList(),
 )
 
+data class TikTokAudioChannel(
+    val id: String = "",
+    val name: String = "",
+    val volume: Int = 0,
+    val muted: Boolean = false,
+    @SerializedName("audio_type")
+    val audioType: Int = 0,
+)
+
+data class TikTokVibeItem(
+    val id: String = "",
+    val name: String = "",
+)
+
+data class TikTokCameraSource(
+    val label: String = "",
+    val value: String = "",
+    @SerializedName("is_default")
+    val isDefault: Boolean = false,
+    @SerializedName("active_effect_id")
+    val activeEffectId: String = "",
+)
+
+data class TikTokCameraEffectOption(
+    val label: String = "",
+    val value: String = "",
+)
+
+data class TikTokCameraEffectCategory(
+    val key: String = "",
+    val name: String = "",
+    val effects: List<TikTokCameraEffectOption> = emptyList(),
+)
+
+data class TikTokAudioFilterDevice(
+    val label: String = "",
+    val value: String = "",
+)
+
+data class TikTokAudioFilterCategory(
+    @SerializedName("filter_type")
+    val filterType: String = "",
+    val presets: List<String> = emptyList(),
+)
+
+data class TikTokAudioFiltersState(
+    val devices: List<TikTokAudioFilterDevice> = emptyList(),
+    val categories: List<TikTokAudioFilterCategory> = emptyList(),
+    @SerializedName("active_by_device")
+    val activeByDevice: Map<String, Map<String, String>> = emptyMap(),
+)
+
 data class TikTokLiveStudioState(
     val running: Boolean = false,
     val connected: Boolean = false,
@@ -193,6 +250,31 @@ data class TikTokLiveStudioState(
     @SerializedName("stream_status")
     val streamStatus: Int = 0,
     val scenes: List<TikTokScene> = emptyList(),
+    @SerializedName("audio_list")
+    val audioList: List<TikTokAudioChannel> = emptyList(),
+    @SerializedName("mic_list")
+    val micList: List<TikTokAudioChannel> = emptyList(),
+    @SerializedName("sound_effects")
+    val soundEffects: List<String> = emptyList(),
+    @SerializedName("current_sound")
+    val currentSound: String? = null,
+    val vibes: List<TikTokVibeItem> = emptyList(),
+    @SerializedName("playing_vibe")
+    val playingVibe: String? = null,
+    @SerializedName("vote_types")
+    val voteTypes: List<String> = emptyList(),
+    @SerializedName("camera_sources")
+    val cameraSources: List<TikTokCameraSource> = emptyList(),
+    @SerializedName("camera_effect_categories")
+    val cameraEffectCategories: List<TikTokCameraEffectCategory> = emptyList(),
+    @SerializedName("audio_filters")
+    val audioFilters: TikTokAudioFiltersState = TikTokAudioFiltersState(),
+    @SerializedName("highlight_able")
+    val highlightAble: Boolean = false,
+    @SerializedName("live_replay_able")
+    val liveReplayAble: Boolean = false,
+    @SerializedName("viewer_wishes_ongoing")
+    val viewerWishesOngoing: Boolean = false,
     val error: String? = null,
 )
 
@@ -331,6 +413,14 @@ data class ObsLiveStatus(
     val fps: Double = 0.0,
     @SerializedName("dropped_frames")
     val droppedFrames: Long = 0,
+    @SerializedName("se_live_detected")
+    val seLiveDetected: Boolean = false,
+    @SerializedName("canvas_scenes")
+    val canvasScenes: Map<String, String> = emptyMap(),
+    @SerializedName("source_visibility")
+    val sourceVisibility: Map<String, Boolean> = emptyMap(),
+    @SerializedName("multistream_targets")
+    val multistreamTargets: Map<String, Boolean> = emptyMap(),
 )
 
 data class NowPlayingInfo(

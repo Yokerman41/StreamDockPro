@@ -61,20 +61,8 @@ impl StorageRepository for JsonFileStorageAdapter {
     fn save_workspace(&self, workspace: &Workspace) -> Result<(), String> {
         let _ = fs::create_dir_all(&self.base_dir);
         let file_path = self.workspace_path(&workspace.client_uuid);
-        let tmp_path = self.base_dir.join(format!(
-            "{}.json.tmp",
-            Self::sanitize_uuid(&workspace.client_uuid)
-        ));
         let content = serde_json::to_string_pretty(workspace).map_err(|e| e.to_string())?;
-
-        // Escritura atómica: escribir en archivo temporal y reemplazar
-        fs::write(&tmp_path, &content).map_err(|e| e.to_string())?;
-        if let Err(rename_err) = fs::rename(&tmp_path, &file_path) {
-            warn!("Atomic rename failed ({rename_err}), falling back to direct write");
-            let _ = fs::remove_file(&tmp_path);
-            fs::write(&file_path, &content).map_err(|e| e.to_string())?;
-        }
-        Ok(())
+        crate::utils::secure_storage::write_atomic(&file_path, &content).map_err(|e| e.to_string())
     }
 
     fn load_all_workspaces(&self) -> Vec<Workspace> {

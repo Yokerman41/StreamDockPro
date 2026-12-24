@@ -201,9 +201,9 @@ impl Win32InputPlugin {
             "OEM1" | "SEMICOLON" => Some((0xBA, false)),
             "OEM2" | "SLASH" => Some((0xBF, false)),
             "OEM3" | "TILDE" | "GRAVE" => Some((0xC0, false)),
-            "OEM4" | "LBRACKET" => Some((0xDB, false)),
+            "OEM4" | "LBRACKET" | "[" => Some((0xDB, false)),
             "OEM5" | "BACKSLASH" => Some((0xDC, false)),
-            "OEM6" | "RBRACKET" => Some((0xDD, false)),
+            "OEM6" | "RBRACKET" | "]" => Some((0xDD, false)),
             "OEM7" | "QUOTE" => Some((0xDE, false)),
 
             _ => {
@@ -329,6 +329,41 @@ impl Win32InputPlugin {
             };
             if sent == 0 {
                 return Err(format!("SendInput falló al ejecutar el atajo '{hotkey}'"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Emits a vertical mouse wheel scroll event (`notches > 0` = scroll up, `notches < 0` = scroll down).
+    pub fn send_mouse_wheel(notches: i32) -> Result<(), String> {
+        let clamped = notches.clamp(-10, 10);
+        if clamped == 0 {
+            return Ok(());
+        }
+        info!("Win32 SendInput mouse wheel: notches={clamped}");
+
+        #[cfg(windows)]
+        {
+            const INPUT_MOUSE: u32 = 0;
+            const MOUSEEVENTF_WHEEL: u32 = 0x0800;
+            const WHEEL_DELTA: i32 = 120;
+
+            let input = INPUT {
+                r#type: INPUT_MOUSE,
+                u: INPUT_UNION {
+                    mi: MOUSEINPUT {
+                        dx: 0,
+                        dy: 0,
+                        mouse_data: (clamped * WHEEL_DELTA) as u32,
+                        dw_flags: MOUSEEVENTF_WHEEL,
+                        time: 0,
+                        dw_extra_info: 0,
+                    },
+                },
+            };
+            let sent = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+            if sent == 0 {
+                return Err("SendInput falló al ejecutar el scroll de ratón".to_string());
             }
         }
         Ok(())

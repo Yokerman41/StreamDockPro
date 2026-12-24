@@ -1314,6 +1314,10 @@ namespace StreamDockWinUI.ViewModels
                 {
                     name = SelectedProfile.Name,
                     auto_switch_process = SelectedProfile.AutoSwitchProcess,
+                    auto_switch_button_ids = SelectedProfile.AutoSwitchButtonIds
+                        .Where(id => !string.IsNullOrWhiteSpace(id))
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList(),
                     icon_name = SelectedProfile.IconName,
                     background_color = SelectedProfile.BackgroundColor,
                     grid_rows = SelectedProfile.SafeGridRows,
@@ -1356,6 +1360,15 @@ namespace StreamDockWinUI.ViewModels
                     row_span = b.RowSpan,
                     live_widget = b.LiveWidget,
                     folder_auto_return_sec = b.FolderAutoReturnSec,
+                    widget_kind = string.IsNullOrWhiteSpace(b.WidgetKind) ? "button" : b.WidgetKind,
+                    dial_min = b.DialMin,
+                    dial_max = b.DialMax,
+                    dial_step = Math.Max(1, b.DialStep),
+                    dial_value = b.DialValue,
+                    dial_unit = b.DialUnit ?? "%",
+                    dial_target = b.DialTarget ?? string.Empty,
+                    dial_press_action_type = b.DialPressActionType,
+                    dial_press_action_value = b.DialPressActionValue,
                     macro_steps = b.MacroSteps.Select(s => new
                     {
                         action_type = s.ActionType,
@@ -1406,6 +1419,17 @@ namespace StreamDockWinUI.ViewModels
                     PinnedRowEnabled = pObj["pinned_row_enabled"]?.Value<bool>() ?? false,
                     AutoReturnSeconds = pObj["auto_return_seconds"]?.Value<int>() ?? 0
                 };
+                if (pObj["auto_switch_button_ids"] is JArray importedAutoBtnIds)
+                {
+                    foreach (var idToken in importedAutoBtnIds)
+                    {
+                        var btnId = idToken?.ToString()?.Trim();
+                        if (!string.IsNullOrWhiteSpace(btnId) && !profile.AutoSwitchButtonIds.Contains(btnId))
+                        {
+                            profile.AutoSwitchButtonIds.Add(btnId);
+                        }
+                    }
+                }
                 if (pObj["custom_volume_bars"] is JArray importedBars)
                 {
                     foreach (var bObj in importedBars.OfType<JObject>())
@@ -1458,7 +1482,16 @@ namespace StreamDockWinUI.ViewModels
                             ColSpan = Math.Max(1, bj["col_span"]?.Value<int>() ?? 1),
                             RowSpan = Math.Max(1, bj["row_span"]?.Value<int>() ?? 1),
                             LiveWidget = bj["live_widget"]?.ToString(),
-                            FolderAutoReturnSec = bj["folder_auto_return_sec"]?.Value<int>() ?? 0
+                            FolderAutoReturnSec = bj["folder_auto_return_sec"]?.Value<int>() ?? 0,
+                            WidgetKind = bj["widget_kind"]?.ToString() ?? "button",
+                            DialMin = bj["dial_min"]?.Value<int>() ?? 0,
+                            DialMax = bj["dial_max"]?.Value<int>() ?? 100,
+                            DialStep = Math.Max(1, bj["dial_step"]?.Value<int>() ?? 5),
+                            DialValue = bj["dial_value"]?.Value<int>() ?? 50,
+                            DialUnit = bj["dial_unit"]?.ToString() ?? "%",
+                            DialTarget = bj["dial_target"]?.ToString() ?? string.Empty,
+                            DialPressActionType = bj["dial_press_action_type"]?.ToString(),
+                            DialPressActionValue = bj["dial_press_action_value"]?.ToString()
                         };
                         if (bj["macro_steps"] is JArray steps)
                         {
@@ -1501,13 +1534,26 @@ namespace StreamDockWinUI.ViewModels
 
         private bool HandleProV3WebSocketMessage(string? type, JObject env)
         {
+            if (type == "system_metrics" && env["payload"] is JObject metricsObj)
+            {
+                HandleSystemMetricsPayload(metricsObj);
+                return true;
+            }
+
+            if (type == "audio_state" && env["payload"] is JObject audioObj)
+            {
+                HandleAudioStatePayload(audioObj);
+                return true;
+            }
+
             if (type == "live_state" && env["payload"] is JObject live)
             {
                 Application.Current?.Dispatcher?.Invoke(() =>
                 {
+                    IsServerConnected = true;
                     var obs = live["obs"] as JObject;
-                    bool streaming = obs?["streaming"]?.Value<bool>() ?? false;
-                    bool recording = obs?["recording"]?.Value<bool>() ?? false;
+                    bool streaming = obs?["is_streaming"]?.Value<bool>() ?? obs?["streaming"]?.Value<bool>() ?? false;
+                    bool recording = obs?["is_recording"]?.Value<bool>() ?? obs?["recording"]?.Value<bool>() ?? false;
                     string scene = obs?["current_scene"]?.ToString() ?? string.Empty;
                     long streamSec = obs?["stream_duration_sec"]?.Value<long>() ?? 0;
                     long recSec = obs?["record_duration_sec"]?.Value<long>() ?? 0;
@@ -1516,6 +1562,8 @@ namespace StreamDockWinUI.ViewModels
                     string localTime = live["local_time"]?.ToString() ?? "";
                     string defaultOut = live["default_output_name"]?.ToString() ?? "Predeterminada";
                     bool micMuted = live["mic_muted"]?.Value<bool>() ?? false;
+                    if (live["master_muted"] != null)
+                        IsPcMutedLive = live["master_muted"]!.Value<bool>();
 
                     var np = live["now_playing"] as JObject;
                     string npTitle = np?["title"]?.ToString() ?? "";
@@ -1524,35 +1572,52 @@ namespace StreamDockWinUI.ViewModels
                     IsObsLiveStreaming = streaming;
                     IsObsRecording = recording;
                     ObsCurrentSceneLive = scene;
+
+                    // Actualizar estado en vivo multi-canvas / SE.Live (escenas verticales, visibilidad y multistream)
+                    _obsCanvasScenesLive.Clear();
+                    if (obs?["canvas_scenes"] is JObject cScenes)
+                    {
+                        foreach (var prop in cScenes.Properties())
+                        {
+                            var valStr = prop.Value?.ToString() ?? string.Empty;
+                            if (!string.IsNullOrWhiteSpace(prop.Name) && !string.IsNullOrWhiteSpace(valStr))
+                                _obsCanvasScenesLive[prop.Name] = valStr;
+                        }
+                    }
+
+                    _obsSourceVisibilityLive.Clear();
+                    if (obs?["source_visibility"] is JObject sVis)
+                    {
+                        foreach (var prop in sVis.Properties())
+                        {
+                            if (!string.IsNullOrWhiteSpace(prop.Name) && prop.Value?.Type == JTokenType.Boolean)
+                                _obsSourceVisibilityLive[prop.Name] = prop.Value.Value<bool>();
+                        }
+                    }
+
+                    _obsMultistreamTargetsLive.Clear();
+                    if (obs?["multistream_targets"] is JObject msTargets)
+                    {
+                        foreach (var prop in msTargets.Properties())
+                        {
+                            if (!string.IsNullOrWhiteSpace(prop.Name) && prop.Value?.Type == JTokenType.Boolean)
+                                _obsMultistreamTargetsLive[prop.Name] = prop.Value.Value<bool>();
+                        }
+                    }
+
                     DefaultAudioOutputName = defaultOut;
                     IsMicMutedLive = micMuted;
                     NowPlayingBanner = string.IsNullOrWhiteSpace(npTitle) ? "" : $"🎵 {npTitle} — {npArtist}";
+                    NotifyObsChipsChanged();
 
                     var obsPart = streaming
                         ? $"🔴 EN VIVO ({FormatTime(streamSec)})"
                         : (recording ? $"⏺ REC ({FormatTime(recSec)})" : (string.IsNullOrWhiteSpace(scene) ? "OBS listo" : $"OBS: {scene}"));
                     LiveStatusBanner = $"{obsPart} • CPU {Math.Round(cpu)}% • GPU {Math.Round(gpu)}% • 🔊 {defaultOut}";
 
-                    // Update live tally & live widget subtitles on visible tiles
+                    // Update live widget subtitles and unified OBS + TikTok + Audio live tally
                     foreach (var btn in GridButtons)
                     {
-                        bool tally = false;
-                        var at = btn.ActionType?.ToUpperInvariant() ?? "";
-                        var av = btn.ActionValue?.ToUpperInvariant() ?? "";
-                        if (at is "OBS_SCENE_SWITCH" or "OBS_CONTROL")
-                        {
-                            if (av.Contains("STREAM") && streaming) tally = true;
-                            else if (av.Contains("RECORD") && recording) tally = true;
-                            else if (av.StartsWith("SWITCH_SCENE:") && !string.IsNullOrWhiteSpace(scene) &&
-                                     string.Equals(av["SWITCH_SCENE:".Length..], scene, StringComparison.OrdinalIgnoreCase))
-                                tally = true;
-                        }
-                        else if (at == "AUDIO_MIXER" && av == "TOGGLE_MIC_MUTE" && micMuted)
-                        {
-                            tally = true;
-                        }
-                        btn.IsLiveTallyActive = tally;
-
                         var lw = btn.LiveWidget?.ToUpperInvariant() ?? "";
                         btn.LiveSubtitle = lw switch
                         {
@@ -1564,6 +1629,7 @@ namespace StreamDockWinUI.ViewModels
                             _ => string.Empty
                         };
                     }
+                    RefreshGridLiveTally();
                 });
                 return true;
             }
@@ -1728,6 +1794,9 @@ namespace StreamDockWinUI.ViewModels
                     }
 
                     UpdateAudioHubBarMembershipFlags();
+                    UpdateAudioMixerTallyIds(
+                        mix["default_output_id"]?.ToString() ?? string.Empty,
+                        mix["default_input_id"]?.ToString() ?? string.Empty);
                     OnPropertyChanged(nameof(HasVirtualAudioCables));
                     OnPropertyChanged(nameof(HasPhysicalAudioOutputs));
                     OnPropertyChanged(nameof(HasPhysicalAudioInputs));

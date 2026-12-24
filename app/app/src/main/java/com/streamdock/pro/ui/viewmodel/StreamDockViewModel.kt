@@ -564,6 +564,22 @@ class StreamDockViewModel(
                     event = event,
                     macroSteps = macroSteps,
                 )
+
+                // Auto-activar perfil vinculado al botón pulsado de forma instantánea (independiente de autoSwitchProcess)
+                if (event != "up") {
+                    val pressedBtn = workspace.buttons.find {
+                        it.profileId == profileId && it.position == position
+                    }
+                    val pressedBtnId = pressedBtn?.id?.takeIf { it.isNotBlank() }
+                    if (pressedBtnId != null) {
+                        val linkedProfile = workspace.profiles.firstOrNull { prof ->
+                            prof.id != profileId && prof.autoSwitchButtonIds.contains(pressedBtnId)
+                        }
+                        if (linkedProfile != null && linkedProfile.id != workspace.activeProfileId) {
+                            selectPageWithAutoReturn(linkedProfile.id)
+                        }
+                    }
+                }
             }
         }
     }
@@ -646,6 +662,26 @@ class StreamDockViewModel(
             macroSteps = null,
         )
         return true
+    }
+
+    fun onDialRotate(button: ButtonModel, delta: Int, nextValue: Int) {
+        if (connectionState.value != WebSocketClient.ConnectionState.CONNECTED) return
+        repository.sendDialRotate(
+            buttonId = button.id,
+            delta = delta,
+            value = nextValue,
+            dialTarget = button.dialTarget.ifBlank { "SCRUB" },
+        )
+    }
+
+    fun onDialPress(button: ButtonModel) {
+        if (connectionState.value != WebSocketClient.ConnectionState.CONNECTED) return
+        repository.sendDialPress(
+            buttonId = button.id,
+            dialTarget = button.dialTarget.ifBlank { "SCRUB" },
+            actionType = button.dialPressActionType,
+            actionValue = button.dialPressActionValue,
+        )
     }
 
     private fun emptyButton(profileId: String, position: Int) = ButtonModel(

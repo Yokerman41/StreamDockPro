@@ -145,6 +145,8 @@ namespace StreamDockWinUI.ViewModels
             {
                 SelectedCategoryTab = InferCategoryTab(button);
             }
+            OnPropertyChanged(nameof(SelectedButtonAutoSwitchHint));
+            OnPropertyChanged(nameof(HasSelectedButtonAutoSwitchHint));
         }
 
         public bool IsAssignableActionCommand(ICommand? command)
@@ -584,7 +586,7 @@ namespace StreamDockWinUI.ViewModels
                      presetValue is "LIVE_START_END" or "LIVE_PAUSE_RESUME" or "TOGGLE_RECORD" or "TOGGLE_MIC" or "TOGGLE_AUDIO"
                          or "HIGHLIGHT" or "RECORDING_GALLERY" or "CO_HOST" or "MULTI_GUEST" or "TREASURE_BOX"
                          or "GOODY_BAG" or "LIVE_GOAL" or "VOTE" or "SAY_HI" or "GUESS_GAME" or "PLAY_TOGETHER"
-                         or "TEAM" or "GAME_REWARDS" or "PROMOTE" or "VIEWER_WISHES" or "SOUND_EFFECT"
+                         or "TEAM" or "GAME_REWARDS" or "PROMOTE" or "VIEWER_WISHES" or "VIBE" or "SOUND_EFFECT"
                          or "AUDIO_FILTER" or "CAMERA_EFFECTS")
             {
                 SelectedButton.ActionType = "TIKTOK_LIVE_STUDIO";
@@ -846,6 +848,7 @@ namespace StreamDockWinUI.ViewModels
                     "GAME_REWARDS" => "Recompensas",
                     "PROMOTE" => "Promocionar",
                     "VIEWER_WISHES" => "Deseos",
+                    "VIBE" => "Vibe",
                     "SOUND_EFFECT" => "Efecto sonido",
                     "AUDIO_FILTER" => "Filtro audio",
                     "CAMERA_EFFECTS" => "Efectos cám.",
@@ -863,10 +866,12 @@ namespace StreamDockWinUI.ViewModels
                     "HIGHLIGHT" => "star",
                     "CAMERA_EFFECTS" => "sparkles",
                     "CO_HOST" or "MULTI_GUEST" => "users",
-                    "TREASURE_BOX" or "GOODY_BAG" => "gift",
+                    "TREASURE_BOX" or "GOODY_BAG" or "VIEWER_WISHES" => "gift",
                     "VOTE" => "chart",
                     "LIVE_GOAL" => "target",
-                    "SOUND_EFFECT" or "AUDIO_FILTER" => "soundboard",
+                    "VIBE" => "audio_pc",
+                    "SOUND_EFFECT" => "soundboard",
+                    "AUDIO_FILTER" => "sliders",
                     _ => "tiktok"
                 };
                 SelectedButton.BackgroundColor = presetValue switch
@@ -1024,6 +1029,7 @@ namespace StreamDockWinUI.ViewModels
                 {
                     var (ok, msg) = SpotifyController.ExecuteAction(SelectedButton.ActionValue);
                     StatusMessage = ok ? $"▶ Spotify: {msg}" : $"⚠️ Spotify: {msg}";
+                    if (ok) await TryTriggerAutoSwitchForButtonAsync(SelectedButton);
                     return;
                 }
 
@@ -1032,17 +1038,43 @@ namespace StreamDockWinUI.ViewModels
                 {
                     var (ok, msg) = WindowController.ExecuteWindowAction(SelectedButton.ActionValue);
                     StatusMessage = ok ? $"▶ Ventana: {msg}" : $"⚠️ Ventana: {msg}";
+                    if (ok) await TryTriggerAutoSwitchForButtonAsync(SelectedButton);
                     return;
                 }
 
                 if (SelectedButton.ActionType == "OPEN_URL")
                 {
                     TestOpenUrl();
+                    await TryTriggerAutoSwitchForButtonAsync(SelectedButton);
                     return;
                 }
 
                 if (SelectedButton.ActionType == "OBS_SCENE_SWITCH")
                 {
+                    // Si el servidor local Rust está conectado y es una acción SE.Live, ejecutar vía servidor para
+                    // actualizar inmediatamente su caché optimista y propagar el tally verde a todos los clientes.
+                    if (_webSocketService.IsConnected && Services.SeLiveService.IsSeLiveAction(SelectedButton.ActionValue))
+                    {
+                        var sePayload = new
+                        {
+                            type = "action",
+                            uuid = SelectedClientUuid,
+                            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                            payload = new
+                            {
+                                profile_id = SelectedButton.ProfileId,
+                                position = SelectedButton.Position,
+                                action_type = SelectedButton.ActionType,
+                                action_value = SelectedButton.ActionValue,
+                                @event = "tap"
+                            }
+                        };
+                        await _webSocketService.SendMessageAsync(sePayload);
+                        StatusMessage = $"▶ OBS / SE.Live ejecutado: {SelectedButton.ActionValue}";
+                        await TryTriggerAutoSwitchForButtonAsync(SelectedButton);
+                        return;
+                    }
+
                     int portNumber = int.TryParse(ObsPort, out var p) ? p : 4455;
                     var (ok, msg) = await ObsWebSocketClient.ExecuteActionAsync(
                         ObsHost,
@@ -1051,6 +1083,7 @@ namespace StreamDockWinUI.ViewModels
                         SelectedButton.ActionValue
                     );
                     StatusMessage = ok ? $"▶ OBS: {msg}" : $"⚠️ OBS: {msg}";
+                    if (ok) await TryTriggerAutoSwitchForButtonAsync(SelectedButton);
                     return;
                 }
 
@@ -1240,6 +1273,15 @@ namespace StreamDockWinUI.ViewModels
                         row_span = Math.Max(1, single.RowSpan),
                         live_widget = single.LiveWidget,
                         folder_auto_return_sec = single.FolderAutoReturnSec,
+                        widget_kind = string.IsNullOrWhiteSpace(single.WidgetKind) ? "button" : single.WidgetKind,
+                        dial_min = single.DialMin,
+                        dial_max = single.DialMax,
+                        dial_step = Math.Max(1, single.DialStep),
+                        dial_value = single.DialValue,
+                        dial_unit = single.DialUnit ?? "%",
+                        dial_target = single.DialTarget ?? string.Empty,
+                        dial_press_action_type = single.DialPressActionType,
+                        dial_press_action_value = single.DialPressActionValue,
                         macro_steps = single.MacroSteps.Select(s => new
                         {
                             action_type = s.ActionType,
@@ -1253,6 +1295,7 @@ namespace StreamDockWinUI.ViewModels
             try
             {
                 RefreshProfileVolumeBarsState();
+                RefreshAutoSwitchButtonBindings();
                 await _webSocketService.SendMessageAsync(syncPayload);
                 single.HasUnsavedChanges = false;
                 RefreshUnsavedState();
@@ -1296,6 +1339,15 @@ namespace StreamDockWinUI.ViewModels
                 RowSpan = src.RowSpan,
                 LiveWidget = src.LiveWidget,
                 FolderAutoReturnSec = src.FolderAutoReturnSec,
+                WidgetKind = src.WidgetKind,
+                DialMin = src.DialMin,
+                DialMax = src.DialMax,
+                DialStep = src.DialStep,
+                DialValue = src.DialValue,
+                DialUnit = src.DialUnit,
+                DialTarget = src.DialTarget,
+                DialPressActionType = src.DialPressActionType,
+                DialPressActionValue = src.DialPressActionValue,
             };
             foreach (var st in src.MacroSteps)
             {
@@ -1342,6 +1394,15 @@ namespace StreamDockWinUI.ViewModels
             dest.RowSpan = _clipboardButton.RowSpan;
             dest.LiveWidget = _clipboardButton.LiveWidget;
             dest.FolderAutoReturnSec = _clipboardButton.FolderAutoReturnSec;
+            dest.WidgetKind = _clipboardButton.WidgetKind;
+            dest.DialMin = _clipboardButton.DialMin;
+            dest.DialMax = _clipboardButton.DialMax;
+            dest.DialStep = _clipboardButton.DialStep;
+            dest.DialValue = _clipboardButton.DialValue;
+            dest.DialUnit = _clipboardButton.DialUnit;
+            dest.DialTarget = _clipboardButton.DialTarget;
+            dest.DialPressActionType = _clipboardButton.DialPressActionType;
+            dest.DialPressActionValue = _clipboardButton.DialPressActionValue;
             dest.MacroSteps.Clear();
             foreach (var st in _clipboardButton.MacroSteps)
             {
@@ -1434,6 +1495,8 @@ namespace StreamDockWinUI.ViewModels
             target.HasUnsavedChanges = false;
             RefreshUnsavedState();
             RefreshProfileVolumeBarsState();
+            bool removedLinks = RemoveOrphanAutoSwitchButtonId(target.Id);
+            RefreshAutoSwitchButtonBindings();
 
             var syncPayload = new
             {
@@ -1459,7 +1522,14 @@ namespace StreamDockWinUI.ViewModels
 
             try
             {
-                await _webSocketService.SendMessageAsync(syncPayload);
+                if (removedLinks)
+                {
+                    await SyncFullWorkspace();
+                }
+                else
+                {
+                    await _webSocketService.SendMessageAsync(syncPayload);
+                }
                 StatusMessage = $"🗑️ Ranura #{removedPosition + 1} vaciada (los demás botones mantienen su posición)";
             }
             catch (Exception ex)

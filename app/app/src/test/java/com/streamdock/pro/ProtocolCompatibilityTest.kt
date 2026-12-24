@@ -381,6 +381,66 @@ class ProtocolCompatibilityTest {
     }
 
     @Test
+    fun `tiktok_state v141 full payload deserializes mixer soundboard vibes votes camera effects and audio filters`() {
+        val rustJson = """
+            {
+              "type": "tiktok_state",
+              "uuid": "client-uuid-1",
+              "timestamp": 1700000005500,
+              "payload": {
+                "running": true,
+                "connected": true,
+                "active_scene": "Gaming",
+                "stream_status": 2,
+                "audio_list": [
+                  {"id": "aud-1", "name": "Game Audio", "volume": 85, "muted": false, "audio_type": 1}
+                ],
+                "mic_list": [
+                  {"id": "mic-1", "name": "Shure MV7", "volume": 92, "muted": true, "audio_type": 2}
+                ],
+                "sound_effects": ["Applause", "Airhorn"],
+                "current_sound": "Applause",
+                "vibes": [{"id": "v1", "name": "Lo-Fi Chill"}],
+                "playing_vibe": "v1",
+                "vote_types": ["Yes/No", "Custom"],
+                "camera_sources": [
+                  {"label": "Cam 1", "value": "cam-1", "is_default": true, "active_effect_id": "fx-blur"}
+                ],
+                "camera_effect_categories": [
+                  {"key": "background", "name": "Fondo", "effects": [{"label": "Blur", "value": "fx-blur"}]}
+                ],
+                "audio_filters": {
+                  "devices": [{"label": "Mic Principal", "value": "dev-1"}],
+                  "categories": [{"filter_type": "Equalizer", "presets": ["Warm", "Radio"]}],
+                  "active_by_device": {"dev-1": {"Equalizer": "Warm"}}
+                },
+                "highlight_able": true,
+                "live_replay_able": true,
+                "viewer_wishes_ongoing": true
+              }
+            }
+        """.trimIndent()
+
+        val envelope = gson.fromJson(rustJson, WsEnvelope::class.java)
+        val tt = gson.fromJson(envelope.payload, TikTokLiveStudioState::class.java)
+        assertEquals(1, tt.audioList.size)
+        assertEquals("Game Audio", tt.audioList[0].name)
+        assertEquals(85, tt.audioList[0].volume)
+        assertEquals(1, tt.micList.size)
+        assertTrue(tt.micList[0].muted)
+        assertEquals(listOf("Applause", "Airhorn"), tt.soundEffects)
+        assertEquals("Applause", tt.currentSound)
+        assertEquals("v1", tt.playingVibe)
+        assertEquals(listOf("Yes/No", "Custom"), tt.voteTypes)
+        assertEquals("fx-blur", tt.cameraSources[0].activeEffectId)
+        assertEquals("Blur", tt.cameraEffectCategories[0].effects[0].label)
+        assertEquals("Warm", tt.audioFilters.activeByDevice["dev-1"]?.get("Equalizer"))
+        assertTrue(tt.highlightAble)
+        assertTrue(tt.liveReplayAble)
+        assertTrue(tt.viewerWishesOngoing)
+    }
+
+    @Test
     fun `action_result envelope from Rust server deserializes feedback fields`() {
         val rustJson = """
             {
@@ -777,5 +837,29 @@ class ProtocolCompatibilityTest {
         assertEquals(2, decodedBtn.colSpan)
         assertEquals("OBS_STATS", decodedBtn.liveWidget)
         assertEquals(10, decodedBtn.folderAutoReturnSec)
+    }
+
+    @Test
+    fun profileAutoSwitchButtonIds_roundTripAndBackwardsCompatible() {
+        val profile = Profile(
+            id = "p-stream",
+            name = "Stream",
+            autoSwitchProcess = null,
+            autoSwitchButtonIds = listOf("btn-home-0", "btn-home-3"),
+            iconName = "live_tv",
+            backgroundColor = "#1E1E2E",
+        )
+        val ws = Workspace(
+            clientUuid = "uuid-btn-switch",
+            version = 31L,
+            activeProfileId = "p-stream",
+            profiles = listOf(profile),
+            buttons = emptyList(),
+        )
+        val json = gson.toJson(ws)
+        assertTrue(json.contains("\"auto_switch_button_ids\":[\"btn-home-0\",\"btn-home-3\"]"))
+
+        val decoded = gson.fromJson(json, Workspace::class.java)
+        assertEquals(listOf("btn-home-0", "btn-home-3"), decoded.profiles[0].autoSwitchButtonIds)
     }
 }

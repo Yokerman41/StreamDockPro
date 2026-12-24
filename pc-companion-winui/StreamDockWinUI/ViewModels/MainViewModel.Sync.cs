@@ -94,12 +94,14 @@ namespace StreamDockWinUI.ViewModels
         {
             _webSocketService.OnMessageReceived += HandleWebSocketMessage;
             _webSocketService.OnConnected += HandleWebSocketConnected;
+            _webSocketService.OnDisconnected += HandleWebSocketDisconnected;
             _webSocketService.StartAutoReconnect();
             _ = RequestClientListAsync();
         }
 
         private void HandleWebSocketConnected()
         {
+            Application.Current?.Dispatcher?.Invoke(() => IsServerConnected = true);
             _ = Task.Run(async () =>
             {
                 await SyncObsConfigToServerAsync();
@@ -114,6 +116,11 @@ namespace StreamDockWinUI.ViewModels
                     await RequestWorkspaceAsync();
                 }
             });
+        }
+
+        private void HandleWebSocketDisconnected()
+        {
+            Application.Current?.Dispatcher?.Invoke(() => IsServerConnected = false);
         }
 
         private async Task RequestVoicemeeterStateAsync()
@@ -155,6 +162,10 @@ namespace StreamDockWinUI.ViewModels
                             id = p.Id,
                             name = p.Name,
                             auto_switch_process = p.AutoSwitchProcess,
+                            auto_switch_button_ids = p.AutoSwitchButtonIds
+                                .Where(id => !string.IsNullOrWhiteSpace(id))
+                                .Distinct(StringComparer.Ordinal)
+                                .ToList(),
                             is_default = p.IsDefault,
                             icon_name = p.IconName,
                             background_color = p.BackgroundColor,
@@ -207,6 +218,15 @@ namespace StreamDockWinUI.ViewModels
                             row_span = Math.Max(1, b.RowSpan),
                             live_widget = b.LiveWidget,
                             folder_auto_return_sec = b.FolderAutoReturnSec,
+                            widget_kind = string.IsNullOrWhiteSpace(b.WidgetKind) ? "button" : b.WidgetKind,
+                            dial_min = b.DialMin,
+                            dial_max = b.DialMax,
+                            dial_step = Math.Max(1, b.DialStep),
+                            dial_value = b.DialValue,
+                            dial_unit = b.DialUnit ?? "%",
+                            dial_target = b.DialTarget ?? string.Empty,
+                            dial_press_action_type = b.DialPressActionType,
+                            dial_press_action_value = b.DialPressActionValue,
                             macro_steps = b.MacroSteps.Select(s => new
                             {
                                 action_type = s.ActionType,
@@ -321,10 +341,21 @@ namespace StreamDockWinUI.ViewModels
                             bool recording = payload["recording"]?.Value<bool>() ?? false;
                             bool micMuted = payload["mic_muted"]?.Value<bool>() ?? false;
                             bool audioMuted = payload["audio_muted"]?.Value<bool>() ?? false;
+                            string? currentSound = payload["current_sound"]?.ToString();
+                            string? playingVibe = payload["playing_vibe"]?.ToString();
+                            bool viewerWishesOngoing = payload["viewer_wishes_ongoing"]?.Value<bool>() ?? false;
 
                             IsTikTokConnected = connected;
+                            UpdateTikTokLiveTallySnapshot(payload);
                             TikTokScenes.Clear();
                             TikTokSources.Clear();
+                            TikTokMicChannels.Clear();
+                            TikTokAudioChannels.Clear();
+                            TikTokSoundEffects.Clear();
+                            TikTokVibes.Clear();
+                            TikTokVoteTypes.Clear();
+                            TikTokCameraEffects.Clear();
+                            TikTokAudioFilters.Clear();
 
                             if (connected)
                             {
@@ -345,7 +376,7 @@ namespace StreamDockWinUI.ViewModels
                                             IconEmoji = isActive ? "🔴" : "🎬",
                                             AccentColor = "#FE2C55",
                                             ButtonLabel = sceneName,
-                                            ButtonIconName = "tv",
+                                            ButtonIconName = "layers",
                                             ButtonBgColor = "#FE2C55"
                                         });
 
@@ -367,9 +398,232 @@ namespace StreamDockWinUI.ViewModels
                                                     IconEmoji = visible ? "👁️" : "🙈",
                                                     AccentColor = "#25F4EE",
                                                     ButtonLabel = label,
-                                                    ButtonIconName = "apps",
+                                                    ButtonIconName = "eye",
                                                     ButtonBgColor = "#1F2937"
                                                 });
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Micrófonos detectados en TikTok LIVE Studio
+                                if (payload["mic_list"] is JArray micArr)
+                                {
+                                    foreach (var mObj in micArr)
+                                    {
+                                        var id = mObj["id"]?.ToString() ?? string.Empty;
+                                        var name = mObj["name"]?.ToString() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
+                                        int vol = mObj["volume"]?.Value<int>() ?? 0;
+                                        bool muted = mObj["muted"]?.Value<bool>() ?? false;
+
+                                        TikTokMicChannels.Add(new ObsPresetItem
+                                        {
+                                            Title = name,
+                                            Subtitle = $"Mic • {vol}%{(muted ? " • Silenciado" : "")}",
+                                            ActionValue = $"MIC_MUTE:{id}|{name}",
+                                            IconEmoji = muted ? "🔇" : "🎙️",
+                                            AccentColor = "#EF4444",
+                                            ButtonLabel = name,
+                                            ButtonIconName = "mic_off",
+                                            ButtonBgColor = "#DC2626"
+                                        });
+                                    }
+                                }
+
+                                // Canales de audio detectados en TikTok LIVE Studio
+                                if (payload["audio_list"] is JArray audioArr)
+                                {
+                                    foreach (var aObj in audioArr)
+                                    {
+                                        var id = aObj["id"]?.ToString() ?? string.Empty;
+                                        var name = aObj["name"]?.ToString() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
+                                        int vol = aObj["volume"]?.Value<int>() ?? 0;
+                                        bool muted = aObj["muted"]?.Value<bool>() ?? false;
+
+                                        TikTokAudioChannels.Add(new ObsPresetItem
+                                        {
+                                            Title = name,
+                                            Subtitle = $"Audio • {vol}%{(muted ? " • Silenciado" : "")}",
+                                            ActionValue = $"AUDIO_MUTE:{id}|{name}",
+                                            IconEmoji = muted ? "🔇" : "🔊",
+                                            AccentColor = "#F97316",
+                                            ButtonLabel = name,
+                                            ButtonIconName = "mute",
+                                            ButtonBgColor = "#EA580C"
+                                        });
+                                    }
+                                }
+
+                                // Soundboard nativo (sound_effects)
+                                if (payload["sound_effects"] is JArray sfxArr)
+                                {
+                                    foreach (var sToken in sfxArr)
+                                    {
+                                        var soundName = sToken?.ToString()?.Trim() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(soundName)) continue;
+                                        bool isPlaying = string.Equals(soundName, currentSound, StringComparison.OrdinalIgnoreCase);
+
+                                        TikTokSoundEffects.Add(new ObsPresetItem
+                                        {
+                                            Title = soundName,
+                                            Subtitle = isPlaying ? "Reproduciendo ahora" : "Soundboard nativo TikTok",
+                                            ActionValue = $"SOUND_EFFECT:{soundName}",
+                                            IconEmoji = "🎵",
+                                            AccentColor = "#EAB308",
+                                            ButtonLabel = soundName,
+                                            ButtonIconName = "soundboard",
+                                            ButtonBgColor = "#CA8A04"
+                                        });
+                                    }
+                                }
+
+                                // Vibes nativos (vibes)
+                                if (payload["vibes"] is JArray vibesArr)
+                                {
+                                    foreach (var vObj in vibesArr)
+                                    {
+                                        var id = vObj["id"]?.ToString() ?? string.Empty;
+                                        var name = vObj["name"]?.ToString() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
+                                        bool isActive = string.Equals(id, playingVibe, StringComparison.OrdinalIgnoreCase);
+
+                                        TikTokVibes.Add(new ObsPresetItem
+                                        {
+                                            Title = name,
+                                            Subtitle = isActive ? "Vibe activo" : "Vibe / Ambiente LIVE",
+                                            ActionValue = $"VIBE:{id}|{name}",
+                                            IconEmoji = "✨",
+                                            AccentColor = "#A855F7",
+                                            ButtonLabel = name,
+                                            ButtonIconName = "audio_pc",
+                                            ButtonBgColor = "#7E22CE"
+                                        });
+                                    }
+                                }
+
+                                // Tipos de encuesta (vote_types)
+                                if (payload["vote_types"] is JArray voteArr)
+                                {
+                                    foreach (var vToken in voteArr)
+                                    {
+                                        var voteType = vToken?.ToString()?.Trim() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(voteType)) continue;
+
+                                        TikTokVoteTypes.Add(new ObsPresetItem
+                                        {
+                                            Title = voteType,
+                                            Subtitle = "Encuesta en directo TikTok",
+                                            ActionValue = $"VOTE:{voteType}",
+                                            IconEmoji = "📊",
+                                            AccentColor = "#22C55E",
+                                            ButtonLabel = voteType,
+                                            ButtonIconName = "chart",
+                                            ButtonBgColor = "#15803D"
+                                        });
+                                    }
+                                }
+
+                                // Efectos de cámara (camera_sources x camera_effect_categories)
+                                var camSources = payload["camera_sources"] as JArray;
+                                var camCategories = payload["camera_effect_categories"] as JArray;
+                                if (camSources != null && camCategories != null && camSources.Count > 0)
+                                {
+                                    int camItemLimit = 60;
+                                    foreach (var camObj in camSources)
+                                    {
+                                        if (TikTokCameraEffects.Count >= camItemLimit) break;
+                                        var camVal = camObj["value"]?.ToString() ?? string.Empty;
+                                        var camLabel = camObj["label"]?.ToString() ?? camVal;
+                                        var activeEffectId = camObj["active_effect_id"]?.ToString() ?? string.Empty;
+                                        if (string.IsNullOrWhiteSpace(camVal)) continue;
+
+                                        foreach (var catObj in camCategories)
+                                        {
+                                            if (TikTokCameraEffects.Count >= camItemLimit) break;
+                                            var catKey = catObj["key"]?.ToString() ?? string.Empty;
+                                            var catName = catObj["name"]?.ToString() ?? catKey;
+                                            if (string.IsNullOrWhiteSpace(catKey)) continue;
+
+                                            if (catObj["effects"] is JArray effArr)
+                                            {
+                                                foreach (var effObj in effArr)
+                                                {
+                                                    if (TikTokCameraEffects.Count >= camItemLimit) break;
+                                                    var effVal = effObj["value"]?.ToString() ?? string.Empty;
+                                                    var effLabel = effObj["label"]?.ToString() ?? effVal;
+                                                    if (string.IsNullOrWhiteSpace(effVal)) continue;
+                                                    bool isActive = !string.IsNullOrWhiteSpace(activeEffectId) &&
+                                                                    string.Equals(activeEffectId, effVal, StringComparison.OrdinalIgnoreCase);
+
+                                                    TikTokCameraEffects.Add(new ObsPresetItem
+                                                    {
+                                                        Title = effLabel,
+                                                        Subtitle = camSources.Count > 1
+                                                            ? $"{camLabel} • {catName}{(isActive ? " • Activo" : "")}"
+                                                            : $"{catName}{(isActive ? " • Activo" : "")}",
+                                                        ActionValue = $"CAMERA_EFFECT:{camVal}|{catKey}|{effVal}|{effLabel}",
+                                                        IconEmoji = isActive ? "🌟" : "✨",
+                                                        AccentColor = "#EC4899",
+                                                        ButtonLabel = effLabel,
+                                                        ButtonIconName = "sparkles",
+                                                        ButtonBgColor = "#BE185D"
+                                                    });
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Filtros de audio (Plantillas / EQ / Reverberación)
+                                if (payload["audio_filters"] is JObject filtersObj)
+                                {
+                                    var devicesArr = filtersObj["devices"] as JArray;
+                                    var categoriesArr = filtersObj["categories"] as JArray;
+                                    var activeByDev = filtersObj["active_by_device"] as JObject;
+                                    if (devicesArr != null && categoriesArr != null)
+                                    {
+                                        int filterItemLimit = 60;
+                                        foreach (var devObj in devicesArr)
+                                        {
+                                            if (TikTokAudioFilters.Count >= filterItemLimit) break;
+                                            var devVal = devObj["value"]?.ToString() ?? string.Empty;
+                                            var devLabel = devObj["label"]?.ToString() ?? devVal;
+                                            if (string.IsNullOrWhiteSpace(devVal)) continue;
+                                            var devActiveMap = activeByDev?[devVal] as JObject;
+
+                                            foreach (var catObj in categoriesArr)
+                                            {
+                                                if (TikTokAudioFilters.Count >= filterItemLimit) break;
+                                                var filterType = catObj["filter_type"]?.ToString() ?? string.Empty;
+                                                if (string.IsNullOrWhiteSpace(filterType)) continue;
+                                                var activePreset = devActiveMap?[filterType]?.ToString();
+
+                                                if (catObj["presets"] is JArray presetsArr)
+                                                {
+                                                    foreach (var pToken in presetsArr)
+                                                    {
+                                                        if (TikTokAudioFilters.Count >= filterItemLimit) break;
+                                                        var preset = pToken?.ToString()?.Trim() ?? string.Empty;
+                                                        if (string.IsNullOrWhiteSpace(preset)) continue;
+                                                        bool isActive = string.Equals(preset, activePreset, StringComparison.OrdinalIgnoreCase);
+
+                                                        TikTokAudioFilters.Add(new ObsPresetItem
+                                                        {
+                                                            Title = preset,
+                                                            Subtitle = devicesArr.Count > 1
+                                                                ? $"{devLabel} • {filterType}{(isActive ? " • Activo" : "")}"
+                                                                : $"{filterType}{(isActive ? " • Activo" : "")}",
+                                                            ActionValue = $"AUDIO_FILTER:{devVal}|{filterType}|{preset}",
+                                                            IconEmoji = isActive ? "🎛️" : "🎚️",
+                                                            AccentColor = "#0EA5E9",
+                                                            ButtonLabel = preset,
+                                                            ButtonIconName = "sliders",
+                                                            ButtonBgColor = "#0369A1"
+                                                        });
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -381,8 +635,10 @@ namespace StreamDockWinUI.ViewModels
                                     1 => "PAUSADO",
                                     _ => "Offline"
                                 };
+                                int mixerCount = TikTokMicChannels.Count + TikTokAudioChannels.Count;
+                                int extraCount = TikTokSoundEffects.Count + TikTokVibes.Count + TikTokCameraEffects.Count + TikTokAudioFilters.Count;
                                 TikTokScanStatus =
-                                    $"✓ Conectado ({liveLabel}{(recording ? " • REC" : "")}{(micMuted ? " • Mic Mute" : "")}{(audioMuted ? " • Audio Mute" : "")}) — {TikTokScenes.Count} escenas, {TikTokSources.Count} fuentes";
+                                    $"✓ Conectado ({liveLabel}{(recording ? " • REC" : "")}{(micMuted ? " • Mic Mute" : "")}{(audioMuted ? " • Audio Mute" : "")}{(viewerWishesOngoing ? " • Deseos" : "")}) — {TikTokScenes.Count} escenas, {TikTokSources.Count} fuentes, {mixerCount} canales, {extraCount} FX";
                                 StatusMessage = $"TikTok LIVE Studio: {TikTokScanStatus}";
                             }
                             else
@@ -396,6 +652,13 @@ namespace StreamDockWinUI.ViewModels
 
                             OnPropertyChanged(nameof(HasTikTokScenes));
                             OnPropertyChanged(nameof(HasTikTokSources));
+                            OnPropertyChanged(nameof(HasTikTokMicChannels));
+                            OnPropertyChanged(nameof(HasTikTokAudioChannels));
+                            OnPropertyChanged(nameof(HasTikTokSoundEffects));
+                            OnPropertyChanged(nameof(HasTikTokVibes));
+                            OnPropertyChanged(nameof(HasTikTokVoteTypes));
+                            OnPropertyChanged(nameof(HasTikTokCameraEffects));
+                            OnPropertyChanged(nameof(HasTikTokAudioFilters));
                             SyncProActionPickersFromSelectedButton();
                         });
                     }
@@ -487,6 +750,28 @@ namespace StreamDockWinUI.ViewModels
                         });
                     }
                 }
+                else if (type == "dial_state_update")
+                {
+                    var payload = env["payload"] as JObject;
+                    if (payload != null)
+                    {
+                        var buttonId = payload["button_id"]?.ToString();
+                        var valToken = payload["value"];
+                        if (!string.IsNullOrWhiteSpace(buttonId) && valToken != null)
+                        {
+                            var nextVal = valToken.Value<int>();
+                            Application.Current?.Dispatcher?.Invoke(() =>
+                            {
+                                var match = _allButtons.FirstOrDefault(b => b.Id == buttonId);
+                                if (match != null)
+                                {
+                                    var maxV = match.DialMax > match.DialMin ? match.DialMax : match.DialMin + 100;
+                                    match.DialValue = Math.Clamp(nextVal, match.DialMin, maxV);
+                                }
+                            });
+                        }
+                    }
+                }
                 else if (type == "db_sync" || type == "register_ack")
                 {
                     var msgUuid = env["uuid"]?.ToString();
@@ -534,6 +819,17 @@ namespace StreamDockWinUI.ViewModels
                                             AutoReturnSeconds = pJson["auto_return_seconds"]?.Value<int>() ?? 0,
                                             AutoReturnProfileId = pJson["auto_return_profile_id"]?.ToString()
                                         };
+                                        if (pJson["auto_switch_button_ids"] is JArray autoBtnIdsArr)
+                                        {
+                                            foreach (var idToken in autoBtnIdsArr)
+                                            {
+                                                var btnId = idToken?.ToString()?.Trim();
+                                                if (!string.IsNullOrWhiteSpace(btnId) && !p.AutoSwitchButtonIds.Contains(btnId))
+                                                {
+                                                    p.AutoSwitchButtonIds.Add(btnId);
+                                                }
+                                            }
+                                        }
                                         if (pJson["custom_volume_bars"] is JArray customBarsArr)
                                         {
                                             foreach (var bObj in customBarsArr.OfType<JObject>())
@@ -593,7 +889,16 @@ namespace StreamDockWinUI.ViewModels
                                             ColSpan = Math.Max(1, btnJson["col_span"]?.Value<int>() ?? 1),
                                             RowSpan = Math.Max(1, btnJson["row_span"]?.Value<int>() ?? 1),
                                             LiveWidget = btnJson["live_widget"]?.ToString(),
-                                            FolderAutoReturnSec = btnJson["folder_auto_return_sec"]?.Value<int>() ?? 0
+                                            FolderAutoReturnSec = btnJson["folder_auto_return_sec"]?.Value<int>() ?? 0,
+                                            WidgetKind = btnJson["widget_kind"]?.ToString() ?? "button",
+                                            DialMin = btnJson["dial_min"]?.Value<int>() ?? 0,
+                                            DialMax = btnJson["dial_max"]?.Value<int>() ?? 100,
+                                            DialStep = Math.Max(1, btnJson["dial_step"]?.Value<int>() ?? 5),
+                                            DialValue = btnJson["dial_value"]?.Value<int>() ?? 50,
+                                            DialUnit = btnJson["dial_unit"]?.ToString() ?? "%",
+                                            DialTarget = btnJson["dial_target"]?.ToString() ?? string.Empty,
+                                            DialPressActionType = btnJson["dial_press_action_type"]?.ToString(),
+                                            DialPressActionValue = btnJson["dial_press_action_value"]?.ToString()
                                         };
                                         if (btnJson["macro_steps"] is JArray stepsArr)
                                         {
@@ -681,6 +986,15 @@ namespace StreamDockWinUI.ViewModels
                                         existing.RowSpan = Math.Max(1, btnJson["row_span"]?.Value<int>() ?? 1);
                                         existing.LiveWidget = btnJson["live_widget"]?.ToString();
                                         existing.FolderAutoReturnSec = btnJson["folder_auto_return_sec"]?.Value<int>() ?? 0;
+                                        existing.WidgetKind = btnJson["widget_kind"]?.ToString() ?? "button";
+                                        existing.DialMin = btnJson["dial_min"]?.Value<int>() ?? 0;
+                                        existing.DialMax = btnJson["dial_max"]?.Value<int>() ?? 100;
+                                        existing.DialStep = Math.Max(1, btnJson["dial_step"]?.Value<int>() ?? 5);
+                                        existing.DialValue = btnJson["dial_value"]?.Value<int>() ?? 50;
+                                        existing.DialUnit = btnJson["dial_unit"]?.ToString() ?? "%";
+                                        existing.DialTarget = btnJson["dial_target"]?.ToString() ?? string.Empty;
+                                        existing.DialPressActionType = btnJson["dial_press_action_type"]?.ToString();
+                                        existing.DialPressActionValue = btnJson["dial_press_action_value"]?.ToString();
                                         existing.MacroSteps.Clear();
                                         if (btnJson["macro_steps"] is JArray singleSteps)
                                         {
@@ -695,7 +1009,7 @@ namespace StreamDockWinUI.ViewModels
                                             }
                                         }
 
-                                        if (action == "delete_button" || (existing.ActionType == "NONE" && existing.IconName == "none"))
+                                        if (action == "delete_button" || (existing.ActionType == "NONE" && existing.IconName == "none" && !existing.IsDialWidget))
                                         {
                                             existing.IconImage = null;
                                             existing.RequireConfirmation = false;
@@ -709,6 +1023,15 @@ namespace StreamDockWinUI.ViewModels
                                             existing.ToggleColor = null;
                                             existing.ColSpan = 1;
                                             existing.RowSpan = 1;
+                                            existing.WidgetKind = "button";
+                                            existing.DialMin = 0;
+                                            existing.DialMax = 100;
+                                            existing.DialStep = 5;
+                                            existing.DialValue = 50;
+                                            existing.DialUnit = "%";
+                                            existing.DialTarget = string.Empty;
+                                            existing.DialPressActionType = null;
+                                            existing.DialPressActionValue = null;
                                             existing.MacroSteps.Clear();
                                         }
                                         else
@@ -721,6 +1044,10 @@ namespace StreamDockWinUI.ViewModels
                                     {
                                         UpdateVisibleButtons();
                                         SyncProActionPickersFromSelectedButton();
+                                    }
+                                    else
+                                    {
+                                        RefreshAutoSwitchButtonBindings();
                                     }
                                 }
                             }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Nunca copiar identidad única de dispositivo ni PIN/IP LAN entre dispositivos distintos -->
+    <exclude domain="sharedpref" path="stream_dock_prefs.xml.xml" />
+    <exclude domain="sharedpref" path="connection_settings.xml" />
+</full-backup-content>
