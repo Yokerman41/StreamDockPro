@@ -3,6 +3,7 @@ pub mod integrations;
 pub mod live_state;
 pub mod obs_websocket;
 pub mod process_launcher;
+pub mod se_live;
 pub mod soundboard;
 pub mod streamer_bot;
 pub mod system_monitor;

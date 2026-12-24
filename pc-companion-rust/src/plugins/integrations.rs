@@ -31,19 +31,20 @@ impl IntegrationsPlugin {
     }
 
     pub fn load_twitch_config() -> TwitchConfig {
-        std::fs::read_to_string(Self::twitch_config_path())
+        let mut cfg = std::fs::read_to_string(Self::twitch_config_path())
             .ok()
             .and_then(|s| serde_json::from_str::<TwitchConfig>(&s).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        cfg.access_token = crate::utils::secure_storage::unprotect_secret(&cfg.access_token);
+        cfg
     }
 
     pub fn save_twitch_config(cfg: &TwitchConfig) -> Result<(), String> {
         let path = Self::twitch_config_path();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-        std::fs::write(path, json).map_err(|e| e.to_string())
+        let mut protected = cfg.clone();
+        protected.access_token = crate::utils::secure_storage::protect_secret(&cfg.access_token);
+        let json = serde_json::to_string_pretty(&protected).map_err(|e| e.to_string())?;
+        crate::utils::secure_storage::write_atomic(&path, &json).map_err(|e| e.to_string())
     }
 
     /// Executes native Twitch Helix API actions (supports both Broadcaster & Moderator accounts).

@@ -777,10 +777,51 @@ namespace StreamDockWinUI.ViewModels
                     list.Add(new("⏸️ Pausar / Reanudar LIVE", "TIKTOK_LIVE_STUDIO", "LIVE_PAUSE_RESUME"));
                     list.Add(new("⏺️ Grabar TikTok", "TIKTOK_LIVE_STUDIO", "TOGGLE_RECORD"));
                     list.Add(new("⭐ Guardar Destacado", "TIKTOK_LIVE_STUDIO", "HIGHLIGHT"));
+                    list.Add(new("🎁 Deseos de espectadores", "TIKTOK_LIVE_STUDIO", "VIEWER_WISHES"));
                     foreach (var scene in TikTokScenes)
                     {
                         if (!string.IsNullOrWhiteSpace(scene.ActionValue))
                             list.Add(new($"🎬 Escena: {scene.Title}", "TIKTOK_LIVE_STUDIO", scene.ActionValue));
+                    }
+                    foreach (var src in TikTokSources)
+                    {
+                        if (!string.IsNullOrWhiteSpace(src.ActionValue))
+                            list.Add(new($"👁️ Fuente: {src.Title}", "TIKTOK_LIVE_STUDIO", src.ActionValue));
+                    }
+                    foreach (var mic in TikTokMicChannels)
+                    {
+                        if (!string.IsNullOrWhiteSpace(mic.ActionValue))
+                            list.Add(new($"🎙️ Mic: {mic.Title}", "TIKTOK_LIVE_STUDIO", mic.ActionValue));
+                    }
+                    foreach (var audio in TikTokAudioChannels)
+                    {
+                        if (!string.IsNullOrWhiteSpace(audio.ActionValue))
+                            list.Add(new($"🔊 Audio: {audio.Title}", "TIKTOK_LIVE_STUDIO", audio.ActionValue));
+                    }
+                    foreach (var sfx in TikTokSoundEffects)
+                    {
+                        if (!string.IsNullOrWhiteSpace(sfx.ActionValue))
+                            list.Add(new($"🎵 SFX: {sfx.Title}", "TIKTOK_LIVE_STUDIO", sfx.ActionValue));
+                    }
+                    foreach (var vibe in TikTokVibes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(vibe.ActionValue))
+                            list.Add(new($"✨ Vibe: {vibe.Title}", "TIKTOK_LIVE_STUDIO", vibe.ActionValue));
+                    }
+                    foreach (var vote in TikTokVoteTypes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(vote.ActionValue))
+                            list.Add(new($"📊 Encuesta: {vote.Title}", "TIKTOK_LIVE_STUDIO", vote.ActionValue));
+                    }
+                    foreach (var camFx in TikTokCameraEffects)
+                    {
+                        if (!string.IsNullOrWhiteSpace(camFx.ActionValue))
+                            list.Add(new($"✨ Cámara: {camFx.Title}", "TIKTOK_LIVE_STUDIO", camFx.ActionValue));
+                    }
+                    foreach (var filter in TikTokAudioFilters)
+                    {
+                        if (!string.IsNullOrWhiteSpace(filter.ActionValue))
+                            list.Add(new($"🎛️ Filtro: {filter.Title}", "TIKTOK_LIVE_STUDIO", filter.ActionValue));
                     }
                     break;
 

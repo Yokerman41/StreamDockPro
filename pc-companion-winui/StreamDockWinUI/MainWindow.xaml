@@ -45,7 +45,24 @@
                     BorderBrush="{DynamicResource HairlineBrush}"
                     BorderThickness="0,0,0,1"
                     Padding="14,0">
-                <DockPanel LastChildFill="False">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Clipped / horizontally scrollable toolbar area: never pushes window controls off-screen -->
+                    <ScrollViewer x:Name="TitleBarScrollViewer"
+                                  Grid.Column="0"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  CanContentScroll="False"
+                                  PanningMode="HorizontalOnly"
+                                  Background="{x:Null}"
+                                  ClipToBounds="True"
+                                  PreviewMouseWheel="TitleBarScrollViewer_PreviewMouseWheel">
+                        <DockPanel LastChildFill="False"
+                                   MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                     <!-- Left: App Identity + IP Pill + Quick Tools -->
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- App Icon + Title -->
@@ -230,32 +247,42 @@
                                 Margin="6,0,0,0"
                                 Foreground="{DynamicResource AppleBlueBrush}"
                                 ToolTip="{DynamicResource Str_TooltipMinimizeTray}"/>
-
-                        <!-- Subtle vertical divider before window chrome controls -->
-                        <Border Width="1"
-                                Height="22"
-                                Background="{DynamicResource HairlineBrush}"
-                                Margin="11,0,11,0"
-                                VerticalAlignment="Center"/>
-
-                        <!-- Right Window Controls: Minimize (Yellow) -> Maximize/Restore (Green) -> Close (Red) -->
-                        <StackPanel Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Button Style="{StaticResource MacMinimizeButton}"
-                                    Click="TrafficMinimize_Click"
-                                    ToolTip="{DynamicResource Str_TooltipMinimize}"
-                                    Margin="0,0,7,0"/>
-                            <Button Style="{StaticResource MacMaximizeButton}"
-                                    Click="TrafficMaximize_Click"
-                                    ToolTip="{DynamicResource Str_TooltipMaximize}"
-                                    Margin="0,0,7,0"/>
-                            <Button Style="{StaticResource MacCloseButton}"
-                                    Click="TrafficClose_Click"
-                                    ToolTip="{DynamicResource Str_TooltipCloseTray}"/>
-                        </StackPanel>
                     </StackPanel>
-                </DockPanel>
+                        </DockPanel>
+                    </ScrollViewer>
+
+                    <!-- Always-Pinned Right Window Controls: Minimize (Yellow) -> Maximize/Restore (Green) -> Close (Red) -->
+                    <Border Grid.Column="1"
+                            Background="{DynamicResource TitleBarBgBrush}"
+                            Panel.ZIndex="10"
+                            VerticalAlignment="Stretch">
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <!-- Subtle vertical divider before window chrome controls -->
+                            <Border Width="1"
+                                    Height="22"
+                                    Background="{DynamicResource HairlineBrush}"
+                                    Margin="11,0,11,0"
+                                    VerticalAlignment="Center"/>
+
+                            <StackPanel Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Button Style="{StaticResource MacMinimizeButton}"
+                                        Click="TrafficMinimize_Click"
+                                        ToolTip="{DynamicResource Str_TooltipMinimize}"
+                                        Margin="0,0,7,0"/>
+                                <Button Style="{StaticResource MacMaximizeButton}"
+                                        Click="TrafficMaximize_Click"
+                                        ToolTip="{DynamicResource Str_TooltipMaximize}"
+                                        Margin="0,0,7,0"/>
+                                <Button Style="{StaticResource MacCloseButton}"
+                                        Click="TrafficClose_Click"
+                                        ToolTip="{DynamicResource Str_TooltipCloseTray}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Border>
 
             <!-- ==================== MAIN 3-COLUMN MACOS WORKSPACE ==================== -->
@@ -360,6 +387,79 @@
                                             Padding="8,5"
                                             Margin="6,0,0,0"/>
                                 </Grid>
+
+                                <!-- Auto-activar al pulsar botón configurado (independiente de .exe) -->
+                                <TextBlock Text="{DynamicResource Str_AutoSwitchButton}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           Margin="0,0,0,4"/>
+                                <Grid Margin="0,0,0,6">
+                                    <ComboBox ItemsSource="{Binding AvailableAutoSwitchButtons}"
+                                              SelectedItem="{Binding SelectedAutoSwitchButtonToAdd, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayText"
+                                              IsEnabled="{Binding HasAvailableAutoSwitchButtons}"
+                                              FontSize="12.5"
+                                              Padding="8,5"
+                                              ToolTip="{DynamicResource Str_TooltipAutoSwitchButton}"/>
+                                    <TextBlock Text="{Binding AutoSwitchButtonPlaceholderText}"
+                                               Foreground="{DynamicResource TextTertiaryBrush}"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,28,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedAutoSwitchButtonToAdd}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding LinkedAutoSwitchButtons}"
+                                              Visibility="{Binding HasLinkedAutoSwitchButtons, Converter={StaticResource BoolToVis}}"
+                                              Margin="0,0,0,10">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource AppleBlueTintBrush}"
+                                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8"
+                                                    Padding="7,3,4,3"
+                                                    Margin="0,0,5,5">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayText}"
+                                                               Foreground="{DynamicResource AppleBlueBrush}"
+                                                               FontSize="11.5"
+                                                               FontWeight="SemiBold"
+                                                               MaxWidth="165"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center"
+                                                               ToolTip="{Binding DisplayText}"/>
+                                                    <Button Content="✕"
+                                                            Command="{Binding DataContext.RemoveAutoSwitchButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Style="{StaticResource MacGhostButton}"
+                                                            Foreground="{DynamicResource AppleBlueBrush}"
+                                                            FontSize="10"
+                                                            Padding="4,0,3,0"
+                                                            Margin="3,0,0,0"
+                                                            VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <TextBlock Text="{DynamicResource Str_GridHeader}"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
@@ -1217,11 +1317,27 @@
 
                         <!-- ZONA 1: CABECERA COMPACTA (Preview Squircle + Etiqueta + Swatches + Categorías 2x5) -->
                         <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                            <TextBlock Text="{DynamicResource Str_KeyInspectorHeader}"
-                                       FontSize="12.5"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource TextTertiaryBrush}"
-                                       Margin="0,0,0,10"/>
+                            <DockPanel Margin="0,0,0,10">
+                                <Border DockPanel.Dock="Right"
+                                        Background="{DynamicResource AppleGreenTintBrush}"
+                                        CornerRadius="7"
+                                        Padding="8,3"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding HasSelectedButtonAutoSwitchHint, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="{Binding SelectedButtonAutoSwitchHint}">
+                                    <TextBlock Text="{Binding SelectedButtonAutoSwitchHint}"
+                                               Foreground="{DynamicResource AppleGreenBrush}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               MaxWidth="195"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Str_KeyInspectorHeader}"
+                                           FontSize="12.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
 
                             <!-- Preview + Label + Circular Color Swatches -->
                             <Border Background="{DynamicResource CardBgBrush}"
@@ -3512,6 +3628,286 @@
                                         </ItemsControl>
                                     </StackPanel>
 
+                                    <!-- Micrófonos Detectados en TikTok LIVE Studio -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokMicChannels}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokMicsHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleRedBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokMicChannels}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="1"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <DockPanel>
+                                                            <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource AppleRedTintBrush}" VerticalAlignment="Center" Margin="0,0,7,0">
+                                                                <Path Data="{StaticResource Icon_MicOff}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="11.5" Height="11.5"/>
+                                                            </Border>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Canales de Audio Detectados en TikTok LIVE Studio -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokAudioChannels}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokAudioChannelsHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokAudioChannels}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="1"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <DockPanel>
+                                                            <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource AppleOrangeTintBrush}" VerticalAlignment="Center" Margin="0,0,7,0">
+                                                                <Path Data="{StaticResource Icon_Mute}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="11.5" Height="11.5"/>
+                                                            </Border>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Soundboard Nativo de TikTok LIVE Studio -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokSoundEffects}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokSoundboardHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleYellowBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokSoundEffects}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource AppleYellowTintBrush}" Margin="0,0,6,0">
+                                                                <Path Data="{StaticResource Icon_Soundboard}" Fill="{DynamicResource AppleYellowBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Vibes Detectados -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokVibes}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokVibesHeader}" FontWeight="Bold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokVibes}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource ApplePurpleTintBrush}" Margin="0,0,6,0">
+                                                                <Path Data="{StaticResource Icon_AudioPc}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Tipos de Encuesta Detectados -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokVoteTypes}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokVotesHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokVoteTypes}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource AppleGreenTintBrush}" Margin="0,0,6,0">
+                                                                <Path Data="{StaticResource Icon_Chart}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Efectos de Cámara Detectados -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokCameraEffects}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokCameraEffectsHeader}" FontWeight="Bold" Foreground="{DynamicResource TikTokAccentBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokCameraEffects}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource TikTokTintBrush}" Margin="0,0,6,0">
+                                                                <Path Data="{StaticResource Icon_Sparkles}" Fill="{DynamicResource TikTokAccentBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Filtros de Audio Detectados (Plantillas / EQ / Reverberación) -->
+                                    <StackPanel Margin="0,2,0,6">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasTikTokAudioFilters}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="{DynamicResource Str_TikTokAudioFiltersHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding TikTokAudioFilters}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource MacPresetCardButton}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Command="{Binding DataContext.SelectTikTokItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource AppleBlueTintBrush}" Margin="0,0,6,0">
+                                                                <Path Data="{StaticResource Icon_Sliders}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                                                            </Border>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
                                     <!-- Controles Principales de Directo y Audio -->
                                     <TextBlock Text="{DynamicResource Str_TikTokLiveAudioHeader}" FontWeight="SemiBold" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12" Margin="2,2,0,4"/>
                                     <UniformGrid Columns="2" Margin="0,0,0,8">
@@ -3649,6 +4045,28 @@
                                                 <StackPanel>
                                                     <TextBlock Text="{DynamicResource Str_TikTokSfx}" FontWeight="SemiBold" Foreground="{DynamicResource AppleYellowBrush}" FontSize="13"/>
                                                     <TextBlock Text="{DynamicResource Str_TikTokSfxSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="VIEWER_WISHES">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource TikTokTintBrush}" Margin="0,0,7,0">
+                                                    <Path Data="{StaticResource Icon_Gift}" Fill="{DynamicResource TikTokAccentBrush}" Stretch="Uniform" Width="11.5" Height="11.5"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <TextBlock Text="{DynamicResource Str_TikTokViewerWishes}" FontWeight="SemiBold" Foreground="{DynamicResource TikTokAccentBrush}" FontSize="13"/>
+                                                    <TextBlock Text="{DynamicResource Str_TikTokViewerWishesSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="VIBE">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource ApplePurpleTintBrush}" Margin="0,0,7,0">
+                                                    <Path Data="{StaticResource Icon_AudioPc}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="11.5" Height="11.5"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <TextBlock Text="{DynamicResource Str_TikTokVibeBtn}" FontWeight="SemiBold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="13"/>
+                                                    <TextBlock Text="{DynamicResource Str_TikTokVibeBtnSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Button>
@@ -3804,6 +4222,79 @@
                                                           ToolTip="{DynamicResource Str_TooltipHeightRows}"/>
                                             </StackPanel>
                                         </Grid>
+
+                                        <!-- DIAL ROTATIVO (EDICIÓN, NAVEGACIÓN Y DISEÑO) -->
+                                        <Border Background="{DynamicResource WindowBgBrush}"
+                                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="10,8"
+                                                Margin="0,10,0,0">
+                                            <StackPanel>
+                                                <CheckBox IsChecked="{Binding SelectedButton.IsDialWidget, Mode=TwoWay}"
+                                                          Style="{StaticResource IosToggleSwitch}"
+                                                          Content="🎛️ Dial Rotativo"
+                                                          FontWeight="SemiBold"
+                                                          Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding SelectedButton.DialCompatibilityHint}"
+                                                           FontSize="10.5"
+                                                           TextWrapping="Wrap"
+                                                           Margin="1,0,0,6">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SelectedButton.IsDialWidget}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#38BDF8"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <StackPanel Visibility="{Binding SelectedButton.IsDialWidget, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="Acción del Dial (giro ↺ / ↻)"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextTertiaryBrush}"
+                                                               Margin="1,0,0,2"/>
+                                                    <ComboBox ItemsSource="{Binding AvailableDialActionPresets}"
+                                                              SelectedValuePath="Key"
+                                                              DisplayMemberPath="Display"
+                                                              SelectedValue="{Binding SelectedButton.DialPresetKey, Mode=TwoWay}"
+                                                              Style="{StaticResource MacComboBox}"
+                                                              Height="28"
+                                                              Margin="0,0,0,6"/>
+
+                                                    <!-- Rango y paso -->
+                                                    <Grid Margin="0,0,0,4">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="4"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="4"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="4"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Grid.Column="0">
+                                                            <TextBlock Text="Mín" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                                            <TextBox Text="{Binding SelectedButton.DialMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Mínimo"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2">
+                                                            <TextBlock Text="Máx" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                                            <TextBox Text="{Binding SelectedButton.DialMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Máximo"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="4">
+                                                            <TextBlock Text="Paso" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                                            <TextBox Text="{Binding SelectedButton.DialStep, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Paso"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="6">
+                                                            <TextBlock Text="Unidad" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                                            <TextBox Text="{Binding SelectedButton.DialUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Unidad (%)"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

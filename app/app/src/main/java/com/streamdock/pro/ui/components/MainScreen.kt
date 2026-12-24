@@ -125,6 +125,8 @@ fun MainScreen(
     onRemoveCustomVolumeBar: (String, String) -> Unit = { _, _ -> },
     onButtonToggleOrAction: (ButtonModel) -> Unit = { btn -> onButtonPress(btn.profileId, btn.position) },
     onButtonDoubleTap: (ButtonModel) -> Unit = {},
+    onDialRotate: (ButtonModel, Int, Int) -> Unit = { _, _, _ -> },
+    onDialPress: (ButtonModel) -> Unit = {},
 ) {
     val s = LocalAppStrings.current
     val c = LocalStreamDockColors.current
@@ -224,6 +226,8 @@ fun MainScreen(
                     onButtonPress = onButtonPress,
                     onButtonToggleOrAction = onButtonToggleOrAction,
                     onButtonDoubleTap = onButtonDoubleTap,
+                    onDialRotate = onDialRotate,
+                    onDialPress = onDialPress,
                     onButtonPushToTalk = onButtonPushToTalk,
                     onButtonLongPressAction = onButtonLongPressAction,
                     onSetMicVolume = onSetMicVolume,

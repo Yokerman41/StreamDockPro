@@ -1,6 +1,6 @@
-# 📖 Manual de Usuario — Stream Dock Pro `v3.1.0`
+# 📖 Manual de Usuario — Stream Dock Pro `v3.2.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, usar **OBS Studio / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.2.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, usar el **Dial Rotativo inline** (Edición, Navegación y Diseño), aprovechar la **seguridad reforzada con DPAPI y Android Keystore**, usar el **Deck Flotante Táctil estilo Web Deck** en una segunda pantalla, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, manejar **OBS Studio + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
 
 > 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
@@ -42,7 +42,7 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.1.0**, tu consola táctil 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Todas las versiones incluyen el **Servidor Rust v3.1.0** (silencioso, sin ventana CMD), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
+Todas las versiones incluyen el **Servidor Rust v3.2.0** (silencioso, sin ventana CMD, cifrado DPAPI y apagado limpio), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
 
 1. **Microsoft Store (Recomendado · Oficial y Firmado)**:
    - Descarga e instala directamente desde [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77).
@@ -62,7 +62,7 @@ Todas las versiones incluyen el **Servidor Rust v3.1.0** (silencioso, sin ventan
 *Aviso localizado de instancia única que protege tu servidor Rust y evita ejecuciones duplicadas*
 
 ### En Android (Teléfono o Tablet)
-1. Copia `StreamDockPro.apk` (`dist/Android/`, `1.73 MB`, firmado en producción) a tu teléfono/tablet y ábrelo para instalarlo.
+1. Copia `StreamDockPro.apk` (`dist/Android/`, firmado en producción y con el mismo icono oficial del servidor PC) a tu teléfono/tablet y ábrelo para instalarlo.
 2. O conéctalo por USB con **Depuración USB** activada y ejecuta `crear_apk_android.bat`.
 
 ---
@@ -109,8 +109,8 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 ## 5. Editor de Escritorio (PC Desktop Studio) y Deck Flotante
 
 * **Barra superior**: IP + Copiar, **`Flotante`** (abre el Deck Flotante Virtual), **`🌐 Web`**, **`🔒 Revocar Web (N)`**, interruptores **Auto-perfil** e **Inicio con Windows**, selector de dispositivo, idioma, tema Claro/Oscuro, **Bandeja** y **controles circulares de ventana a la derecha** (`−`, `□`/`❐`, `×`) con iconos vectoriales siempre visibles.
-* **Sistema Híbrido de Iconos Vectoriales (`v3.1.0`)**: incluye **60 logotipos vectoriales oficiales** (Streaming, Redes, IA, Productividad, Buscadores, Gaming y Compras) + iconos vectoriales de sistema, renderizados con la misma nitidez y color de marca en el **Editor PC**, la **App Android** y el **Web Deck LAN**.
-* **Deck Flotante Virtual (`Ctrl+Alt+Space`)**: abre una mini consola siempre visible encima de cualquier programa o juego en tu propio monitor de Windows.
+* **Sistema Híbrido de Iconos Vectoriales (`v3.1.0`)**: incluye **60 logotipos vectoriales oficiales** (Streaming, Redes, IA, Productividad, Buscadores, Gaming y Compras) + iconos vectoriales de sistema, renderizados con la misma nitidez y color de marca en el **Editor PC**, el **Deck Flotante**, la **App Android** y el **Web Deck LAN**.
+* **Deck Flotante Táctil estilo Web Deck (`Ctrl+Alt+Space`)**: rediseñado con la misma apariencia e interactividad directa del **Web Deck**, ideal para usarlo en una **segunda pantalla táctil** o encima de cualquier programa/juego. Incluye selector rápido de perfiles y páginas, barras verticales de volumen integradas y estado **Live Tally** verde sincronizado en tiempo real.
 * **Tipografía Inter v4.1 embebida y escala visual cómoda**: fuentes `Inter` integradas en el ejecutable para máxima legibilidad en pantallas 1080p, 1440p y 4K tanto en modo **Oscuro (`MacDark`)** como **Claro (`MacLight`)**.
 
 ![Editor de Escritorio PC — Modo Oscuro (MacDark)](./assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png)
@@ -130,7 +130,7 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 * **Dos estilos visuales en vivo** (*Conexión → 🎨 Apariencia y Tema*):
   * **`macOS Studio`**: espejo 1:1 del Editor PC con barra lateral en horizontal y dock compacto en vertical.
   * **`Graphite Zen`**: minimalista con una sola barra superior para maximizar el tamaño táctil de los botones.
-* **Live Tally en tiempo real**: tus botones reflejan estados reales en vivo (OBS `EN VIVO` / `REC` / escena activa / micrófono silenciado).
+* **Live Tally instantáneo en tiempo real**: tus botones muestran borde y punto verde al primer toque reflejando estados reales en vivo de **OBS Studio** (`EN VIVO`, `REC`, escena y fuentes activas), **StreamElements SE.Live** (escenas y fuentes del lienzo Vertical/Multi-Canvas y destinos de Multi-Streaming), **TikTok LIVE Studio** (escena activa al instante) y micrófono silenciado.
 * **Dial Rotatorio Virtual**: rueda táctil con vibración háptica para ajustar Volumen Maestro, Micrófono, Timeline o Zoom con precisión.
 
 ![App Android — Panel Deck en estilo macOS Studio (Oscuro)](./assets/screenshots/full_showcase/android/02_android_perfil_programas_y_juegos_5x5.png)
@@ -189,7 +189,7 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 ### Las 13 Categorías de Acción
 1. **🎵 Audio PC**: Barra vertical de volumen maestro, Play/Pausa, Silenciar, Subir/Bajar volumen, Pista anterior/siguiente.
 2. **🟢 Spotify**: Control en 2do plano exclusivo para Spotify (Play/Pausa, Siguiente, Anterior, Volumen y Barra vertical).
-3. **🎥 OBS Studio**: Auto-escaneo de escenas y fuentes (WebSocket v5), Directo, Grabar, **Pausar grabación**, **Guardar Replay** y Mute Mic.
+3. **🎥 OBS Studio (incluye StreamElements SE.Live)**: Auto-escaneo unificado de escenas y fuentes principales (WebSocket v5) + **StreamElements SE.Live** (escenas y fuentes de lienzos **Vertical / Multi-Canvas**, grabación/replay por lienzo, destinos de **Multi-Streaming** y alertas/overlays), además de Directo, Grabar, **Pausar grabación**, **Guardar Replay** y Mute Mic.
 4. **📱 TikTok LIVE Studio**: Escaneo de escenas/fuentes, Iniciar/Detener/Pausar LIVE, audio, Co-Host, Multi-Guest, Cofre y Encuestas.
 5. **🎛️ Voicemeeter**: Matriz completa `A1–B2`, silencios de entradas/salidas, barra vertical de canal, reiniciar audio y abrir interfaz.
 6. **🚀 Abrir app**: Abre aplicaciones clásicas, juegos con launcher (`.exe`, `.lnk`, `.url`) y **apps UWP/MSIX del Menú Inicio** + **Acciones Secundarias y Doble Toque**.
@@ -256,8 +256,11 @@ Las 3 barras se sincronizan simultáneamente en el **Editor PC**, la **App Andro
 
 ## 11. Integraciones Nativas (OBS, TikTok LIVE, Voicemeeter, Spotify, Soundboard y MCP)
 
-* **🎥 OBS Studio (WebSocket v5)**: habilita el servidor WebSocket en OBS (puerto `4455`), conecta desde Stream Dock Pro y escanea escenas, fuentes, audio, Directo, Grabación, **Pausar grabación** y **Guardar Replay**.
-* **📱 TikTok LIVE Studio**: autodescubrimiento automático de Socket.IO (`28189` y alternativos) para controlar escenas, fuentes, audio y directo.
+* **🎥 OBS Studio (WebSocket v5) + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas)**:
+  - Habilita el servidor WebSocket en OBS (puerto `4455`), conecta desde Stream Dock Pro y escanea en 1 clic escenas, fuentes, audio, Directo, Grabación, **Pausar grabación** y **Guardar Replay**.
+  - **Soporte nativo para StreamElements SE.Live dentro de la misma categoría OBS**: al escanear, Stream Dock Pro detecta automáticamente tus composiciones de SE.Live (como el lienzo **Vertical**) y añade sus **escenas**, **fuentes** (mostrar/ocultar y bloquear, incluso con escenas contraídas en el dock), **grabación y búfer de replay del lienzo**, **destinos de Multi-Streaming** y **alertas/overlays** (`Mute alerts`, `Skip alert`, `Reload overlays`, `Empty cup`).
+  - Todas las acciones de SE.Live se ejecutan en segundo plano **sin robar el foco ni mover el mouse**, manteniendo el indicador verde **Live Tally** sincronizado al instante en PC Studio, Deck Flotante, Web Deck y App Android (incluso si cambias la escena manualmente desde OBS).
+* **📱 TikTok LIVE Studio**: autodescubrimiento automático de Socket.IO (`28189` y alternativos) para controlar escenas, fuentes, audio y directo, con actualización inmediata del indicador verde **Live Tally** al primer toque en todos los dispositivos.
 * **🎛️ Voicemeeter (Standard / Banana / Potato)**: enlace directo con `VoicemeeterRemote64.dll` para matriz `A1–B2`, silencios, faders y reinicio de motor.
 * **🟢 Spotify Escritorio**: funciona sin API keys mediante `WM_APPCOMMAND` y CoreAudio por proceso.
 * **🔊 Soundboard Monocanal Instantáneo (`v3.1.0`)**: motor dedicado en hilo nativo (`soundboard-mci-worker`) que reproduce clips MP3/WAV/OGG/M4A o carpetas aleatorias con volumen personalizado y `STOP_ALL`. Al pulsar repetidamente el mismo botón (o activar otro efecto distinto), **cancela de inmediato el sonido en curso y reinicia desde `0:00` sin solaparse**.
@@ -327,6 +330,7 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 | **Cable USB no conecta** | Depuración USB desactivada o cable solo de carga | Activa *Depuración USB* en Android, usa cable de datos y acepta el aviso de confianza en pantalla. |
 | **No se muestra temperatura del CPU** | Windows bloquea lectura directa del sensor CPU | Deja abierto **HWiNFO64** (Shared Memory) o **LibreHardwareMonitor** (Web Server) en tu PC. |
 | **OBS Studio no conecta** | WebSocket v5 desactivado o contraseña incorrecta | Habilita WebSocket v5 en OBS (puerto `4455`) y verifica la contraseña. |
+| **No aparecen las escenas o fuentes de StreamElements SE.Live (Vertical)** | OBS o el panel de lienzo de SE.Live cerrado al escanear | Abre OBS con el dock de *StreamElements Canvas / Multi-Streaming* activo y vuelve a pulsar **Escanear** dentro de la categoría **OBS Studio**. |
 | **Al abrir Stream Dock Pro dice que ya está en ejecución** | Protección de instancia única activa (puede estar en la bandeja) | La app restaura automáticamente la ventana existente desde la bandeja del sistema para evitar duplicar el servidor Rust; no necesitas abrir una segunda copia. |
 | **Spotify no cambia de volumen** | Sesión de audio de Spotify sin inicializar | Reproduce 1 segundo de música en Spotify de escritorio para registrar su sesión en Windows CoreAudio. |
 
@@ -405,4 +409,4 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 ---
 
-*Manual oficial generado para **Stream Dock Pro v3.1.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*
+*Manual oficial generado para **Stream Dock Pro v3.2.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*

@@ -1,99 +1,684 @@
 <Window x:Class="StreamDockWinUI.Views.VirtualDeckWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Virtual Stream Deck — Stream Dock Pro"
-        Width="480" Height="390"
+        Title="Stream Dock Pro — Deck Flotante"
+        Width="860" Height="540"
+        MinWidth="340" MinHeight="300"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="False"
+        ShowActivated="False"
         FontFamily="{StaticResource MacFontFamily}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Ideal"
         TextOptions.TextRenderingMode="ClearType"
+        Stylus.IsPressAndHoldEnabled="False"
+        Stylus.IsFlicksEnabled="False"
         ResizeMode="CanResizeWithGrip">
-    <Border Background="#EB0F1420" BorderBrush="#4060A5FA" BorderThickness="1.5" CornerRadius="16" Padding="12">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Touch Icon Button in Header -->
+        <Style x:Key="DeckHeaderIconBtn" TargetType="Button">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBgBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardPressedBgBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Segmented Tab Button (Panel | Monitor PC) -->
+        <Style x:Key="DeckSegTabBtn" TargetType="Button">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Hardware Metric Card Style -->
+        <Style x:Key="MonitorCardBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="14"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder"
+            Margin="8"
+            Background="{DynamicResource WindowBgBrush}"
+            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="16"
+            ClipToBounds="False">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.55" Color="#000000"/>
+            <DropShadowEffect x:Name="WindowShadow" BlurRadius="24" ShadowDepth="6" Opacity="0.45" Color="#000000"/>
         </Border.Effect>
+
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Draggable header -->
-            <Grid Grid.Row="0" MouseLeftButtonDown="Header_MouseLeftButtonDown" Cursor="SizeAll" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{DynamicResource Str_FloatingDeckTitle}" FontWeight="Bold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
-                          DisplayMemberPath="Name" Height="28" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="🔇" ToolTip="{DynamicResource Str_TooltipStopSoundboard}" Click="StopSfx_Click" Width="28" Height="28" Margin="0,0,4,0"/>
-                    <Button Content="✕" ToolTip="{DynamicResource Str_TooltipHideFloating}" Click="Close_Click" Width="28" Height="28"/>
-                </StackPanel>
-            </Grid>
+            <!-- ═══ COMMAND HEADER (1:1 WEB DECK) ═══ -->
+            <Border x:Name="HeaderBorder"
+                    Grid.Row="0"
+                    Background="{DynamicResource TitleBarBgBrush}"
+                    BorderBrush="{DynamicResource HairlineBrush}"
+                    BorderThickness="0,0,0,1"
+                    CornerRadius="15,15,0,0"
+                    Padding="12,8"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-            <!-- Live Grid of active profile buttons -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding GridButtons}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="{Binding ActiveGridCols}"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Margin="4" Height="70" Click="TileButton_Click" Tag="{Binding}"
-                                    Background="{Binding BackgroundColor}"
-                                    Foreground="{Binding ContrastForeground}"
-                                    BorderThickness="1.5"
-                                    Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="BorderBrush" Value="#30FFFFFF"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border Background="{TemplateBinding Background}"
-                                                            BorderBrush="{TemplateBinding BorderBrush}"
-                                                            BorderThickness="{TemplateBinding BorderThickness}"
-                                                            CornerRadius="10" Padding="5">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
+                    <!-- Left: Status dot + Brand + Live Subtitle -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="ConnDot" Width="9" Height="9" Margin="2,0,9,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource AppleOrangeBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsServerConnected}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource AppleGreenBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Stream Dock Pro"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding FloatingHeaderSubtitle}"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="210"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Center: Segmented Tab Switcher (Panel | Monitor PC) -->
+                    <Border Grid.Column="1"
+                            Background="{DynamicResource DeckWellBgBrush}"
+                            BorderBrush="{DynamicResource HairlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="3"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="TabPanelBtn"
+                                    Style="{StaticResource DeckSegTabBtn}"
+                                    Content="🎛️ Panel"
+                                    Click="TabPanel_Click"/>
+                            <Button x:Name="TabMonitorBtn"
+                                    Style="{StaticResource DeckSegTabBtn}"
+                                    Content="📊 Monitor PC"
+                                    Click="TabMonitor_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Right: Live Chips + Touch Header Action Icons -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <!-- LIVE chip -->
+                        <Border Visibility="{Binding IsAnyLiveStreaming, Converter={StaticResource BoolToVis}}"
+                                Background="{DynamicResource AppleRedTintBrush}"
+                                BorderBrush="{DynamicResource AppleRedBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,3"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="● EN VIVO" FontSize="11" FontWeight="Bold"
+                                       Foreground="{DynamicResource AppleRedBrush}"/>
+                        </Border>
+                        <!-- REC chip -->
+                        <Border Visibility="{Binding IsAnyRecording, Converter={StaticResource BoolToVis}}"
+                                Background="{DynamicResource AppleOrangeTintBrush}"
+                                BorderBrush="{DynamicResource AppleOrangeBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,3"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="● REC" FontSize="11" FontWeight="Bold"
+                                       Foreground="{DynamicResource AppleOrangeBrush}"/>
+                        </Border>
+
+                        <!-- Rotate grid orientation (Horizontal / Vertical touchscreen) -->
+                        <Button x:Name="RotateLayoutBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="↻"
+                                ToolTip="Rotar distribución de cuadrícula (Horizontal / Vertical)"
+                                Click="RotateLayout_Click"/>
+
+                        <!-- Theme Toggle -->
+                        <Button x:Name="ThemeToggleBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="☀️"
+                                ToolTip="Cambiar tema Claro / Oscuro"
+                                Click="ThemeToggle_Click"/>
+
+                        <!-- No Focus Steal Toggle (default ON for 2nd touchscreen) -->
+                        <Button x:Name="NoFocusBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="🔒"
+                                ToolTip="Sin robar foco (ACTIVO): tocar botones no saca el foco de tu juego o app"
+                                Click="NoFocusToggle_Click"/>
+
+                        <!-- Topmost Pin Toggle -->
+                        <Button x:Name="TopmostBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="📌"
+                                ToolTip="Siempre visible encima de otras ventanas"
+                                Click="TopmostToggle_Click"/>
+
+                        <!-- Fullscreen on current monitor -->
+                        <Button x:Name="FullscreenBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="⛶"
+                                ToolTip="Pantalla completa en este monitor (ideal para pantalla táctil secundaria)"
+                                Click="FullscreenToggle_Click"/>
+
+                        <!-- Hide / Close -->
+                        <Button x:Name="CloseBtn"
+                                Style="{StaticResource DeckHeaderIconBtn}"
+                                Content="✕"
+                                ToolTip="Ocultar Deck Flotante"
+                                Click="Close_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ═══ MAIN CONTENT AREA ═══ -->
+            <Grid Grid.Row="1">
+                <!-- TAB 1: PANEL VIEW (Profile Pills + Responsive Deck Grid + Side Volume Docks) -->
+                <Grid x:Name="PanelViewGrid" Visibility="Visible" Margin="10,8,10,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Horizontal Touch-Scrollable Profile Pills -->
+                    <ScrollViewer x:Name="ProfileBarScroll"
+                                  Grid.Row="0"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  PanningMode="HorizontalOnly"
+                                  Margin="0,0,0,8">
+                        <StackPanel x:Name="ProfilePillsPanel" Orientation="Horizontal"/>
+                    </ScrollViewer>
+
+                    <!-- Deck Well (Grid + Side Volume Docks) -->
+                    <Border x:Name="DeckWellBorder"
+                            Grid.Row="1"
+                            Background="{DynamicResource DeckWellBgBrush}"
+                            BorderBrush="{DynamicResource HairlineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Padding="10"
+                            PreviewMouseLeftButtonDown="DeckWell_PreviewMouseDown"
+                            PreviewMouseLeftButtonUp="DeckWell_PreviewMouseUp">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Responsive 1:1 Web Deck Grid (supports ColSpan, RowSpan, icons, sliders, tally) -->
+                            <Grid x:Name="DeckGridHost" Grid.Column="0"/>
+
+                            <!-- Side Vertical Volume Fader Docks -->
+                            <ScrollViewer x:Name="VolumeDocksScroll"
+                                          Grid.Column="1"
+                                          Visibility="Collapsed"
+                                          Margin="10,0,0,0"
+                                          HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollBarVisibility="Disabled"
+                                          PanningMode="HorizontalOnly">
+                                <StackPanel x:Name="VolumeDocksPanel" Orientation="Horizontal"/>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- TAB 2: MONITOR PC VIEW (1:1 Web Deck System Telemetry) -->
+                <Grid x:Name="MonitorViewGrid" Visibility="Collapsed" Margin="12,10,12,12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Monitor Subheader -->
+                    <Grid Grid.Row="0" Margin="2,0,2,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Monitor de rendimiento"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="{Binding MonitorUpdatedTimeText}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="MonitorLiveBtn"
+                                    MinHeight="34" Padding="12,5" Margin="0,0,8,0"
+                                    Background="{DynamicResource AppleGreenTintBrush}"
+                                    Foreground="{DynamicResource AppleGreenBrush}"
+                                    BorderBrush="{DynamicResource AppleGreenBrush}"
+                                    BorderThickness="1"
+                                    FontSize="12" FontWeight="SemiBold"
+                                    Cursor="Hand" Focusable="False"
+                                    Content="● En vivo"
+                                    Click="MonitorLiveToggle_Click">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="999" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                            <Button MinHeight="34" Padding="12,5"
+                                    Background="{DynamicResource CardBgBrush}"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                    BorderBrush="{DynamicResource HairlineBrush}"
+                                    BorderThickness="1"
+                                    FontSize="12" FontWeight="SemiBold"
+                                    Cursor="Hand" Focusable="False"
+                                    Content="↻ Actualizar"
+                                    Click="MonitorRefresh_Click">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="999" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Scrollable Telemetry Cards -->
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  PanningMode="VerticalOnly">
+                        <StackPanel>
+                            <!-- Waiting placeholder -->
+                            <Border x:Name="MonitorLoadingCard">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource MonitorCardBorder}">
+                                        <Setter Property="Visibility" Value="Visible"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsLiveTallyActive}" Value="True">
-                                                <Setter Property="BorderBrush" Value="#EF4444"/>
-                                                <Setter Property="BorderThickness" Value="2.5"/>
+                                            <DataTrigger Binding="{Binding HasSystemMetrics}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Button.Style>
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12.5"
-                                               TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxWidth="104"/>
-                                    <TextBlock Text="{Binding LiveSubtitle}" FontSize="11.5" Opacity="0.85"
-                                               TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="104"/>
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+                                </Border.Style>
+                                <TextBlock Text="Cargando telemetría del PC en tiempo real…"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           HorizontalAlignment="Center" Margin="0,18"/>
+                            </Border>
 
-            <!-- Live status footer -->
-            <TextBlock Grid.Row="2" Text="{Binding LiveStatusBanner}" FontSize="12" Foreground="#94A3B8"
-                       Margin="2,8,2,0" TextTrimming="CharacterEllipsis"/>
+                            <!-- Telemetry content -->
+                            <StackPanel x:Name="MonitorCardsStack"
+                                        Visibility="{Binding HasSystemMetrics, Converter={StaticResource BoolToVis}}">
+                                <!-- Row 1: CPU & GPU side by side (or stacked on narrow) -->
+                                <UniformGrid x:Name="CpuGpuGrid" Columns="2">
+                                    <!-- CPU Card -->
+                                    <Border Style="{StaticResource MonitorCardBorder}" Margin="0,0,5,10">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border CornerRadius="5" Padding="6,2" Margin="0,0,6,0"
+                                                                Background="{Binding CpuAccentHex}">
+                                                            <TextBlock Text="{Binding CpuBrandBadge}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding CpuModelName}" FontSize="13" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding CpuMetaText}" FontSize="11.5"
+                                                               Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding CpuUsageText}"
+                                                           FontSize="24" FontWeight="Bold"
+                                                           Foreground="{Binding CpuAccentHex}" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Stat Chips -->
+                                            <WrapPanel Margin="0,8,0,6">
+                                                <Border Visibility="{Binding HasCpuTemp, Converter={StaticResource BoolToVis}}"
+                                                        Background="{Binding CpuTempChipBg}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding CpuTempText}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                </Border>
+                                                <Border Visibility="{Binding HasCpuFreq, Converter={StaticResource BoolToVis}}"
+                                                        Background="{DynamicResource DeckWellBgBrush}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding CpuFreqText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding CpuCoresChipText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                            </WrapPanel>
+
+                                            <!-- Sparkline Chart -->
+                                            <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="8" Height="56" ClipToBounds="True">
+                                                <Canvas x:Name="CpuSparklineCanvas" Height="56" SizeChanged="SparklineCanvas_SizeChanged"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- GPU Card -->
+                                    <Border Style="{StaticResource MonitorCardBorder}" Margin="5,0,0,10"
+                                            Visibility="{Binding GpuAvailable, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border CornerRadius="5" Padding="6,2" Margin="0,0,6,0"
+                                                                Background="{Binding GpuAccentHex}">
+                                                            <TextBlock Text="{Binding GpuBrandBadge}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding GpuModelName}" FontSize="13" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="Tarjeta gráfica" FontSize="11.5"
+                                                               Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding GpuUsageText}"
+                                                           FontSize="24" FontWeight="Bold"
+                                                           Foreground="{Binding GpuAccentHex}" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- Stat Chips -->
+                                            <WrapPanel Margin="0,8,0,6">
+                                                <Border Visibility="{Binding HasGpuTemp, Converter={StaticResource BoolToVis}}"
+                                                        Background="{Binding GpuTempChipBg}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding GpuTempText}" FontSize="11.5" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                </Border>
+                                                <Border Visibility="{Binding HasGpuPower, Converter={StaticResource BoolToVis}}"
+                                                        Background="{DynamicResource DeckWellBgBrush}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding GpuPowerText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <Border Visibility="{Binding HasGpuFan, Converter={StaticResource BoolToVis}}"
+                                                        Background="{DynamicResource DeckWellBgBrush}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding GpuFanText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                                <Border Visibility="{Binding HasGpuClock, Converter={StaticResource BoolToVis}}"
+                                                        Background="{DynamicResource DeckWellBgBrush}" CornerRadius="6" Padding="7,3" Margin="0,0,6,4">
+                                                    <TextBlock Text="{Binding GpuClockText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Border>
+                                            </WrapPanel>
+
+                                            <!-- VRAM Progress -->
+                                            <StackPanel Visibility="{Binding HasGpuVram, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
+                                                <Grid Margin="0,0,0,3">
+                                                    <TextBlock Text="VRAM" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                    <TextBlock Text="{Binding GpuVramText}" FontSize="11" HorizontalAlignment="Right"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </Grid>
+                                                <ProgressBar Minimum="0" Maximum="100" Value="{Binding GpuVramPercent}"
+                                                             Height="6" BorderThickness="0"
+                                                             Background="{DynamicResource DeckWellBgBrush}"
+                                                             Foreground="{Binding GpuAccentHex}"/>
+                                            </StackPanel>
+
+                                            <!-- Sparkline Chart -->
+                                            <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="8" Height="56" ClipToBounds="True">
+                                                <Canvas x:Name="GpuSparklineCanvas" Height="56" SizeChanged="SparklineCanvas_SizeChanged"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+
+                                <!-- Row 2: RAM + Network/System -->
+                                <UniformGrid x:Name="RamNetGrid" Columns="2">
+                                    <!-- RAM Card -->
+                                    <Border Style="{StaticResource MonitorCardBorder}" Margin="0,0,5,10">
+                                        <StackPanel>
+                                            <Grid>
+                                                <StackPanel>
+                                                    <TextBlock Text="Memoria RAM" FontSize="13.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <TextBlock Text="{Binding RamMetaText}" FontSize="11.5"
+                                                               Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding RamUsageText}" FontSize="24" FontWeight="Bold"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource ApplePurpleBrush}"/>
+                                            </Grid>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding RamUsagePercent}"
+                                                         Height="6" Margin="0,8,0,8" BorderThickness="0"
+                                                         Background="{DynamicResource DeckWellBgBrush}"
+                                                         Foreground="{DynamicResource ApplePurpleBrush}"/>
+                                            <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="8" Height="50" ClipToBounds="True">
+                                                <Canvas x:Name="RamSparklineCanvas" Height="50" SizeChanged="SparklineCanvas_SizeChanged"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Network & Uptime Card -->
+                                    <Border Style="{StaticResource MonitorCardBorder}" Margin="5,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="Red y sistema" FontSize="13.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
+                                            <UniformGrid Columns="2">
+                                                <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="10" Padding="10,8" Margin="0,0,4,4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="↓ Descarga" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                        <TextBlock Text="{Binding NetDownloadText}" FontSize="14.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource AppleGreenBrush}" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="10" Padding="10,8" Margin="4,0,0,4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="↑ Subida" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                        <TextBlock Text="{Binding NetUploadText}" FontSize="14.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource AppleBlueBrush}" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="10" Padding="10,8" Margin="0,4,4,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="⏱ Activo" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                        <TextBlock Text="{Binding UptimeText}" FontSize="14.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource DeckWellBgBrush}" CornerRadius="10" Padding="10,8" Margin="4,4,0,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="⚙ Procesos" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                        <TextBlock Text="{Binding ProcessCountText}" FontSize="14.5" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </UniformGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+
+                                <!-- Disks Card -->
+                                <Border Style="{StaticResource MonitorCardBorder}">
+                                    <StackPanel>
+                                        <TextBlock Text="Almacenamiento" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
+                                        <ItemsControl ItemsSource="{Binding SystemDisks}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,8">
+                                                        <Grid Margin="0,0,0,3">
+                                                            <TextBlock Text="{Binding Mount}" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                            <TextBlock Text="{Binding SummaryText}" FontSize="11.5" HorizontalAlignment="Right"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        </Grid>
+                                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsagePercent}"
+                                                                     Height="6" BorderThickness="0"
+                                                                     Background="{DynamicResource DeckWellBgBrush}"
+                                                                     Foreground="{Binding AccentHex}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- ═══ IN-WINDOW TOUCH CONFIRMATION MODAL (No focus-stealing MessageBox) ═══ -->
+                <Grid x:Name="ConfirmOverlay" Visibility="Collapsed" Background="#A8000000" Panel.ZIndex="100">
+                    <Border Background="{DynamicResource CardBgBrush}"
+                            BorderBrush="{DynamicResource WindowBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="20"
+                            MaxWidth="360"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.55" Color="#000000"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <TextBlock x:Name="ConfirmTitleText" Text="Confirmar acción"
+                                       FontSize="15.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ConfirmBodyText"
+                                       Text="Esta acción puede afectar tu PC o transmisión en vivo. ¿Deseas ejecutarla?"
+                                       FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap" Margin="0,8,0,16"/>
+                            <UniformGrid Columns="2">
+                                <Button Content="Cancelar" MinHeight="42" Margin="0,0,6,0"
+                                        Background="{DynamicResource DeckWellBgBrush}"
+                                        Foreground="{DynamicResource TextPrimaryBrush}"
+                                        BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1"
+                                        FontSize="13.5" FontWeight="SemiBold" Cursor="Hand" Focusable="False"
+                                        Click="ConfirmCancel_Click">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="10">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button Content="Ejecutar" MinHeight="42" Margin="6,0,0,0"
+                                        Background="{DynamicResource AppleRedBrush}"
+                                        Foreground="White"
+                                        BorderThickness="0"
+                                        FontSize="13.5" FontWeight="Bold" Cursor="Hand" Focusable="False"
+                                        Click="ConfirmOk_Click">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="10">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ═══ IN-WINDOW TOAST BANNER ═══ -->
+                <Border x:Name="ToastBorder"
+                        Visibility="Collapsed"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Margin="16,0,16,14"
+                        Background="#E81C1C20"
+                        BorderBrush="{DynamicResource WindowBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="999"
+                        Padding="16,8"
+                        IsHitTestVisible="False"
+                        Panel.ZIndex="110">
+                    <TextBlock x:Name="ToastText" FontSize="12.5" FontWeight="SemiBold" Foreground="White"/>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>

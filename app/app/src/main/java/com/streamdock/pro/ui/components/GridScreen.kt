@@ -164,17 +164,60 @@ private fun resolveLiveTally(
     val value = button.actionValue.trim()
     val upperVal = value.uppercase()
 
-    // 0. Live OBS & Windows Mic / Audio Hub Tally
+    // 0. Live OBS + StreamElements SE.Live Multi-Canvas & Windows Mic / Audio Hub Tally
     if ((type == "OBS_SCENE_SWITCH" || type == "OBS_CONTROL") && liveState?.obs?.connected == true) {
-        if (upperVal.contains("STREAM") && liveState.obs.streaming) {
+        val obs = liveState.obs
+        if ((upperVal == "START_STREAM" || upperVal == "STOP_STREAM" || upperVal == "TOGGLE_STREAM") && obs.streaming) {
             return TileLiveTally(isLive = true)
         }
-        if (upperVal.contains("RECORD") && liveState.obs.recording) {
+        if ((upperVal == "START_RECORD" || upperVal == "STOP_RECORD" || upperVal == "TOGGLE_RECORD") && obs.recording) {
             return TileLiveTally(isLive = true)
         }
-        if (upperVal.startsWith("SWITCH_SCENE:")) {
-            val sceneName = value.substringAfter(":").trim()
-            if (sceneName.equals(liveState.obs.currentScene, ignoreCase = true)) {
+        if (upperVal.startsWith("SELIVE_SCENE:")) {
+            val parts = value.substringAfter(":").split("|", limit = 2)
+            if (parts.size == 2) {
+                val canvasName = parts[0].trim()
+                val sceneName = parts[1].trim()
+                val activeCanvasScene = obs.canvasScenes.entries
+                    .firstOrNull { it.key.equals(canvasName, ignoreCase = true) }?.value
+                if (!activeCanvasScene.isNullOrBlank() && activeCanvasScene.equals(sceneName, ignoreCase = true)) {
+                    return TileLiveTally(isActive = true)
+                }
+            }
+            return TileLiveTally()
+        }
+        if (upperVal.startsWith("SELIVE_SOURCE_TOGGLE:")) {
+            val key = value.substringAfter(":").trim()
+            val vis = obs.sourceVisibility.entries
+                .firstOrNull { it.key.equals(key, ignoreCase = true) }?.value ?: false
+            return TileLiveTally(isActive = vis)
+        }
+        if (upperVal.startsWith("SOURCE_TOGGLE:")) {
+            val key = value.substringAfter(":").trim()
+            val exact = obs.sourceVisibility.entries
+                .firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+            if (exact != null) return TileLiveTally(isActive = exact)
+            val srcTail = "|" + key.substringAfter("|", "").trim()
+            if (srcTail.length > 1) {
+                val fallback = obs.sourceVisibility.entries
+                    .firstOrNull { it.key.endsWith(srcTail, ignoreCase = true) }?.value ?: false
+                return TileLiveTally(isActive = fallback)
+            }
+            return TileLiveTally()
+        }
+        if (upperVal.startsWith("SELIVE_MULTISTREAM_TOGGLE:")) {
+            val target = value.substringAfter(":").trim()
+            val enabled = obs.multistreamTargets.entries
+                .firstOrNull { it.key.equals(target, ignoreCase = true) }?.value ?: false
+            return TileLiveTally(isActive = enabled)
+        }
+        if (!upperVal.startsWith("SELIVE_") && !upperVal.startsWith("MUTE_INPUT:") && obs.currentScene.isNotBlank()) {
+            val sceneName = when {
+                upperVal.startsWith("SWITCH_SCENE:") || upperVal.startsWith("SCENE:") ->
+                    value.substringAfter(":").trim()
+                else -> value.trim()
+            }
+            if (sceneName.isNotBlank() && sceneName.equals(obs.currentScene, ignoreCase = true)) {
                 return TileLiveTally(isActive = true)
             }
         }
@@ -224,26 +267,83 @@ private fun resolveLiveTally(
         }
     }
 
-    // 2. TikTok LIVE Studio
+    // 2. TikTok LIVE Studio (StreamStatus: 0 = offline, 1 = paused, 2 = living)
     if (type == "TIKTOK_LIVE_STUDIO" && tiktokState != null && tiktokState.connected) {
         return when {
-            upperVal == "LIVE_START_END" -> TileLiveTally(isLive = tiktokState.streamStatus == 1)
+            upperVal == "LIVE_START_END" -> TileLiveTally(isLive = tiktokState.streamStatus == 2)
+            upperVal == "LIVE_PAUSE_RESUME" -> TileLiveTally(isActive = tiktokState.streamStatus == 1)
             upperVal == "TOGGLE_RECORD" -> TileLiveTally(isLive = tiktokState.recording)
             upperVal == "TOGGLE_MIC" -> TileLiveTally(isMuted = tiktokState.micMuted)
             upperVal == "TOGGLE_AUDIO" -> TileLiveTally(isMuted = tiktokState.audioMuted)
-            upperVal.startsWith("SWITCH_SCENE:") -> {
+            upperVal == "VIEWER_WISHES" -> TileLiveTally(isActive = tiktokState.viewerWishesOngoing)
+            upperVal.startsWith("SCENE:") || upperVal.startsWith("SWITCH_SCENE:") -> {
                 val sceneName = value.substringAfter(":").trim()
                 val active = !tiktokState.activeScene.isNullOrBlank() &&
                     tiktokState.activeScene.equals(sceneName, ignoreCase = true)
                 TileLiveTally(isActive = active)
             }
-            upperVal.startsWith("TOGGLE_SOURCE:") -> {
-                val sourceId = value.substringAfter(":").trim()
-                val source = tiktokState.scenes
-                    .asSequence()
-                    .flatMap { it.sources.asSequence() }
-                    .firstOrNull { it.value.equals(sourceId, ignoreCase = true) || it.label.equals(sourceId, ignoreCase = true) }
+            upperVal.startsWith("SOURCE_TOGGLE:") || upperVal.startsWith("TOGGLE_SOURCE:") -> {
+                val rest = value.substringAfter(":").trim()
+                val parts = rest.split("|")
+                val source = if (parts.size >= 2) {
+                    val sceneKey = parts[0].trim()
+                    val sourceId = parts[1].trim()
+                    tiktokState.scenes
+                        .firstOrNull { it.name.equals(sceneKey, ignoreCase = true) }
+                        ?.sources
+                        ?.firstOrNull { it.value.equals(sourceId, ignoreCase = true) }
+                } else {
+                    tiktokState.scenes
+                        .asSequence()
+                        .flatMap { it.sources.asSequence() }
+                        .firstOrNull { it.value.equals(rest, ignoreCase = true) || it.label.equals(rest, ignoreCase = true) }
+                }
                 TileLiveTally(isActive = source?.visible == true)
+            }
+            upperVal.startsWith("MIC_MUTE:") -> {
+                val micId = value.substringAfter(":").substringBefore("|").trim()
+                val mic = tiktokState.micList.firstOrNull { it.id == micId }
+                TileLiveTally(isMuted = mic?.muted == true)
+            }
+            upperVal.startsWith("AUDIO_MUTE:") -> {
+                val audioId = value.substringAfter(":").substringBefore("|").trim()
+                val ch = tiktokState.audioList.firstOrNull { it.id == audioId }
+                TileLiveTally(isMuted = ch?.muted == true)
+            }
+            upperVal.startsWith("SOUND_EFFECT:") -> {
+                val soundName = value.substringAfter(":").trim()
+                val playing = !tiktokState.currentSound.isNullOrBlank() &&
+                    tiktokState.currentSound.equals(soundName, ignoreCase = true)
+                TileLiveTally(isActive = playing)
+            }
+            upperVal.startsWith("VIBE:") -> {
+                val vibeId = value.substringAfter(":").substringBefore("|").trim()
+                val active = !tiktokState.playingVibe.isNullOrBlank() &&
+                    tiktokState.playingVibe.equals(vibeId, ignoreCase = true)
+                TileLiveTally(isActive = active)
+            }
+            upperVal.startsWith("CAMERA_EFFECT:") -> {
+                val parts = value.substringAfter(":").split("|")
+                if (parts.size >= 3) {
+                    val camVal = parts[0].trim()
+                    val effId = parts[2].trim()
+                    val cam = tiktokState.cameraSources.firstOrNull { it.value == camVal }
+                    TileLiveTally(isActive = cam != null && cam.activeEffectId.equals(effId, ignoreCase = true))
+                } else {
+                    TileLiveTally()
+                }
+            }
+            upperVal.startsWith("AUDIO_FILTER:") -> {
+                val parts = value.substringAfter(":").split("|")
+                if (parts.size >= 3) {
+                    val devVal = parts[0].trim()
+                    val filterType = parts[1].trim()
+                    val preset = parts[2].trim()
+                    val current = tiktokState.audioFilters.activeByDevice[devVal]?.get(filterType)
+                    TileLiveTally(isActive = !current.isNullOrBlank() && current.equals(preset, ignoreCase = true))
+                } else {
+                    TileLiveTally()
+                }
             }
             else -> TileLiveTally()
         }
@@ -323,6 +423,8 @@ fun GridScreen(
     onButtonPress: (profileId: String, position: Int) -> Unit,
     onButtonToggleOrAction: (ButtonModel) -> Unit = { btn -> onButtonPress(btn.profileId, btn.position) },
     onButtonDoubleTap: (ButtonModel) -> Unit = {},
+    onDialRotate: (ButtonModel, Int, Int) -> Unit = { _, _, _ -> },
+    onDialPress: (ButtonModel) -> Unit = {},
     onButtonPushToTalk: (profileId: String, position: Int, isDown: Boolean) -> Unit = { _, _, _ -> },
     onButtonLongPressAction: (profileId: String, position: Int) -> Unit = { _, _ -> },
     onSetMicVolume: (Int) -> Unit = {},
@@ -946,6 +1048,7 @@ fun GridScreen(
                                     button?.longPressActionType != "NONE" &&
                                     !button?.longPressActionValue.isNullOrBlank()
                                 val isMultiActionBtn = button?.actionType.equals("MULTI_ACTION", ignoreCase = true)
+                                val isRotaryDialTile = button?.widgetKind.equals("dial", ignoreCase = true)
 
                                 ButtonTile(
                                     position = index,
@@ -969,6 +1072,17 @@ fun GridScreen(
                                     isMovingSource = isBeingMoved,
                                     isMoveDestinationCandidate = isMoveTarget,
                                     tileHeight = tileHeight,
+                                    isDialTile = isRotaryDialTile,
+                                    dialMin = button?.dialMin ?: 0,
+                                    dialMax = button?.dialMax ?: 100,
+                                    dialStep = button?.dialStep ?: 5,
+                                    dialValue = button?.dialValue ?: 50,
+                                    dialUnit = button?.dialUnit ?: "%",
+                                    onDialRotate = if (isRotaryDialTile && button != null) {
+                                        { delta, nextVal -> onDialRotate(button, delta, nextVal) }
+                                    } else {
+                                        null
+                                    },
                                     liveWidgetPrimary = widgetPair?.first,
                                     liveWidgetSecondary = widgetPair?.second,
                                     toggleBadgeText = if (button?.toggleStateEnabled == true) {
@@ -976,12 +1090,13 @@ fun GridScreen(
                                     } else {
                                         null
                                     },
-                                    onDoubleClick = if (hasDoubleTap && button != null) {
-                                        { onButtonDoubleTap(button) }
+                                    onDoubleClick = if (!isRotaryDialTile && hasDoubleTap) {
+                                        button?.let { btn -> { onButtonDoubleTap(btn) } }
                                     } else {
                                         null
                                     },
                                     sliderVolumePercent = when {
+                                        isRotaryDialTile -> null
                                         isPcSliderTile -> pcVolumePercent
                                         isSpotifySliderTile -> spotifyVolumePercent
                                         isVmSliderTile -> vmSliderPercents[vmActionKey] ?: 100
@@ -991,6 +1106,7 @@ fun GridScreen(
                                         else -> null
                                     },
                                     onSliderVolumeChange = when {
+                                        isRotaryDialTile -> null
                                         isPcSliderTile -> { pct, final -> updatePcVolume(pct, final) }
                                         isSpotifySliderTile -> { pct, final -> updateSpotifyVolume(pct, final) }
                                         isVmSliderTile -> { pct, final -> updateVmVolume(vmActionKey, pct, final) }
@@ -999,7 +1115,7 @@ fun GridScreen(
                                         isMicSliderTile -> { pct, final -> updateCustomAudioVolume("mic", "DEFAULT_MIC", pct, final) }
                                         else -> null
                                     },
-                                    onPushToTalkChange = if (button?.isPushToTalk == true) {
+                                    onPushToTalkChange = if (!isRotaryDialTile && button?.isPushToTalk == true) {
                                         { isDown -> onButtonPushToTalk(pageProfile.id, index, isDown) }
                                     } else {
                                         null
@@ -1032,6 +1148,8 @@ fun GridScreen(
                                                 actionType = "NONE",
                                                 actionValue = "",
                                             )
+                                        } else if (isRotaryDialTile && button != null) {
+                                            onDialPress(button)
                                         } else if (button?.liveWidget.equals("DIAL_VOLUME", ignoreCase = true)) {
                                             rotaryDialMode = RotaryDialMode.MASTER
                                         } else if (button?.liveWidget.equals("DIAL_SCRUB", ignoreCase = true)) {

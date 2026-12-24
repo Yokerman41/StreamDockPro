@@ -25,11 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -450,6 +453,8 @@ private val presetsByCategory: Map<String, List<ActionPreset>> = mapOf(
         ActionPreset("TIKTOK_LIVE_STUDIO", "VOTE", "Encuesta", "Lanzar votación LIVE", "chart", "#10B981"),
         ActionPreset("TIKTOK_LIVE_STUDIO", "LIVE_GOAL", "Meta LIVE", "Objetivo de regalos", "target", "#6366F1"),
         ActionPreset("TIKTOK_LIVE_STUDIO", "SOUND_EFFECT", "Efecto Sonido", "Efectos de sonido LIVE", "soundboard", "#EC4899"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "VIEWER_WISHES", "Deseos LIVE", "Deseos de espectadores", "gift", "#FE2C55"),
+        ActionPreset("TIKTOK_LIVE_STUDIO", "VIBE", "Vibe", "Ambiente / música LIVE", "audio_pc", "#9333EA"),
     ),
     "SYSTEM_COMMAND" to listOf(
         ActionPreset("SYSTEM_COMMAND", "LOCK_WORKSTATION", "Bloquear PC", "Pantalla de bloqueo", "lock", "#E74C3C"),
@@ -525,6 +530,12 @@ fun ButtonConfigDialog(
     var toggleColor by remember(button) { mutableStateOf(button.toggleColor.orEmpty()) }
     var colSpan by remember(button) { mutableStateOf(button.colSpan.coerceIn(1, 2)) }
     var liveWidget by remember(button) { mutableStateOf(button.liveWidget.orEmpty()) }
+    var widgetKind by remember(button) { mutableStateOf(button.widgetKind.ifBlank { "button" }) }
+    var dialTarget by remember(button) { mutableStateOf(button.dialTarget.ifBlank { "SCRUB" }) }
+    var dialMinText by remember(button) { mutableStateOf(button.dialMin.toString()) }
+    var dialMaxText by remember(button) { mutableStateOf(button.dialMax.toString()) }
+    var dialStepText by remember(button) { mutableStateOf(button.dialStep.toString()) }
+    var dialUnit by remember(button) { mutableStateOf(button.dialUnit) }
     var macroSteps by remember(button) { mutableStateOf(button.macroSteps) }
     var newStepType by remember { mutableStateOf("MEDIA_CONTROL") }
     var newStepValue by remember { mutableStateOf("") }
@@ -1116,9 +1127,39 @@ fun ButtonConfigDialog(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             ) {
-                                                rowScenes.forEach { sceneName ->
+                                                rowScenes.forEach { sceneCmd ->
                                                     val isSceneSelected = selectedType == "OBS_SCENE_SWITCH" &&
-                                                        actionValue.equals(sceneName, ignoreCase = true)
+                                                        actionValue.equals(sceneCmd, ignoreCase = true)
+                                                    val (displayTitle, displaySub, cardIcon, cardColor) = when {
+                                                        sceneCmd.startsWith("SELIVE_SCENE:") -> {
+                                                            val p = sceneCmd.removePrefix("SELIVE_SCENE:").split("|", limit = 2)
+                                                            listOf(p.getOrElse(1) { sceneCmd }, "${p.getOrElse(0) { "Vertical" }} · SE.Live", "layers", "#8E44AD")
+                                                        }
+                                                        sceneCmd.startsWith("SELIVE_SOURCE_TOGGLE:") -> {
+                                                            val p = sceneCmd.removePrefix("SELIVE_SOURCE_TOGGLE:").split("|", limit = 3)
+                                                            listOf(p.getOrElse(2) { sceneCmd }, "${p.getOrElse(0) { "SE.Live" }} · ${p.getOrElse(1) { "" }}", "eye", "#6C3483")
+                                                        }
+                                                        sceneCmd.startsWith("SELIVE_RECORD:") -> {
+                                                            val c = sceneCmd.removePrefix("SELIVE_RECORD:")
+                                                            listOf("Rec $c", "Grabar $c · SE.Live", "record", "#C0392B")
+                                                        }
+                                                        sceneCmd.startsWith("SELIVE_REPLAY:") -> {
+                                                            val c = sceneCmd.removePrefix("SELIVE_REPLAY:")
+                                                            listOf("Clip $c", "Replay $c · SE.Live", "replay", "#7D3C98")
+                                                        }
+                                                        sceneCmd.startsWith("SELIVE_MULTISTREAM_TOGGLE:") -> {
+                                                            val t = sceneCmd.removePrefix("SELIVE_MULTISTREAM_TOGGLE:")
+                                                            listOf(t, "Multi-Streaming SE.Live", "stream", "#1F618D")
+                                                        }
+                                                        sceneCmd == "SELIVE_MUTE_ALERTS" -> listOf("Mute Alertas", "Alertas SE.Live", "mic_off", "#D35400")
+                                                        sceneCmd == "SELIVE_SKIP_ALERT" -> listOf("Saltar Alerta", "Alertas SE.Live", "next", "#B7950B")
+                                                        sceneCmd == "SELIVE_RELOAD_OVERLAYS" -> listOf("Reload SE", "Overlays SE.Live", "refresh", "#2E86C1")
+                                                        sceneCmd.startsWith("SOURCE_TOGGLE:") -> {
+                                                            val p = sceneCmd.removePrefix("SOURCE_TOGGLE:").split("|", limit = 2)
+                                                            listOf(p.getOrElse(1) { sceneCmd }, "Fuente OBS · ${p.getOrElse(0) { "" }}", "eye", "#16A085")
+                                                        }
+                                                        else -> listOf(sceneCmd, "Cambiar escena OBS", "layers", "#2196F3")
+                                                    }
                                                     Surface(
                                                         color = if (isSceneSelected) Color(0xFF202A44) else Color(0xFF151822),
                                                         shape = RoundedCornerShape(10.dp),
@@ -1130,18 +1171,18 @@ fun ButtonConfigDialog(
                                                             .weight(1f)
                                                             .clickable {
                                                                 selectedType = "OBS_SCENE_SWITCH"
-                                                                actionValue = sceneName
-                                                                label = sceneName
-                                                                selectedIcon = "layers"
-                                                                selectedColor = "#2196F3"
+                                                                actionValue = sceneCmd
+                                                                label = displayTitle
+                                                                selectedIcon = cardIcon
+                                                                selectedColor = cardColor
                                                                 requireConfirmation = false
                                                             },
                                                     ) {
                                                         PresetCardContent(
-                                                            iconKey = "layers",
-                                                            accentHex = "#2196F3",
-                                                            title = sceneName,
-                                                            subtitle = "Cambiar escena OBS",
+                                                            iconKey = cardIcon,
+                                                            accentHex = cardColor,
+                                                            title = displayTitle,
+                                                            subtitle = displaySub,
                                                             isSelected = isSceneSelected,
                                                         )
                                                     }
@@ -1373,6 +1414,164 @@ fun ButtonConfigDialog(
                                         fontSize = 10.sp,
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
+                                }
+
+                                // Canales dinámicos de TikTok LIVE Studio 1.41.2 (Mics, Audio, Soundboard, Vibes, Encuestas, Efectos y Filtros)
+                                val dynamicTikTokPresets = remember(tiktokState) {
+                                    buildList {
+                                        tiktokState?.micList.orEmpty().forEach { ch ->
+                                            add(
+                                                ActionPreset(
+                                                    "TIKTOK_LIVE_STUDIO",
+                                                    "MIC_MUTE:${ch.id}|${ch.name}",
+                                                    ch.name.ifBlank { ch.id },
+                                                    "Mute Mic • ${ch.volume}%",
+                                                    "mic_off",
+                                                    "#DC2626",
+                                                ),
+                                            )
+                                        }
+                                        tiktokState?.audioList.orEmpty().forEach { ch ->
+                                            add(
+                                                ActionPreset(
+                                                    "TIKTOK_LIVE_STUDIO",
+                                                    "AUDIO_MUTE:${ch.id}|${ch.name}",
+                                                    ch.name.ifBlank { ch.id },
+                                                    "Mute Audio • ${ch.volume}%",
+                                                    "mute",
+                                                    "#EA580C",
+                                                ),
+                                            )
+                                        }
+                                        tiktokState?.soundEffects.orEmpty().forEach { sfx ->
+                                            add(
+                                                ActionPreset(
+                                                    "TIKTOK_LIVE_STUDIO",
+                                                    "SOUND_EFFECT:$sfx",
+                                                    sfx,
+                                                    "Soundboard TikTok",
+                                                    "soundboard",
+                                                    "#CA8A04",
+                                                ),
+                                            )
+                                        }
+                                        tiktokState?.vibes.orEmpty().forEach { v ->
+                                            add(
+                                                ActionPreset(
+                                                    "TIKTOK_LIVE_STUDIO",
+                                                    "VIBE:${v.id}|${v.name}",
+                                                    v.name.ifBlank { v.id },
+                                                    "Vibe LIVE",
+                                                    "audio_pc",
+                                                    "#7E22CE",
+                                                ),
+                                            )
+                                        }
+                                        tiktokState?.voteTypes.orEmpty().forEach { vt ->
+                                            add(
+                                                ActionPreset(
+                                                    "TIKTOK_LIVE_STUDIO",
+                                                    "VOTE:$vt",
+                                                    vt,
+                                                    "Encuesta TikTok",
+                                                    "chart",
+                                                    "#15803D",
+                                                ),
+                                            )
+                                        }
+                                        val defaultCam = tiktokState?.cameraSources?.firstOrNull { it.isDefault }
+                                            ?: tiktokState?.cameraSources?.firstOrNull()
+                                        if (defaultCam != null) {
+                                            tiktokState?.cameraEffectCategories.orEmpty()
+                                                .flatMap { cat ->
+                                                    cat.effects.take(12).map { eff ->
+                                                        ActionPreset(
+                                                            "TIKTOK_LIVE_STUDIO",
+                                                            "CAMERA_EFFECT:${defaultCam.value}|${cat.key}|${eff.value}|${eff.label}",
+                                                            eff.label.ifBlank { eff.value },
+                                                            "Cámara • ${cat.name}",
+                                                            "sparkles",
+                                                            "#BE185D",
+                                                        )
+                                                    }
+                                                }
+                                                .take(18)
+                                                .forEach { add(it) }
+                                        }
+                                        val firstFilterDev = tiktokState?.audioFilters?.devices?.firstOrNull()
+                                        if (firstFilterDev != null) {
+                                            tiktokState?.audioFilters?.categories.orEmpty()
+                                                .flatMap { cat ->
+                                                    cat.presets.take(12).map { p ->
+                                                        ActionPreset(
+                                                            "TIKTOK_LIVE_STUDIO",
+                                                            "AUDIO_FILTER:${firstFilterDev.value}|${cat.filterType}|$p",
+                                                            p,
+                                                            "Filtro • ${cat.filterType}",
+                                                            "sliders",
+                                                            "#0369A1",
+                                                        )
+                                                    }
+                                                }
+                                                .take(18)
+                                                .forEach { add(it) }
+                                        }
+                                    }
+                                }
+                                if (dynamicTikTokPresets.isNotEmpty()) {
+                                    Text(
+                                        text = "Audio, Soundboard, Vibes y Efectos detectados:",
+                                        color = Color(0xFF9499B0),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    val chunkedDyn = remember(dynamicTikTokPresets, presetCols) {
+                                        dynamicTikTokPresets.chunked(presetCols)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        chunkedDyn.forEach { rowItems ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                rowItems.forEach { preset ->
+                                                    val isSel = selectedType == "TIKTOK_LIVE_STUDIO" &&
+                                                        actionValue.equals(preset.value, ignoreCase = true)
+                                                    Surface(
+                                                        color = if (isSel) Color(0xFF2E1624) else Color(0xFF151822),
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        border = BorderStroke(
+                                                            width = if (isSel) 1.5.dp else 1.dp,
+                                                            color = if (isSel) Color(0xFF00E676) else Color(0xFF282D3E),
+                                                        ),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clickable {
+                                                                selectedType = preset.protocolActionType
+                                                                actionValue = preset.value
+                                                                label = preset.title
+                                                                selectedIcon = preset.defaultIcon
+                                                                selectedColor = preset.defaultColor
+                                                                requireConfirmation = false
+                                                            },
+                                                    ) {
+                                                        PresetCardContent(
+                                                            iconKey = preset.defaultIcon,
+                                                            accentHex = preset.defaultColor,
+                                                            title = preset.title,
+                                                            subtitle = preset.subtitle,
+                                                            isSelected = isSel,
+                                                        )
+                                                    }
+                                                }
+                                                repeat(presetCols - rowItems.size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
                                 }
 
                                 val ttPresets = presetsByCategory["TIKTOK_LIVE_STUDIO"].orEmpty()
@@ -2052,6 +2251,116 @@ fun ButtonConfigDialog(
                                             }
                                         }
                                     }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    val isDialActive = widgetKind.equals("dial", ignoreCase = true)
+                                    val activeDialPresetKey = remember(dialTarget) { CoherentDialCatalog.parsePresetKey(dialTarget) }
+                                    val activeDialPreset = remember(activeDialPresetKey) { CoherentDialCatalog.findPreset(activeDialPresetKey) }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "🎛️ Dial Rotativo",
+                                            color = if (isDialActive) Color(0xFF38BDF8) else Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Switch(
+                                            checked = isDialActive,
+                                            onCheckedChange = { enabled ->
+                                                if (enabled) {
+                                                    widgetKind = "dial"
+                                                    val preset = CoherentDialCatalog.findPreset(
+                                                        CoherentDialCatalog.parsePresetKey(dialTarget),
+                                                    )
+                                                    dialTarget = preset.target
+                                                    dialMinText = preset.defaultMin.toString()
+                                                    dialMaxText = preset.defaultMax.toString()
+                                                    dialStepText = preset.defaultStep.toString()
+                                                    dialUnit = preset.defaultUnit
+                                                    if (label.isBlank()) label = preset.defaultLabel
+                                                    if (selectedIcon.isBlank() || selectedIcon.equals("none", ignoreCase = true)) {
+                                                        selectedIcon = preset.defaultIcon
+                                                    }
+                                                } else {
+                                                    widgetKind = "button"
+                                                }
+                                            },
+                                        )
+                                    }
+                                    Text(
+                                        text = if (isDialActive) {
+                                            activeDialPreset.hint
+                                        } else {
+                                            "Actívalo en cualquier botón para elegir entre Edición, Navegación o Diseño."
+                                        },
+                                        color = if (isDialActive) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                                        fontSize = 10.5.sp,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                    if (isDialActive) {
+                                        DialDropdownField(
+                                            label = "Acción del Dial (giro ↺ / ↻)",
+                                            selectedKey = activeDialPresetKey,
+                                            options = CoherentDialCatalog.dropdownOptions,
+                                            onSelect = { newKey ->
+                                                val preset = CoherentDialCatalog.findPreset(newKey)
+                                                val isDefaultOrBlankLabel = label.isBlank() ||
+                                                    CoherentDialCatalog.presets.any { it.defaultLabel.equals(label.trim(), ignoreCase = true) }
+                                                dialTarget = preset.target
+                                                dialMinText = preset.defaultMin.toString()
+                                                dialMaxText = preset.defaultMax.toString()
+                                                dialStepText = preset.defaultStep.toString()
+                                                dialUnit = preset.defaultUnit
+                                                if (isDefaultOrBlankLabel) label = preset.defaultLabel
+                                                if (selectedIcon.isBlank() || selectedIcon.equals("none", ignoreCase = true)) {
+                                                    selectedIcon = preset.defaultIcon
+                                                }
+                                            },
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                StyledInput(
+                                                    value = dialMinText,
+                                                    onValueChange = { dialMinText = it },
+                                                    placeholder = "-100",
+                                                    label = "Mín",
+                                                )
+                                            }
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                StyledInput(
+                                                    value = dialMaxText,
+                                                    onValueChange = { dialMaxText = it },
+                                                    placeholder = "100",
+                                                    label = "Máx",
+                                                )
+                                            }
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                StyledInput(
+                                                    value = dialStepText,
+                                                    onValueChange = { dialStepText = it },
+                                                    placeholder = "1",
+                                                    label = "Paso",
+                                                )
+                                            }
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                StyledInput(
+                                                    value = dialUnit,
+                                                    onValueChange = { dialUnit = it },
+                                                    placeholder = "%",
+                                                    label = "Unidad",
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2133,6 +2442,17 @@ fun ButtonConfigDialog(
                                     normalizedValue
                                 }
                                 val inferredWidget = liveWidget.trim().takeIf { it.isNotEmpty() }
+                                val parsedMin = dialMinText.trim().toIntOrNull() ?: 0
+                                val parsedMax = (dialMaxText.trim().toIntOrNull() ?: 100).let {
+                                    if (it > parsedMin) it else parsedMin + 100
+                                }
+                                val parsedStep = (dialStepText.trim().toIntOrNull() ?: 5).coerceIn(1, 100)
+                                val saveAsDial = widgetKind.equals("dial", ignoreCase = true)
+                                val normalizedDialTarget = if (saveAsDial) {
+                                    CoherentDialCatalog.findPreset(CoherentDialCatalog.parsePresetKey(dialTarget)).target
+                                } else {
+                                    dialTarget.trim().ifBlank { "SCRUB" }
+                                }
                                 onSave(
                                     button.copy(
                                         label = label,
@@ -2152,6 +2472,15 @@ fun ButtonConfigDialog(
                                         colSpan = colSpan,
                                         liveWidget = inferredWidget,
                                         macroSteps = if (selectedType == "MULTI_ACTION") macroSteps else emptyList(),
+                                        widgetKind = if (saveAsDial) "dial" else "button",
+                                        dialMin = parsedMin,
+                                        dialMax = parsedMax,
+                                        dialStep = parsedStep,
+                                        dialValue = button.dialValue.coerceIn(parsedMin, parsedMax),
+                                        dialUnit = dialUnit,
+                                        dialTarget = normalizedDialTarget,
+                                        dialPressActionType = if (saveAsDial) null else button.dialPressActionType,
+                                        dialPressActionValue = if (saveAsDial) null else button.dialPressActionValue,
                                     ),
                                 )
                             },
@@ -2275,6 +2604,124 @@ fun IconItem(
                         contentDescription = name,
                         tint = Color.White,
                         modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal data class DialActionPreset(
+    val key: String,
+    val display: String,
+    val target: String,
+    val defaultMin: Int,
+    val defaultMax: Int,
+    val defaultStep: Int,
+    val defaultUnit: String,
+    val defaultLabel: String,
+    val defaultIcon: String,
+    val hint: String,
+)
+
+internal object CoherentDialCatalog {
+    val presets: List<DialActionPreset> = listOf(
+        DialActionPreset("SCRUB", "🎬 Edición — Línea de tiempo / Scrub (◀ ↔ ▶)", "SCRUB", -100, 100, 1, "", "Timeline", "fast_forward", "Gira ↺ / ↻ para moverte por la línea de tiempo"),
+        DialActionPreset("ZOOM", "🔍 Edición — Zoom (Alejar ↔ Acercar)", "ZOOM", 10, 400, 10, "%", "Zoom", "zoom_in", "Gira ↺ / ↻ para alejar o acercar (Ctrl − / +)"),
+        DialActionPreset("SCROLL", "🖱️ Navegación — Scroll vertical (Arriba ↔ Abajo)", "SCROLL", 0, 100, 2, "", "Scroll", "swap_vert", "Gira ↺ / ↻ para desplazarte verticalmente"),
+        DialActionPreset("TAB_SWITCH", "🗂️ Navegación — Cambiar pestañas (Ctrl+Tab)", "TAB_SWITCH", 0, 100, 1, "", "Pestañas", "tab", "Gira ↺ / ↻ para cambiar entre pestañas"),
+        DialActionPreset("BRUSH_SIZE", "🖌️ Diseño — Tamaño de pincel ([ ↔ ])", "BRUSH_SIZE", 1, 500, 5, "px", "Pincel", "brush", "Gira ↺ / ↻ para ajustar el tamaño del pincel"),
+    )
+
+    val dropdownOptions: List<Pair<String, String>> = presets.map { it.key to it.display }
+
+    fun parsePresetKey(target: String?): String = when (target.orEmpty().trim().uppercase()) {
+        "ZOOM" -> "ZOOM"
+        "SCROLL", "MOUSE_SCROLL" -> "SCROLL"
+        "TAB_SWITCH" -> "TAB_SWITCH"
+        "BRUSH_SIZE" -> "BRUSH_SIZE"
+        else -> "SCRUB"
+    }
+
+    fun findPreset(key: String?): DialActionPreset =
+        presets.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: presets.first()
+}
+
+@Composable
+private fun DialDropdownField(
+    label: String,
+    selectedKey: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedTitle = options.firstOrNull { it.first.equals(selectedKey, ignoreCase = true) }?.second
+        ?: options.firstOrNull()?.second.orEmpty()
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            color = Color(0xFF94A3B8),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                color = Color(0xFF1A1E2E),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, if (expanded) Color(0xFF38BDF8) else Color(0xFF2E364F)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = true },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selectedTitle,
+                        color = Color.White,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier
+                    .background(Color(0xFF1B2030))
+                    .border(1.dp, Color(0xFF2E364F), RoundedCornerShape(8.dp)),
+            ) {
+                options.forEach { (key, title) ->
+                    val isSel = key.equals(selectedKey, ignoreCase = true)
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = title,
+                                color = if (isSel) Color(0xFF38BDF8) else Color.White,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = {
+                            onSelect(key)
+                            expanded = false
+                        },
                     )
                 }
             }

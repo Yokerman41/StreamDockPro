@@ -17,9 +17,9 @@ namespace StreamDockWinUI.Models
         [ObservableProperty] private string _color = "#3B82F6";
 
         // Runtime live state (not persisted inside profile JSON)
-        [JsonIgnore] [ObservableProperty] private int _volumePercent = 80;
-        [JsonIgnore] [ObservableProperty] private bool _muted;
-        [JsonIgnore] [ObservableProperty] private int _peakPercent;
+        [property: JsonIgnore] [ObservableProperty] private int _volumePercent = 80;
+        [property: JsonIgnore] [ObservableProperty] private bool _muted;
+        [property: JsonIgnore] [ObservableProperty] private int _peakPercent;
 
         [JsonIgnore] public bool SuppressVolumeCallback { get; set; }
         [JsonIgnore] public Action<CustomVolumeBarModel, int>? VolumeChangedCallback { get; set; }
@@ -77,6 +77,17 @@ namespace StreamDockWinUI.Models
         }
     }
 
+    public class AutoSwitchButtonOption
+    {
+        public string ButtonId { get; set; } = string.Empty;
+        public string ProfileId { get; set; } = string.Empty;
+        public string ProfileName { get; set; } = string.Empty;
+        public string ButtonLabel { get; set; } = string.Empty;
+        public string DisplayText => string.IsNullOrWhiteSpace(ProfileName)
+            ? ButtonLabel
+            : $"{ProfileName} › {ButtonLabel}";
+    }
+
     public partial class ProfileModel : ObservableObject
     {
         [ObservableProperty]
@@ -123,6 +134,8 @@ namespace StreamDockWinUI.Models
 
         [ObservableProperty]
         private string? _autoReturnProfileId;
+
+        public ObservableCollection<string> AutoSwitchButtonIds { get; } = new();
 
         public ObservableCollection<CustomVolumeBarModel> CustomVolumeBars { get; } = new();
 

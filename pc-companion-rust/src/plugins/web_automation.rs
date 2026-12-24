@@ -66,19 +66,20 @@ impl WebAutomationPlugin {
     }
 
     pub fn load_ai_config() -> AiConfig {
-        std::fs::read_to_string(Self::ai_config_path())
+        let mut cfg = std::fs::read_to_string(Self::ai_config_path())
             .ok()
             .and_then(|s| serde_json::from_str::<AiConfig>(&s).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        cfg.api_key = crate::utils::secure_storage::unprotect_secret(&cfg.api_key);
+        cfg
     }
 
     pub fn save_ai_config(cfg: &AiConfig) -> Result<(), String> {
         let path = Self::ai_config_path();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-        std::fs::write(path, json).map_err(|e| e.to_string())
+        let mut protected = cfg.clone();
+        protected.api_key = crate::utils::secure_storage::protect_secret(&cfg.api_key);
+        let json = serde_json::to_string_pretty(&protected).map_err(|e| e.to_string())?;
+        crate::utils::secure_storage::write_atomic(&path, &json).map_err(|e| e.to_string())
     }
 
     /// Parses optional browser prefix (`chrome|youtube.com`) and normalizes URL with `https://`.

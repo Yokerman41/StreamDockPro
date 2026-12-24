@@ -180,5 +180,28 @@ Tanto en el panel derecho del **Editor de PC (`MainWindow.xaml`)** como en el mo
   - Corregido `parseWorkspace` / `pruneReplacedProfiles` para respetar `grid_rows` y `grid_cols` enviados por el servidor PC sin sobrescribirlos con valores previos de Room.
   - Versión actualizada a **`v3.0.0`** (`versionCode = 4`), verificada con `testDebugUnitTest` y `assembleRelease`, generando `dist/Android/StreamDockPro.apk` compacto de **1.61 MB** (R8 + resource shrinking).
 
+---
+
+## 12. Mejoras v3.1: Live Tally Instantáneo (TikTok / OBS), Panel Flotante Táctil estilo Web Deck, Icono Unificado y Soporte Multi-Canvas StreamElements SE.Live
+- **Corrección de Efecto Verde (Live Tally) en Escenas de TikTok LIVE Studio (`tiktok_live_studio.rs`, `ws_server.rs`)**:
+  - Corregido el desfase donde el borde y punto verde se quedaban en la escena anterior al cambiar a una nueva escena hasta presionar una segunda vez; ahora el cambio se propaga de forma inmediata mediante `broadcast_live_state` hacia PC Studio, Panel Flotante, Web Deck y App Android.
+- **Panel Flotante Táctil estilo Web Deck (`VirtualDeckWindow.xaml`, `VirtualDeckWindow.xaml.cs`, `MainViewModel.FloatingDeck.cs`, `ButtonModel.cs`, `MainWindow.xaml.cs`)**:
+  - Rediseño de la ventana flotante pensada para usarse en una segunda pantalla táctil con la apariencia, navegación de perfiles/páginas, faders e interactividad directa del Web Deck y estado Live Tally sincronizado en tiempo real.
+- **Unificación del Icono del APK Android con el Servidor PC (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`)**:
+  - Actualización completa del Adaptive Icon de Android para coincidir visualmente con el icono oficial del servidor de escritorio.
+- **Integración Completa de StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) dentro de la Categoría OBS Studio**:
+  - **Backend Rust (`se_live.rs`, `mod.rs`, `obs_websocket.rs`, `action_engine.rs`, `icon_manager.rs`, `live_state.rs`, `ws_server.rs`)**:
+    - Lector BOM-safe de composiciones y enlaces de SE.Live (`%AppData%\obs-studio\plugin_config\obs-streamelements-core\scoped_config_storage\streamelements_multi-streaming\compositions\*.json` y `scene-links.json`).
+    - Cliente COM nativo `IUIAutomation` sin dependencias externas para controlar en segundo plano (sin robar foco ni mover el mouse) escenas (`SELIVE_SCENE:<Lienzo>|<Escena>`), visibilidad y bloqueo de fuentes (`SELIVE_SOURCE_TOGGLE:`, `SELIVE_SOURCE_LOCK:`, auto-expandiendo escenas colapsadas), grabación/replay por lienzo (`SELIVE_RECORD:`, `SELIVE_REPLAY:`) y destinos de Multi-Streaming (`SELIVE_MULTISTREAM_TOGGLE:`).
+    - Control de alertas/overlays de SE.Live mediante hotkeys de `obs-websocket` (`SELIVE_MUTE_ALERTS`, `SELIVE_SKIP_ALERT`, `SELIVE_RELOAD_OVERLAYS`, `SELIVE_EMPTY_CUP`) y fallback inteligente para botones `SOURCE_TOGGLE:` existentes que apuntaban a fuentes de SE.Live.
+    - Extensión de `ObsLiveStatus` con `se_live_detected`, `canvas_scenes`, `source_visibility` y `multistream_targets`, reconciliando caché optimista, sondeos `GetSourceActive` sobre fuentes únicas por escena, `scene-links.json` y sondeo UIA throttled.
+  - **Editor PC y Panel Flotante (`SeLiveService.cs`, `ObsWebSocketClient.cs`, `VectorIconCatalog.cs`, `MainViewModel.ProV3.cs`, `MainViewModel.FloatingDeck.cs`, `MainViewModel.Actions.cs`)**:
+    - Descubrimiento e integración directa de escenas, fuentes y controles de SE.Live dentro de la misma categoría **OBS Studio**, filtrando wrappers internos de audio de SE.Live, enrutando pruebas por el servidor Rust cuando está conectado y mostrando el Live Tally verde en tiempo real.
+  - **Web Deck y App Android (`app.js`, `ProtocolModels.kt`, `GridScreen.kt`, `IconMapper.kt`, `OBSScreen.kt`, `ButtonConfigDialog.kt`)**:
+    - Soporte de los nuevos campos de estado en vivo de SE.Live, renderizado de iconos/etiquetas legibles dentro de OBS y sincronización del indicador verde en vivo para escenas principales, escenas verticales/multi-canvas, fuentes y destinos de Multi-Streaming.
+  - **Verificación y Artefactos**:
+    - Pruebas superadas (`cargo test` 47/47, `dotnet build -c Release` sin advertencias, `testDebugUnitTest` Android) y verificación WebSocket en vivo contra OBS 33.0.3 + SE.Live 26.11.25.1141, generando `dist/StreamDockPro.exe`, `dist/StreamDockPro_Instalador.exe` y `dist/Android/StreamDockPro.apk`.
+
+
 
 

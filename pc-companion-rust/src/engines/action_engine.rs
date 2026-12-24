@@ -34,7 +34,12 @@ impl ActionEngine {
                     || v.starts_with("DEVICE_MUTE:")
             }
             "TIKTOK_LIVE_STUDIO" => matches!(v.as_str(), "TOGGLE_MIC" | "TOGGLE_AUDIO"),
-            "OBS_SCENE_SWITCH" => v == "TOGGLE_MUTE" || v.starts_with("SOURCE_TOGGLE:"),
+            "OBS_SCENE_SWITCH" => {
+                v == "TOGGLE_MUTE"
+                    || v == "SELIVE_MUTE_ALERTS"
+                    || v.starts_with("SOURCE_TOGGLE:")
+                    || v.starts_with("SELIVE_SOURCE_TOGGLE:")
+            }
             "VOICEMEETER" | "VOICEMEETER_CONTROL" => {
                 v.starts_with("VOICEMEETER_TOGGLE:") || v.starts_with("VOICEMEETER_OUTPUT_")
             }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,26 +27,34 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,12 +72,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.network.dto.ActionResultEvent
+import com.streamdock.pro.network.dto.TikTokAudioChannel
 import com.streamdock.pro.network.dto.TikTokLiveStudioState
 import com.streamdock.pro.network.websocket.WebSocketClient
 import com.streamdock.pro.ui.theme.LocalStreamDockColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private const val STUDIO_OBS = "OBS"
 private const val STUDIO_TIKTOK = "TIKTOK"
@@ -479,16 +491,25 @@ private fun TikTokLiveStudioContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 TikTokMasterControlsCard(state = state, onAction = onAction)
-                TikTokInteractiveToolsCard(onAction = onAction)
+                TikTokAudioMixerCard(state = state, onAction = onAction, onSync = onSync)
+                TikTokInteractiveToolsCard(state = state, onAction = onAction)
             }
-            Box(modifier = Modifier.weight(1.2f)) {
+            Column(
+                modifier = Modifier.weight(1.2f),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 TikTokScenesAndSourcesCard(state = state, onAction = onAction)
+                TikTokSoundboardAndVibesCard(state = state, onAction = onAction)
+                TikTokEffectsAndFiltersCard(state = state, onAction = onAction)
             }
         }
     } else {
         TikTokMasterControlsCard(state = state, onAction = onAction)
+        TikTokAudioMixerCard(state = state, onAction = onAction, onSync = onSync)
         TikTokScenesAndSourcesCard(state = state, onAction = onAction)
-        TikTokInteractiveToolsCard(onAction = onAction)
+        TikTokSoundboardAndVibesCard(state = state, onAction = onAction)
+        TikTokEffectsAndFiltersCard(state = state, onAction = onAction)
+        TikTokInteractiveToolsCard(state = state, onAction = onAction)
     }
 }
 
@@ -577,9 +598,10 @@ private fun TikTokMasterControlsCard(
                 )
                 ObsDeckActionTile(
                     title = "Destacado",
-                    subtitle = "Crear Clip",
+                    subtitle = if (state?.highlightAble == true) "Clip listo" else "Crear Clip",
                     icon = Icons.Default.Star,
                     accentColor = Color(0xFFEAB308),
+                    highlighted = state?.highlightAble == true,
                     modifier = Modifier.weight(1f),
                     onClick = { onAction("HIGHLIGHT") },
                 )
@@ -742,7 +764,545 @@ private fun TikTokScenesAndSourcesCard(
 }
 
 @Composable
+private fun TikTokAudioMixerCard(
+    state: TikTokLiveStudioState?,
+    onAction: (String) -> Unit,
+    onSync: () -> Unit,
+) {
+    val mics = state?.micList.orEmpty()
+    val audios = state?.audioList.orEmpty()
+    if (mics.isEmpty() && audios.isEmpty()) return
+
+    val scope = rememberCoroutineScope()
+
+    Surface(
+        color = Color(0xFF151822),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0xFF262B3D)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "MEZCLADOR TIKTOK LIVE",
+                    color = Color(0xFF25F4EE),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "${mics.size} mic • ${audios.size} audio",
+                    color = Color(0xFF8C92A8),
+                    fontSize = 10.sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                mics.forEach { mic ->
+                    TikTokChannelSliderRow(
+                        channel = mic,
+                        isMic = true,
+                        accentColor = Color(0xFFFE2C55),
+                        onToggleMute = { onAction("MIC_MUTE:${mic.id}|${mic.name}") },
+                        onVolumeChange = { vol -> onAction("MIC_VOL:${mic.id}|$vol") },
+                        onVolumeFinished = { vol ->
+                            onAction("MIC_VOL:${mic.id}|$vol")
+                            scope.launch {
+                                delay(160)
+                                onSync()
+                            }
+                        },
+                    )
+                }
+                audios.forEach { audio ->
+                    TikTokChannelSliderRow(
+                        channel = audio,
+                        isMic = false,
+                        accentColor = Color(0xFF25F4EE),
+                        onToggleMute = { onAction("AUDIO_MUTE:${audio.id}|${audio.name}") },
+                        onVolumeChange = { vol -> onAction("AUDIO_VOL:${audio.id}|$vol") },
+                        onVolumeFinished = { vol ->
+                            onAction("AUDIO_VOL:${audio.id}|$vol")
+                            scope.launch {
+                                delay(160)
+                                onSync()
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TikTokChannelSliderRow(
+    channel: TikTokAudioChannel,
+    isMic: Boolean,
+    accentColor: Color,
+    onToggleMute: () -> Unit,
+    onVolumeChange: (Int) -> Unit,
+    onVolumeFinished: (Int) -> Unit,
+) {
+    var localVolume by remember(channel.id) { mutableFloatStateOf(channel.volume.coerceIn(0, 100).toFloat()) }
+    var isDragging by remember(channel.id) { mutableStateOf(false) }
+    var lastSentMs by remember(channel.id) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(channel.volume) {
+        if (!isDragging) {
+            localVolume = channel.volume.coerceIn(0, 100).toFloat()
+        }
+    }
+
+    val effectiveAccent = if (channel.muted) Color(0xFFEF4444) else accentColor
+    val displayPct = localVolume.roundToInt().coerceIn(0, 100)
+
+    Surface(
+        color = Color(0xFF1D2130),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (channel.muted) Color(0xFFEF4444).copy(alpha = 0.5f) else Color(0xFF2C3246),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Surface(
+                        color = effectiveAccent.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, effectiveAccent.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clickable(onClick = onToggleMute),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = when {
+                                    isMic && channel.muted -> Icons.Default.MicOff
+                                    isMic -> Icons.Default.Mic
+                                    channel.muted -> Icons.AutoMirrored.Filled.VolumeOff
+                                    else -> Icons.AutoMirrored.Filled.VolumeUp
+                                },
+                                contentDescription = if (channel.muted) "Activar" else "Silenciar",
+                                tint = effectiveAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = channel.name.ifBlank { channel.id },
+                            color = if (channel.muted) Color(0xFF9499B0) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (channel.muted) "Silenciado" else if (isMic) "Micrófono TikTok" else "Canal de audio",
+                            color = if (channel.muted) Color(0xFFEF4444) else Color(0xFF8C92A8),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+                Text(
+                    text = "$displayPct%",
+                    color = effectiveAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            Slider(
+                value = localVolume,
+                onValueChange = { next ->
+                    isDragging = true
+                    localVolume = next
+                    val now = System.currentTimeMillis()
+                    if (now - lastSentMs >= 55L) {
+                        lastSentMs = now
+                        onVolumeChange(next.roundToInt().coerceIn(0, 100))
+                    }
+                },
+                onValueChangeFinished = {
+                    isDragging = false
+                    onVolumeFinished(localVolume.roundToInt().coerceIn(0, 100))
+                },
+                valueRange = 0f..100f,
+                colors = SliderDefaults.colors(
+                    thumbColor = effectiveAccent,
+                    activeTrackColor = effectiveAccent,
+                    inactiveTrackColor = Color(0xFF2D3348),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TikTokSoundboardAndVibesCard(
+    state: TikTokLiveStudioState?,
+    onAction: (String) -> Unit,
+) {
+    val sounds = state?.soundEffects.orEmpty()
+    val vibes = state?.vibes.orEmpty()
+    if (sounds.isEmpty() && vibes.isEmpty()) return
+
+    Surface(
+        color = Color(0xFF151822),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0xFF262B3D)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            if (sounds.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = Color(0xFFEAB308),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "SOUNDBOARD NATIVO TIKTOK",
+                        color = Color(0xFFEAB308),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    sounds.forEach { sound ->
+                        val active = !state?.currentSound.isNullOrBlank() &&
+                            state?.currentSound.equals(sound, ignoreCase = true)
+                        TikTokCompactChip(
+                            text = sound,
+                            active = active,
+                            accentColor = Color(0xFFEAB308),
+                            onClick = { onAction("SOUND_EFFECT:$sound") },
+                        )
+                    }
+                }
+            }
+
+            if (sounds.isNotEmpty() && vibes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            if (vibes.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = Color(0xFFA855F7),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "VIBES / AMBIENTE LIVE",
+                        color = Color(0xFFA855F7),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    vibes.forEach { vibe ->
+                        val active = !state?.playingVibe.isNullOrBlank() &&
+                            state?.playingVibe.equals(vibe.id, ignoreCase = true)
+                        TikTokCompactChip(
+                            text = vibe.name.ifBlank { vibe.id },
+                            active = active,
+                            accentColor = Color(0xFFA855F7),
+                            onClick = { onAction("VIBE:${vibe.id}|${vibe.name}") },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TikTokEffectsAndFiltersCard(
+    state: TikTokLiveStudioState?,
+    onAction: (String) -> Unit,
+) {
+    val voteTypes = state?.voteTypes.orEmpty()
+    val camSources = state?.cameraSources.orEmpty()
+    val camCategories = state?.cameraEffectCategories.orEmpty()
+    val filterDevices = state?.audioFilters?.devices.orEmpty()
+    val filterCategories = state?.audioFilters?.categories.orEmpty()
+    val activeFiltersByDevice = state?.audioFilters?.activeByDevice.orEmpty()
+
+    val hasCameraEffects = camSources.isNotEmpty() && camCategories.any { it.effects.isNotEmpty() }
+    val hasAudioFilters = filterDevices.isNotEmpty() && filterCategories.any { it.presets.isNotEmpty() }
+
+    if (voteTypes.isEmpty() && !hasCameraEffects && !hasAudioFilters) return
+
+    var selectedCamValue by remember(camSources) {
+        mutableStateOf(camSources.firstOrNull { it.isDefault }?.value ?: camSources.firstOrNull()?.value.orEmpty())
+    }
+    var selectedCamCatKey by remember(camCategories) {
+        mutableStateOf(camCategories.firstOrNull { it.effects.isNotEmpty() }?.key.orEmpty())
+    }
+    var selectedFilterDev by remember(filterDevices) {
+        mutableStateOf(filterDevices.firstOrNull()?.value.orEmpty())
+    }
+    var selectedFilterType by remember(filterCategories) {
+        mutableStateOf(filterCategories.firstOrNull { it.presets.isNotEmpty() }?.filterType.orEmpty())
+    }
+
+    Surface(
+        color = Color(0xFF151822),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0xFF262B3D)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Encuestas detectadas
+            if (voteTypes.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "ENCUESTAS NATIVAS",
+                        color = Color(0xFF10B981),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        voteTypes.forEach { vote ->
+                            TikTokCompactChip(
+                                text = vote,
+                                active = false,
+                                accentColor = Color(0xFF10B981),
+                                onClick = { onAction("VOTE:$vote") },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Efectos de cámara
+            if (hasCameraEffects) {
+                val activeCam = camSources.firstOrNull { it.value == selectedCamValue } ?: camSources.first()
+                val activeCat = camCategories.firstOrNull { it.key == selectedCamCatKey }
+                    ?: camCategories.firstOrNull { it.effects.isNotEmpty() }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Videocam,
+                            contentDescription = null,
+                            tint = Color(0xFFFE2C55),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "EFECTOS DE CÁMARA",
+                            color = Color(0xFFFE2C55),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    if (camSources.size > 1) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            camSources.forEach { cam ->
+                                TikTokCompactChip(
+                                    text = cam.label.ifBlank { cam.value },
+                                    active = cam.value == activeCam.value,
+                                    accentColor = Color(0xFF25F4EE),
+                                    onClick = { selectedCamValue = cam.value },
+                                )
+                            }
+                        }
+                    }
+                    if (camCategories.size > 1) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            camCategories.filter { it.effects.isNotEmpty() }.forEach { cat ->
+                                TikTokCompactChip(
+                                    text = cat.name.ifBlank { cat.key },
+                                    active = cat.key == activeCat?.key,
+                                    accentColor = Color(0xFFEC4899),
+                                    onClick = { selectedCamCatKey = cat.key },
+                                )
+                            }
+                        }
+                    }
+                    if (activeCat != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            activeCat.effects.take(24).forEach { eff ->
+                                val isActive = activeCam.activeEffectId.isNotBlank() &&
+                                    activeCam.activeEffectId.equals(eff.value, ignoreCase = true)
+                                TikTokCompactChip(
+                                    text = eff.label.ifBlank { eff.value },
+                                    active = isActive,
+                                    accentColor = Color(0xFFFE2C55),
+                                    onClick = {
+                                        onAction("CAMERA_EFFECT:${activeCam.value}|${activeCat.key}|${eff.value}|${eff.label}")
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Filtros de audio (Plantillas / EQ / Reverberación)
+            if (hasAudioFilters) {
+                val activeDev = filterDevices.firstOrNull { it.value == selectedFilterDev } ?: filterDevices.first()
+                val activeFilterCat = filterCategories.firstOrNull { it.filterType == selectedFilterType }
+                    ?: filterCategories.firstOrNull { it.presets.isNotEmpty() }
+                val activePresetForCat = activeFiltersByDevice[activeDev.value]?.get(activeFilterCat?.filterType.orEmpty())
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "FILTROS DE AUDIO (EQ / REVERB)",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    if (filterDevices.size > 1) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            filterDevices.forEach { dev ->
+                                TikTokCompactChip(
+                                    text = dev.label.ifBlank { dev.value },
+                                    active = dev.value == activeDev.value,
+                                    accentColor = Color(0xFF25F4EE),
+                                    onClick = { selectedFilterDev = dev.value },
+                                )
+                            }
+                        }
+                    }
+                    if (filterCategories.size > 1) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            filterCategories.filter { it.presets.isNotEmpty() }.forEach { cat ->
+                                TikTokCompactChip(
+                                    text = cat.filterType,
+                                    active = cat.filterType == activeFilterCat?.filterType,
+                                    accentColor = Color(0xFF6366F1),
+                                    onClick = { selectedFilterType = cat.filterType },
+                                )
+                            }
+                        }
+                    }
+                    if (activeFilterCat != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            activeFilterCat.presets.take(24).forEach { preset ->
+                                val isActive = !activePresetForCat.isNullOrBlank() &&
+                                    activePresetForCat.equals(preset, ignoreCase = true)
+                                TikTokCompactChip(
+                                    text = preset,
+                                    active = isActive,
+                                    accentColor = Color(0xFF38BDF8),
+                                    onClick = {
+                                        onAction("AUDIO_FILTER:${activeDev.value}|${activeFilterCat.filterType}|$preset")
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TikTokCompactChip(
+    text: String,
+    active: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = if (active) accentColor.copy(alpha = 0.24f) else Color(0xFF1D2130),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(
+            width = if (active) 1.5.dp else 1.dp,
+            color = if (active) accentColor else Color(0xFF2E344A),
+        ),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text = text,
+            color = if (active) Color.White else Color(0xFFD5D9E8),
+            fontSize = 11.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
 private fun TikTokInteractiveToolsCard(
+    state: TikTokLiveStudioState?,
     onAction: (String) -> Unit,
 ) {
     Surface(
@@ -813,12 +1373,13 @@ private fun TikTokInteractiveToolsCard(
                     onClick = { onAction("LIVE_GOAL") },
                 )
                 ObsDeckActionTile(
-                    title = "Sonidos",
-                    subtitle = "Efectos LIVE",
-                    icon = Icons.AutoMirrored.Filled.VolumeUp,
-                    accentColor = Color(0xFFEC4899),
+                    title = "Deseos LIVE",
+                    subtitle = if (state?.viewerWishesOngoing == true) "EN CURSO" else "Espectadores",
+                    icon = Icons.Default.AutoAwesome,
+                    accentColor = Color(0xFFFE2C55),
+                    highlighted = state?.viewerWishesOngoing == true,
                     modifier = Modifier.weight(1f),
-                    onClick = { onAction("SOUND_EFFECT") },
+                    onClick = { onAction("VIEWER_WISHES") },
                 )
             }
         }
@@ -915,6 +1476,20 @@ private fun ObsScenesDeckCard(
         val ignoreCommands = setOf("START_RECORD", "START_STREAM", "TOGGLE_MUTE", "PAUSE_RECORD", "SAVE_REPLAY")
         scenes.filter { it !in ignoreCommands }.forEach { cmd ->
             val label = when {
+                cmd.startsWith("SELIVE_SCENE:") -> {
+                    val parts = cmd.removePrefix("SELIVE_SCENE:").split("|", limit = 2)
+                    if (parts.size == 2) "📱 ${parts[1]} (${parts[0]})" else cmd
+                }
+                cmd.startsWith("SELIVE_SOURCE_TOGGLE:") -> {
+                    val parts = cmd.removePrefix("SELIVE_SOURCE_TOGGLE:").split("|", limit = 3)
+                    if (parts.size == 3) "👁️ ${parts[2]} (${parts[0]})" else cmd
+                }
+                cmd.startsWith("SELIVE_RECORD:") -> "⏺️ Rec ${cmd.removePrefix("SELIVE_RECORD:")} (SE)"
+                cmd.startsWith("SELIVE_REPLAY:") -> "⏪ Clip ${cmd.removePrefix("SELIVE_REPLAY:")} (SE)"
+                cmd.startsWith("SELIVE_MULTISTREAM_TOGGLE:") -> "📡 ${cmd.removePrefix("SELIVE_MULTISTREAM_TOGGLE:")}"
+                cmd == "SELIVE_MUTE_ALERTS" -> "🔕 Silenciar Alertas SE"
+                cmd == "SELIVE_SKIP_ALERT" -> "⏭️ Saltar Alerta SE"
+                cmd == "SELIVE_RELOAD_OVERLAYS" -> "🔄 Recargar Overlays SE"
                 cmd.startsWith("SOURCE_TOGGLE:") -> {
                     val parts = cmd.removePrefix("SOURCE_TOGGLE:").split("|", limit = 2)
                     if (parts.size == 2) "👁️ ${parts[1]}" else cmd

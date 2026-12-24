@@ -1,10 +1,11 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
-#![allow(dead_code)]
-#![allow(unused_variables)]
 
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::net::SocketAddr;
-use std::sync::Arc;
-use tracing::info;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tracing::{error, info};
 use tracing_subscriber::FmtSubscriber;
 
 mod core;
@@ -19,16 +20,90 @@ use engines::storage_engine::JsonFileStorageAdapter;
 use transport::mdns_discovery::start_mdns_responder;
 use transport::ws_server::{create_router, ServerState};
 
+const MAX_LOG_FILE_BYTES: u64 = 2 * 1024 * 1024;
+
+struct RotatingFileWriter {
+    path: PathBuf,
+    lock: Arc<Mutex<()>>,
+}
+
+impl RotatingFileWriter {
+    fn new(path: PathBuf) -> Self {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        Self {
+            path,
+            lock: Arc::new(Mutex::new(())),
+        }
+    }
+}
+
+impl Clone for RotatingFileWriter {
+    fn clone(&self) -> Self {
+        Self {
+            path: self.path.clone(),
+            lock: self.lock.clone(),
+        }
+    }
+}
+
+impl Write for RotatingFileWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(meta) = fs::metadata(&self.path) {
+            if meta.len() >= MAX_LOG_FILE_BYTES {
+                let backup = self.path.with_extension("log.1");
+                let _ = fs::remove_file(&backup);
+                let _ = fs::rename(&self.path, &backup);
+            }
+        }
+        if let Ok(mut file) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+        {
+            let _ = file.write_all(buf);
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RotatingFileWriter {
+    type Writer = RotatingFileWriter;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+fn log_file_path() -> PathBuf {
+    JsonFileStorageAdapter::default_base_dir()
+        .join("logs")
+        .join("server.log")
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let writer = RotatingFileWriter::new(log_file_path());
     let subscriber = FmtSubscriber::builder()
         .with_max_level(tracing::Level::INFO)
+        .with_ansi(false)
+        .with_writer(writer)
         .finish();
     tracing::subscriber::set_global_default(subscriber)?;
 
-    info!("Starting Stream Dock Pro - Rust Server Core v{}", env!("CARGO_PKG_VERSION"));
+    info!(
+        "Starting Stream Dock Pro - Rust Server Core v{} (logs: {:?})",
+        env!("CARGO_PKG_VERSION"),
+        log_file_path()
+    );
 
-    let _mdns = start_mdns_responder(8081);
+    start_mdns_responder(8081);
 
     let storage = Arc::new(JsonFileStorageAdapter::new(
         JsonFileStorageAdapter::default_base_dir(),
@@ -60,6 +135,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         pairing_pin,
         web_device_config,
     ));
+    state.enable_persisted_web_sessions();
 
     // Lightweight live-state broadcaster for OBS tally, timers, Now Playing, CPU/RAM/GPU & mic status
     let live_state_ref = state.clone();
@@ -74,16 +150,39 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    let shutdown_notify = state.shutdown_notifier();
     let app = create_router(state);
     let addr = SocketAddr::from(([0, 0, 0, 0], 8081));
-    info!("Server listening on http://{} (WebSocket: /ws, Web PWA: /, MCP: /mcp)", addr);
 
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            error!("FATAL: No se pudo enlazar el puerto 8081 ({e}). Verifica si otro programa está usando el puerto.");
+            return Err(e.into());
+        }
+    };
+
+    info!(
+        "Server listening on http://{} (WebSocket: /ws, Web PWA: /, MCP: /mcp [loopback])",
+        addr
+    );
+
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(async move {
+        tokio::select! {
+            _ = shutdown_notify.notified() => {
+                info!("Shutting down Rust server gracefully (host request)");
+            }
+            _ = tokio::signal::ctrl_c() => {
+                info!("Shutting down Rust server gracefully (Ctrl+C)");
+            }
+        }
+    })
     .await?;
 
+    info!("Stream Dock Pro Rust server exited cleanly");
     Ok(())
 }

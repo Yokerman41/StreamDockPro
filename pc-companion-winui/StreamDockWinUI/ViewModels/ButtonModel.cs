@@ -93,11 +93,324 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private int _folderAutoReturnSec;
 
+        // Rotary Dial inline properties
+        [ObservableProperty]
+        private string _widgetKind = "button";
+
+        [ObservableProperty]
+        private int _dialMin = 0;
+
+        [ObservableProperty]
+        private int _dialMax = 100;
+
+        [ObservableProperty]
+        private int _dialStep = 5;
+
+        [ObservableProperty]
+        private int _dialValue = 50;
+
+        [ObservableProperty]
+        private string _dialUnit = "%";
+
+        [ObservableProperty]
+        private string _dialTarget = string.Empty;
+
+        [ObservableProperty]
+        private string? _dialPressActionType;
+
+        [ObservableProperty]
+        private string? _dialPressActionValue;
+
+        public sealed record DialActionPreset(
+            string Key,
+            string Display,
+            string Target,
+            int DefaultMin,
+            int DefaultMax,
+            int DefaultStep,
+            string DefaultUnit,
+            string DefaultLabel,
+            string DefaultIcon,
+            string Hint);
+
+        public static readonly DialActionPreset[] CoherentDialPresets =
+        {
+            new("SCRUB", "🎬 Edición — Línea de tiempo / Scrub (◀ ↔ ▶)", "SCRUB", -100, 100, 1, "", "Timeline", "fast_forward", "Gira ↺ / ↻ para moverte por la línea de tiempo"),
+            new("ZOOM", "🔍 Edición — Zoom (Alejar ↔ Acercar)", "ZOOM", 10, 400, 10, "%", "Zoom", "zoom_in", "Gira ↺ / ↻ para alejar o acercar (Ctrl − / +)"),
+            new("SCROLL", "🖱️ Navegación — Scroll vertical (Arriba ↔ Abajo)", "SCROLL", 0, 100, 2, "", "Scroll", "swap_vert", "Gira ↺ / ↻ para desplazarte verticalmente"),
+            new("TAB_SWITCH", "🗂️ Navegación — Cambiar pestañas (Ctrl+Tab)", "TAB_SWITCH", 0, 100, 1, "", "Pestañas", "tab", "Gira ↺ / ↻ para cambiar entre pestañas"),
+            new("BRUSH_SIZE", "🖌️ Diseño — Tamaño de pincel ([ ↔ ])", "BRUSH_SIZE", 1, 500, 5, "px", "Pincel", "brush", "Gira ↺ / ↻ para ajustar el tamaño del pincel"),
+        };
+
+        public static string ParseDialPresetKey(string? target)
+        {
+            var upper = (target ?? string.Empty).Trim().ToUpperInvariant();
+            if (upper == "ZOOM") return "ZOOM";
+            if (upper is "SCROLL" or "MOUSE_SCROLL") return "SCROLL";
+            if (upper == "TAB_SWITCH") return "TAB_SWITCH";
+            if (upper == "BRUSH_SIZE") return "BRUSH_SIZE";
+            return "SCRUB";
+        }
+
+        public static DialActionPreset FindDialPreset(string? key) =>
+            Array.Find(CoherentDialPresets, p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase))
+            ?? CoherentDialPresets[0];
+
+        public bool IsDialCompatible => true;
+
+        public string SuggestedDialTarget => "SCRUB";
+
+        public string DialCompatibilityHint =>
+            IsDialWidget
+                ? FindDialPreset(DialPresetKey).Hint
+                : "Actívalo en cualquier botón para elegir entre Edición, Navegación o Diseño.";
+
+        public string DialPresetKey
+        {
+            get => ParseDialPresetKey(DialTarget);
+            set
+            {
+                var preset = FindDialPreset(value);
+                bool labelIsBlankOrDefault = string.IsNullOrWhiteSpace(Label) ||
+                    Array.Exists(CoherentDialPresets, p => p.DefaultLabel.Equals(Label.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                DialTarget = preset.Target;
+                DialMin = preset.DefaultMin;
+                DialMax = preset.DefaultMax;
+                DialStep = preset.DefaultStep;
+                DialUnit = preset.DefaultUnit;
+                DialValue = Math.Clamp(DialValue, preset.DefaultMin, preset.DefaultMax);
+                if (labelIsBlankOrDefault)
+                {
+                    Label = preset.DefaultLabel;
+                }
+                if (string.IsNullOrWhiteSpace(IconName) || IconName.Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    IconName = preset.DefaultIcon;
+                }
+
+                NotifyDialMenuPropertiesChanged();
+            }
+        }
+
+        public bool IsDialWidget
+        {
+            get => string.Equals(WidgetKind, "dial", StringComparison.OrdinalIgnoreCase);
+            set
+            {
+                if (value)
+                {
+                    if (!string.Equals(WidgetKind, "dial", StringComparison.OrdinalIgnoreCase))
+                        WidgetKind = "dial";
+
+                    var parsedKey = ParseDialPresetKey(DialTarget);
+                    if (string.IsNullOrWhiteSpace(DialTarget) ||
+                        !Array.Exists(CoherentDialPresets, p => p.Target.Equals(DialTarget.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    {
+                        DialPresetKey = parsedKey;
+                    }
+
+                    var activePreset = FindDialPreset(DialPresetKey);
+                    if (string.IsNullOrWhiteSpace(Label))
+                        Label = activePreset.DefaultLabel;
+                    if (string.IsNullOrWhiteSpace(IconName) || IconName.Equals("none", StringComparison.OrdinalIgnoreCase))
+                        IconName = activePreset.DefaultIcon;
+
+                    NotifyDialMenuPropertiesChanged();
+                }
+                else
+                {
+                    if (!string.Equals(WidgetKind, "button", StringComparison.OrdinalIgnoreCase))
+                        WidgetKind = "button";
+                    OnPropertyChanged(nameof(DialCompatibilityHint));
+                }
+            }
+        }
+
+        private void NotifyDialMenuPropertiesChanged()
+        {
+            OnPropertyChanged(nameof(DialPresetKey));
+            OnPropertyChanged(nameof(DialCompatibilityHint));
+        }
+
+        partial void OnDialTargetChanged(string value)
+        {
+            NotifyDialMenuPropertiesChanged();
+        }
+
+        public string DialDisplayText => $"{DialValue}{DialUnit}";
+
+        partial void OnWidgetKindChanged(string value)
+        {
+            OnPropertyChanged(nameof(IsDialWidget));
+            OnPropertyChanged(nameof(DialCompatibilityHint));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+            OnPropertyChanged(nameof(IsConfigured));
+        }
+
+        partial void OnDialValueChanged(int value)
+        {
+            OnPropertyChanged(nameof(DialDisplayText));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
+        partial void OnDialUnitChanged(string value)
+        {
+            OnPropertyChanged(nameof(DialDisplayText));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
         [ObservableProperty]
         private bool _isLiveTallyActive;
 
+        /// <summary>"NONE" | "ACTIVE" (green) | "LIVE" (red) | "REC" (amber) | "MUTED" (red)</summary>
+        [ObservableProperty]
+        private string _liveTallyKind = "NONE";
+
+        [ObservableProperty]
+        private string _liveTallyBadge = string.Empty;
+
+        [ObservableProperty]
+        private bool _isToggledOn;
+
+        [ObservableProperty]
+        private int _audioSliderPercent = 80;
+
+        [ObservableProperty]
+        private bool _audioSliderMuted;
+
         [ObservableProperty]
         private string _liveSubtitle = string.Empty;
+
+        public bool HasLiveSubtitle => !string.IsNullOrWhiteSpace(LiveSubtitle);
+
+        public string EffectiveLabel =>
+            ToggleStateEnabled && IsToggledOn && !string.IsNullOrWhiteSpace(ToggleLabel)
+                ? ToggleLabel!
+                : Label;
+
+        public string EffectiveBackgroundColor =>
+            ToggleStateEnabled && IsToggledOn && !string.IsNullOrWhiteSpace(ToggleColor)
+                ? ToggleColor!
+                : BackgroundColor;
+
+        public string EffectiveContrastForeground
+        {
+            get
+            {
+                var bg = EffectiveBackgroundColor;
+                if (!IsConfigured || string.IsNullOrWhiteSpace(bg))
+                    return "#FFFFFF";
+                try
+                {
+                    var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bg);
+                    double luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
+                    return luminance > 0.62 ? "#0F172A" : "#FFFFFF";
+                }
+                catch
+                {
+                    return "#FFFFFF";
+                }
+            }
+        }
+
+        public Geometry? EffectiveVectorIconGeometry
+        {
+            get
+            {
+                if (HasBitmapIcon) return null;
+                var icon = ToggleStateEnabled && IsToggledOn && !string.IsNullOrWhiteSpace(ToggleIcon)
+                    ? ToggleIcon!
+                    : IconName;
+                return VectorIconCatalog.ResolveGeometry(icon, ActionType, ActionValue);
+            }
+        }
+
+        public bool HasEffectiveVectorIcon => EffectiveVectorIconGeometry != null;
+
+        public bool IsAudioSliderTile
+        {
+            get
+            {
+                var v = ActionValue?.Trim().ToUpperInvariant() ?? "";
+                return v.StartsWith("VOLUME_SLIDER_DEVICE:", StringComparison.Ordinal) ||
+                       v.StartsWith("VOLUME_SLIDER_APP:", StringComparison.Ordinal) ||
+                       v == "VOLUME_SLIDER_MIC" ||
+                       v.StartsWith("VOLUME_SLIDER_MIC:", StringComparison.Ordinal);
+            }
+        }
+
+        public double AudioSliderFillFraction => Math.Clamp(AudioSliderPercent, 0, 100) / 100.0;
+
+        public string EffectiveBadgeText
+        {
+            get
+            {
+                if (IsDialWidget) return $"🎛️ {DialValue}{DialUnit}";
+                if (!string.IsNullOrWhiteSpace(LiveTallyBadge)) return LiveTallyBadge;
+                if (IsAudioSliderTile) return AudioSliderMuted ? "MUTE" : $"{Math.Clamp(AudioSliderPercent, 0, 100)}%";
+                if (IsPushToTalk) return "PTT";
+                if (ToggleStateEnabled) return IsToggledOn ? "ON" : "OFF";
+                return ProBadgeText;
+            }
+        }
+
+        public bool HasEffectiveBadge => !string.IsNullOrWhiteSpace(EffectiveBadgeText);
+
+        public string LiveTallyColorHex => LiveTallyKind switch
+        {
+            "ACTIVE" => "#30D158",
+            "LIVE" => "#FF453A",
+            "MUTED" => "#FF453A",
+            "REC" => "#FF9F0A",
+            _ => "#00000000"
+        };
+
+        public bool HasLiveTally => !string.Equals(LiveTallyKind, "NONE", StringComparison.OrdinalIgnoreCase);
+
+        partial void OnLiveTallyKindChanged(string value)
+        {
+            OnPropertyChanged(nameof(LiveTallyColorHex));
+            OnPropertyChanged(nameof(HasLiveTally));
+        }
+
+        partial void OnLiveTallyBadgeChanged(string value)
+        {
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
+        partial void OnLiveSubtitleChanged(string value)
+        {
+            OnPropertyChanged(nameof(HasLiveSubtitle));
+        }
+
+        partial void OnIsToggledOnChanged(bool value)
+        {
+            OnPropertyChanged(nameof(EffectiveLabel));
+            OnPropertyChanged(nameof(EffectiveBackgroundColor));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
+            OnPropertyChanged(nameof(EffectiveVectorIconGeometry));
+            OnPropertyChanged(nameof(HasEffectiveVectorIcon));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
+        partial void OnAudioSliderPercentChanged(int value)
+        {
+            OnPropertyChanged(nameof(AudioSliderFillFraction));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
+        partial void OnAudioSliderMutedChanged(bool value)
+        {
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
 
         public ObservableCollection<MacroStepModel> MacroSteps { get; } = new();
 
@@ -189,12 +502,33 @@ namespace StreamDockWinUI.ViewModels
         {
             OnPropertyChanged(nameof(HasProBadge));
             OnPropertyChanged(nameof(ProBadgeText));
+            OnPropertyChanged(nameof(EffectiveLabel));
+            OnPropertyChanged(nameof(EffectiveBackgroundColor));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
+            OnPropertyChanged(nameof(EffectiveVectorIconGeometry));
+            OnPropertyChanged(nameof(HasEffectiveVectorIcon));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+        }
+
+        partial void OnToggleLabelChanged(string? value) => OnPropertyChanged(nameof(EffectiveLabel));
+        partial void OnToggleColorChanged(string? value)
+        {
+            OnPropertyChanged(nameof(EffectiveBackgroundColor));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
+        }
+        partial void OnToggleIconChanged(string? value)
+        {
+            OnPropertyChanged(nameof(EffectiveVectorIconGeometry));
+            OnPropertyChanged(nameof(HasEffectiveVectorIcon));
         }
 
         partial void OnLiveWidgetChanged(string? value)
         {
             OnPropertyChanged(nameof(HasProBadge));
             OnPropertyChanged(nameof(ProBadgeText));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
             OnPropertyChanged(nameof(IsConfigured));
         }
 
@@ -211,6 +545,7 @@ namespace StreamDockWinUI.ViewModels
         }
 
         public bool IsConfigured =>
+            IsDialWidget ||
             (!string.IsNullOrWhiteSpace(ActionType) && ActionType != "NONE") ||
             !string.IsNullOrWhiteSpace(Label) ||
             (!string.IsNullOrWhiteSpace(IconName) && IconName != "none" && IconName != "default") ||
@@ -249,6 +584,8 @@ namespace StreamDockWinUI.ViewModels
             OnPropertyChanged(nameof(HasBitmapIcon));
             OnPropertyChanged(nameof(VectorIconGeometry));
             OnPropertyChanged(nameof(HasVectorIcon));
+            OnPropertyChanged(nameof(EffectiveVectorIconGeometry));
+            OnPropertyChanged(nameof(HasEffectiveVectorIcon));
         }
 
         public ButtonModel(int position, string label)
@@ -266,6 +603,8 @@ namespace StreamDockWinUI.ViewModels
         {
             OnPropertyChanged(nameof(IsConfigured));
             OnPropertyChanged(nameof(ContrastForeground));
+            OnPropertyChanged(nameof(EffectiveLabel));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
         }
 
         partial void OnIconImageChanged(ImageSource? value)
@@ -277,8 +616,12 @@ namespace StreamDockWinUI.ViewModels
         {
             OnPropertyChanged(nameof(IsConfigured));
             OnPropertyChanged(nameof(ContrastForeground));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
             OnPropertyChanged(nameof(HasProBadge));
             OnPropertyChanged(nameof(ProBadgeText));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
+            OnPropertyChanged(nameof(IsAudioSliderTile));
             NotifyVisualIconChanged();
         }
 
@@ -286,6 +629,8 @@ namespace StreamDockWinUI.ViewModels
         {
             OnPropertyChanged(nameof(IsConfigured));
             OnPropertyChanged(nameof(ContrastForeground));
+            OnPropertyChanged(nameof(EffectiveBackgroundColor));
+            OnPropertyChanged(nameof(EffectiveContrastForeground));
         }
 
         partial void OnActionValueChanged(string value)
@@ -294,6 +639,9 @@ namespace StreamDockWinUI.ViewModels
             {
                 TryExtractIcon(value);
             }
+            OnPropertyChanged(nameof(IsAudioSliderTile));
+            OnPropertyChanged(nameof(EffectiveBadgeText));
+            OnPropertyChanged(nameof(HasEffectiveBadge));
             NotifyVisualIconChanged();
         }
 

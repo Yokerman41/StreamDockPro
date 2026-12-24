@@ -5,24 +5,23 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Marco exterior -->
+    <!-- Marco redondeado estilo icono del servidor PC -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M36,23L72,23A12,12 0,0 1,84 35L84,73A12,12 0,0 1,72 85L36,85A12,12 0,0 1,24 73L24,35A12,12 0,0 1,36 23Z"
-        android:strokeWidth="3"
+        android:pathData="M37.5,23.5L70.5,23.5A14,14 0,0 1,84.5 37.5L84.5,70.5A14,14 0,0 1,70.5 84.5L37.5,84.5A14,14 0,0 1,23.5 70.5L23.5,37.5A14,14 0,0 1,37.5 23.5Z"
+        android:strokeWidth="2.8"
         android:strokeColor="#FFFFFFFF" />
 
-    <!-- 4 teclas -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M35,30L47,30A4,4 0,0 1,51 34L51,46A4,4 0,0 1,47 50L35,50A4,4 0,0 1,31 46L31,34A4,4 0,0 1,35 30Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M61,30L73,30A4,4 0,0 1,77 34L77,46A4,4 0,0 1,73 50L61,50A4,4 0,0 1,57 46L57,34A4,4 0,0 1,61 30Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M35,56L47,56A4,4 0,0 1,51 60L51,72A4,4 0,0 1,47 76L35,76A4,4 0,0 1,31 72L31,60A4,4 0,0 1,35 56Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M61,56L73,56A4,4 0,0 1,77 60L77,72A4,4 0,0 1,73 76L61,76A4,4 0,0 1,57 72L57,60A4,4 0,0 1,61 56Z" />
+    <!-- Grilla 3x3 de teclas -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34.0,30.5L40.6,30.5A3.5,3.5 0,0 1,44.1 34.0L44.1,40.6A3.5,3.5 0,0 1,40.6 44.1L34.0,44.1A3.5,3.5 0,0 1,30.5 40.6L30.5,34.0A3.5,3.5 0,0 1,34.0 30.5Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50.7,30.5L57.3,30.5A3.5,3.5 0,0 1,60.8 34.0L60.8,40.6A3.5,3.5 0,0 1,57.3 44.1L50.7,44.1A3.5,3.5 0,0 1,47.2 40.6L47.2,34.0A3.5,3.5 0,0 1,50.7 30.5Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M67.4,30.5L74.0,30.5A3.5,3.5 0,0 1,77.5 34.0L77.5,40.6A3.5,3.5 0,0 1,74.0 44.1L67.4,44.1A3.5,3.5 0,0 1,63.9 40.6L63.9,34.0A3.5,3.5 0,0 1,67.4 30.5Z" />
+
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34.0,47.2L40.6,47.2A3.5,3.5 0,0 1,44.1 50.7L44.1,57.3A3.5,3.5 0,0 1,40.6 60.8L34.0,60.8A3.5,3.5 0,0 1,30.5 57.3L30.5,50.7A3.5,3.5 0,0 1,34.0 47.2Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50.7,47.2L57.3,47.2A3.5,3.5 0,0 1,60.8 50.7L60.8,57.3A3.5,3.5 0,0 1,57.3 60.8L50.7,60.8A3.5,3.5 0,0 1,47.2 57.3L47.2,50.7A3.5,3.5 0,0 1,50.7 47.2Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M67.4,47.2L74.0,47.2A3.5,3.5 0,0 1,77.5 50.7L77.5,57.3A3.5,3.5 0,0 1,74.0 60.8L67.4,60.8A3.5,3.5 0,0 1,63.9 57.3L63.9,50.7A3.5,3.5 0,0 1,67.4 47.2Z" />
+
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34.0,63.9L40.6,63.9A3.5,3.5 0,0 1,44.1 67.4L44.1,74.0A3.5,3.5 0,0 1,40.6 77.5L34.0,77.5A3.5,3.5 0,0 1,30.5 74.0L30.5,67.4A3.5,3.5 0,0 1,34.0 63.9Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50.7,63.9L57.3,63.9A3.5,3.5 0,0 1,60.8 67.4L60.8,74.0A3.5,3.5 0,0 1,57.3 77.5L50.7,77.5A3.5,3.5 0,0 1,47.2 74.0L47.2,67.4A3.5,3.5 0,0 1,50.7 63.9Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M67.4,63.9L74.0,63.9A3.5,3.5 0,0 1,77.5 67.4L77.5,74.0A3.5,3.5 0,0 1,74.0 77.5L67.4,77.5A3.5,3.5 0,0 1,63.9 74.0L63.9,67.4A3.5,3.5 0,0 1,67.4 63.9Z" />
 </vector>

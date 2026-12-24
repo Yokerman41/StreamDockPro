@@ -33,7 +33,7 @@ impl LiveStatePlugin {
         let local_time = chrono::Local::now().format("%H:%M:%S").to_string();
 
         let obs = tokio::time::timeout(
-            std::time::Duration::from_millis(650),
+            std::time::Duration::from_millis(950),
             ObsWebsocketPlugin::get_live_status(),
         )
         .await

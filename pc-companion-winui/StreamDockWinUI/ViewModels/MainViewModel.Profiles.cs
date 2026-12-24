@@ -1,7 +1,9 @@
 using System;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StreamDockWinUI.Models;
 using StreamDockWinUI.Services;
@@ -208,6 +210,15 @@ namespace StreamDockWinUI.ViewModels
             btn.ToggleColor = null;
             btn.ColSpan = 1;
             btn.RowSpan = 1;
+            btn.WidgetKind = "button";
+            btn.DialMin = 0;
+            btn.DialMax = 100;
+            btn.DialStep = 5;
+            btn.DialValue = 50;
+            btn.DialUnit = "%";
+            btn.DialTarget = string.Empty;
+            btn.DialPressActionType = null;
+            btn.DialPressActionValue = null;
             btn.MacroSteps.Clear();
             if (ReferenceEquals(btn, SelectedButton))
             {
@@ -398,6 +409,8 @@ namespace StreamDockWinUI.ViewModels
 
                 NotifyActiveGridDimensionsChanged();
                 RefreshProfileVolumeBarsState();
+                RefreshAutoSwitchButtonBindings();
+                RefreshGridLiveTally();
 
                 if (GridButtons.Any())
                 {
@@ -407,6 +420,200 @@ namespace StreamDockWinUI.ViewModels
                     SelectButton(toSelect);
                 }
             });
+        }
+
+        // ==========================================
+        // Auto-activar perfil al pulsar botones configurados (independiente de .exe)
+        // ==========================================
+        public ObservableCollection<AutoSwitchButtonOption> AvailableAutoSwitchButtons { get; } = new();
+        public ObservableCollection<AutoSwitchButtonOption> LinkedAutoSwitchButtons { get; } = new();
+
+        private bool _isUpdatingAutoSwitchDropdown;
+
+        [ObservableProperty]
+        private AutoSwitchButtonOption? _selectedAutoSwitchButtonToAdd;
+
+        public bool HasLinkedAutoSwitchButtons => LinkedAutoSwitchButtons.Count > 0;
+        public bool HasAvailableAutoSwitchButtons => AvailableAutoSwitchButtons.Count > 0;
+
+        public string AutoSwitchButtonPlaceholderText => HasAvailableAutoSwitchButtons
+            ? LocalizationService.Get("Str_SelectButtonToLink", "+ Vincular botón configurado...")
+            : LocalizationService.Get("Str_NoButtonsToLink", "Sin botones disponibles en otros perfiles");
+
+        public string SelectedButtonAutoSwitchHint
+        {
+            get
+            {
+                if (SelectedButton == null || string.IsNullOrWhiteSpace(SelectedButton.Id)) return string.Empty;
+                var linkedProfiles = Profiles
+                    .Where(p => p.Id != SelectedButton.ProfileId &&
+                                p.AutoSwitchButtonIds.Contains(SelectedButton.Id))
+                    .Select(p => p.Name)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList();
+                if (linkedProfiles.Count == 0) return string.Empty;
+                var template = LocalizationService.Get("Str_AutoSwitchButtonLinkedHint", "↪ Auto-activa perfil: {0}");
+                return string.Format(template, string.Join(", ", linkedProfiles));
+            }
+        }
+
+        public bool HasSelectedButtonAutoSwitchHint => !string.IsNullOrWhiteSpace(SelectedButtonAutoSwitchHint);
+
+        partial void OnSelectedAutoSwitchButtonToAddChanged(AutoSwitchButtonOption? value)
+        {
+            if (_isUpdatingAutoSwitchDropdown || value == null) return;
+            _ = AddAutoSwitchButton(value);
+        }
+
+        private string FormatButtonOptionLabel(ButtonModel btn)
+        {
+            var label = (btn.Label ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(label)) return label;
+            var val = (btn.ActionValue ?? string.Empty).Trim();
+            if (!string.IsNullOrWhiteSpace(val))
+            {
+                return val.Length > 22 ? val[..21] + "…" : val;
+            }
+            return $"#{btn.Position + 1}";
+        }
+
+        public void RefreshAutoSwitchButtonBindings()
+        {
+            void Update()
+            {
+                _isUpdatingAutoSwitchDropdown = true;
+                try
+                {
+                    AvailableAutoSwitchButtons.Clear();
+                    LinkedAutoSwitchButtons.Clear();
+                    SelectedAutoSwitchButtonToAdd = null;
+
+                    if (SelectedProfile != null)
+                    {
+                        var profileById = Profiles.ToDictionary(p => p.Id, p => p);
+                        var buttonById = _allButtons
+                            .Where(b => !string.IsNullOrWhiteSpace(b.Id))
+                            .GroupBy(b => b.Id)
+                            .ToDictionary(g => g.Key, g => g.First());
+
+                        var linkedSet = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+                        foreach (var btnId in SelectedProfile.AutoSwitchButtonIds)
+                        {
+                            if (string.IsNullOrWhiteSpace(btnId) || !linkedSet.Add(btnId)) continue;
+                            if (buttonById.TryGetValue(btnId, out var btn) && btn.ProfileId != SelectedProfile.Id)
+                            {
+                                var srcProfileName = profileById.TryGetValue(btn.ProfileId, out var srcProf)
+                                    ? srcProf.Name
+                                    : string.Empty;
+                                LinkedAutoSwitchButtons.Add(new AutoSwitchButtonOption
+                                {
+                                    ButtonId = btn.Id,
+                                    ProfileId = btn.ProfileId,
+                                    ProfileName = srcProfileName,
+                                    ButtonLabel = FormatButtonOptionLabel(btn)
+                                });
+                            }
+                        }
+
+                        foreach (var prof in Profiles)
+                        {
+                            if (prof.Id == SelectedProfile.Id) continue;
+                            var profButtons = _allButtons
+                                .Where(b => b.ProfileId == prof.Id &&
+                                            b.IsConfigured &&
+                                            !string.IsNullOrWhiteSpace(b.Id) &&
+                                            !linkedSet.Contains(b.Id))
+                                .OrderBy(b => b.Position);
+                            foreach (var btn in profButtons)
+                            {
+                                AvailableAutoSwitchButtons.Add(new AutoSwitchButtonOption
+                                {
+                                    ButtonId = btn.Id,
+                                    ProfileId = prof.Id,
+                                    ProfileName = prof.Name,
+                                    ButtonLabel = FormatButtonOptionLabel(btn)
+                                });
+                            }
+                        }
+                    }
+
+                    OnPropertyChanged(nameof(HasLinkedAutoSwitchButtons));
+                    OnPropertyChanged(nameof(HasAvailableAutoSwitchButtons));
+                    OnPropertyChanged(nameof(AutoSwitchButtonPlaceholderText));
+                    OnPropertyChanged(nameof(SelectedButtonAutoSwitchHint));
+                    OnPropertyChanged(nameof(HasSelectedButtonAutoSwitchHint));
+                }
+                finally
+                {
+                    _isUpdatingAutoSwitchDropdown = false;
+                }
+            }
+
+            if (Application.Current?.Dispatcher?.CheckAccess() == false)
+                Application.Current.Dispatcher.Invoke(Update);
+            else
+                Update();
+        }
+
+        [RelayCommand]
+        public async Task AddAutoSwitchButton(AutoSwitchButtonOption? option)
+        {
+            if (SelectedProfile == null || option == null || string.IsNullOrWhiteSpace(option.ButtonId)) return;
+            if (option.ProfileId == SelectedProfile.Id) return;
+
+            if (!SelectedProfile.AutoSwitchButtonIds.Contains(option.ButtonId))
+            {
+                SelectedProfile.AutoSwitchButtonIds.Add(option.ButtonId);
+                RefreshAutoSwitchButtonBindings();
+                StatusMessage = $"✓ Perfil '{SelectedProfile.Name}' se auto-activará al pulsar '{option.DisplayText}'";
+                await SyncFullWorkspace();
+            }
+            else
+            {
+                RefreshAutoSwitchButtonBindings();
+            }
+        }
+
+        [RelayCommand]
+        public async Task RemoveAutoSwitchButton(AutoSwitchButtonOption? option)
+        {
+            if (SelectedProfile == null || option == null || string.IsNullOrWhiteSpace(option.ButtonId)) return;
+
+            if (SelectedProfile.AutoSwitchButtonIds.Remove(option.ButtonId))
+            {
+                RefreshAutoSwitchButtonBindings();
+                StatusMessage = $"✓ Vínculo de botón '{option.DisplayText}' eliminado de '{SelectedProfile.Name}'";
+                await SyncFullWorkspace();
+            }
+        }
+
+        public bool RemoveOrphanAutoSwitchButtonId(string? buttonId)
+        {
+            if (string.IsNullOrWhiteSpace(buttonId)) return false;
+            bool changed = false;
+            foreach (var prof in Profiles)
+            {
+                if (prof.AutoSwitchButtonIds.Remove(buttonId))
+                {
+                    changed = true;
+                }
+            }
+            if (changed) RefreshAutoSwitchButtonBindings();
+            return changed;
+        }
+
+        public async Task TryTriggerAutoSwitchForButtonAsync(ButtonModel? btn)
+        {
+            if (btn == null || string.IsNullOrWhiteSpace(btn.Id)) return;
+            var target = Profiles.FirstOrDefault(p =>
+                p.Id != btn.ProfileId &&
+                p.AutoSwitchButtonIds.Contains(btn.Id));
+            if (target != null && SelectedProfile?.Id != target.Id)
+            {
+                SelectedProfile = target;
+                StatusMessage = $"🔄 Auto-Perfil activado por botón '{FormatButtonOptionLabel(btn)}' → '{target.Name}'";
+                await SyncActiveProfileOnlyAsync(target.Id);
+            }
         }
 
         [RelayCommand]
@@ -562,7 +769,22 @@ namespace StreamDockWinUI.ViewModels
             Application.Current?.Dispatcher?.Invoke(() =>
             {
                 // Eliminar únicamente los botones que pertenecen a este perfil sin tocar los demás perfiles
+                var removedBtnIds = _allButtons
+                    .Where(b => b.ProfileId == deletedId && !string.IsNullOrWhiteSpace(b.Id))
+                    .Select(b => b.Id)
+                    .ToHashSet(StringComparer.Ordinal);
                 _allButtons.RemoveAll(b => b.ProfileId == deletedId);
+
+                foreach (var prof in Profiles)
+                {
+                    for (int i = prof.AutoSwitchButtonIds.Count - 1; i >= 0; i--)
+                    {
+                        if (removedBtnIds.Contains(prof.AutoSwitchButtonIds[i]))
+                        {
+                            prof.AutoSwitchButtonIds.RemoveAt(i);
+                        }
+                    }
+                }
 
                 int removedIndex = Profiles.IndexOf(target);
                 Profiles.Remove(target);

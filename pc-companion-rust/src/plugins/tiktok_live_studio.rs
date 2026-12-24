@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{OnceLock, RwLock};
 use std::time::{Duration, Instant};
@@ -34,6 +34,72 @@ pub struct TikTokScene {
     pub sources: Vec<TikTokSource>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokAudioChannel {
+    pub id: String,
+    pub name: String,
+    pub volume: i32,
+    #[serde(rename = "muted", alias = "is_mute")]
+    pub is_mute: bool,
+    #[serde(default)]
+    pub audio_type: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokVibeItem {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokCameraSource {
+    pub label: String,
+    pub value: String,
+    #[serde(default)]
+    pub is_default: bool,
+    #[serde(default, rename = "active_effect_id", alias = "effect_id")]
+    pub effect_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokCameraEffectOption {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokCameraEffectCategory {
+    pub key: String,
+    pub name: String,
+    #[serde(default)]
+    pub effects: Vec<TikTokCameraEffectOption>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokAudioFilterDevice {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TikTokAudioFilterCategory {
+    #[serde(rename = "filter_type", alias = "name")]
+    pub name: String,
+    #[serde(default)]
+    pub presets: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct TikTokAudioFiltersState {
+    #[serde(default)]
+    pub devices: Vec<TikTokAudioFilterDevice>,
+    #[serde(default)]
+    pub categories: Vec<TikTokAudioFilterCategory>,
+    /// device_id -> (category_name -> active_preset_name)
+    #[serde(default)]
+    pub active_by_device: HashMap<String, HashMap<String, String>>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TikTokStudioState {
     pub running: bool,
@@ -46,6 +112,32 @@ pub struct TikTokStudioState {
     /// 0 = offline, 1 = paused, 2 = live
     pub stream_status: i32,
     pub scenes: Vec<TikTokScene>,
+    #[serde(default)]
+    pub audio_list: Vec<TikTokAudioChannel>,
+    #[serde(default)]
+    pub mic_list: Vec<TikTokAudioChannel>,
+    #[serde(default)]
+    pub sound_effects: Vec<String>,
+    #[serde(default)]
+    pub current_sound: Option<String>,
+    #[serde(default)]
+    pub vibes: Vec<TikTokVibeItem>,
+    #[serde(default)]
+    pub playing_vibe: Option<String>,
+    #[serde(default)]
+    pub vote_types: Vec<String>,
+    #[serde(default)]
+    pub camera_sources: Vec<TikTokCameraSource>,
+    #[serde(default)]
+    pub camera_effect_categories: Vec<TikTokCameraEffectCategory>,
+    #[serde(default)]
+    pub audio_filters: TikTokAudioFiltersState,
+    #[serde(default)]
+    pub highlight_able: bool,
+    #[serde(default)]
+    pub live_replay_able: bool,
+    #[serde(default)]
+    pub viewer_wishes_ongoing: bool,
     pub error: Option<String>,
 }
 
@@ -61,6 +153,19 @@ impl TikTokStudioState {
             recording: false,
             stream_status: 0,
             scenes: Vec::new(),
+            audio_list: Vec::new(),
+            mic_list: Vec::new(),
+            sound_effects: Vec::new(),
+            current_sound: None,
+            vibes: Vec::new(),
+            playing_vibe: None,
+            vote_types: Vec::new(),
+            camera_sources: Vec::new(),
+            camera_effect_categories: Vec::new(),
+            audio_filters: TikTokAudioFiltersState::default(),
+            highlight_able: false,
+            live_replay_able: false,
+            viewer_wishes_ongoing: false,
             error,
         }
     }
@@ -76,6 +181,8 @@ static TIKTOK_SESSION: OnceLock<AsyncMutex<Option<PersistentTikTokSession>>> = O
 static LAST_WORKING_PORT: RwLock<Option<u16>> = RwLock::new(None);
 static LAST_KNOWN_SCENES: RwLock<Vec<TikTokScene>> = RwLock::new(Vec::new());
 static LAST_ACTIVE_SCENE: RwLock<Option<String>> = RwLock::new(None);
+static LAST_SCENE_SWITCH_AT: RwLock<Option<Instant>> = RwLock::new(None);
+static LAST_KNOWN_STATE: RwLock<Option<TikTokStudioState>> = RwLock::new(None);
 static NEXT_CTX_ID: AtomicU64 = AtomicU64::new(1);
 
 fn session_lock() -> &'static AsyncMutex<Option<PersistentTikTokSession>> {
@@ -91,6 +198,11 @@ fn next_context_id() -> String {
 pub struct TikTokLiveStudioPlugin;
 
 impl TikTokLiveStudioPlugin {
+    /// Devuelve la última instantánea en caché (actualizada optimistamente al cambiar de escena).
+    pub fn get_cached_state() -> Option<TikTokStudioState> {
+        LAST_KNOWN_STATE.read().ok().and_then(|g| g.clone())
+    }
+
     /// Consulta el estado completo actual de TikTok LIVE Studio (escenas, fuentes, mute, live/grabación).
     pub async fn get_state() -> TikTokStudioState {
         let mut guard = session_lock().lock().await;
@@ -154,10 +266,10 @@ impl TikTokLiveStudioPlugin {
             return Err("Acción de TikTok LIVE Studio vacía".to_string());
         }
 
-        let (action_id, mut settings) = Self::resolve_action_mapping(raw);
+        let (action_id, mut settings, mutation_value) = Self::resolve_action_request(raw);
         info!(
-            "TikTok LIVE Studio: Executing '{}' -> action='{}' settings={}",
-            raw, action_id, settings
+            "TikTok LIVE Studio: Executing '{}' -> action='{}' settings={} mutation={:?}",
+            raw, action_id, settings, mutation_value
         );
 
         // Si es SOURCE_TOGGLE y el valor recibido es el label visible en lugar del ID interno,
@@ -186,6 +298,27 @@ impl TikTokLiveStudioPlugin {
             }
         }
 
+        // Fallback inteligente para acciones parametrizadas enviadas sin parámetro (botones legacy)
+        if action_id == "com.tiktok.livestudio.vote"
+            && settings.get("voteType").and_then(|v| v.as_str()).unwrap_or("").is_empty()
+        {
+            if let Some(first_vote) = Self::resolve_default_vote_type().await {
+                settings["voteType"] = Value::String(first_vote);
+            }
+        } else if action_id == "com.tiktok.livestudio.soundeffect"
+            && settings.get("currentSound").and_then(|v| v.as_str()).unwrap_or("").is_empty()
+        {
+            if let Some(first_sound) = Self::resolve_default_sound().await {
+                settings["currentSound"] = Value::String(first_sound);
+            }
+        } else if action_id == "com.tiktok.livestudio.vibe"
+            && settings.get("currentVibeId").and_then(|v| v.as_str()).unwrap_or("").is_empty()
+        {
+            if let Some(first_vibe) = Self::resolve_default_vibe_id().await {
+                settings["currentVibeId"] = Value::String(first_vibe);
+            }
+        }
+
         let mut guard = session_lock().lock().await;
 
         // Descartar sesión inactiva antes de que Engine.IO expire por ping/pong
@@ -198,7 +331,7 @@ impl TikTokLiveStudioPlugin {
         // Intentar con la sesión persistente actual
         if let Some(sess) = guard.as_mut() {
             let port = sess.port;
-            match Self::emit_action_on_stream(&mut sess.stream, port, &action_id, &settings).await {
+            match Self::emit_action_on_stream(&mut sess.stream, port, &action_id, &settings, mutation_value).await {
                 Ok(()) => {
                     sess.last_activity = Instant::now();
                     return Ok(());
@@ -219,12 +352,42 @@ impl TikTokLiveStudioPlugin {
         let (_running, ports) = Self::discover_runtime_ports().await;
         let mut new_sess = Self::connect_best_port(&ports).await?;
         let port = new_sess.port;
-        let result = Self::emit_action_on_stream(&mut new_sess.stream, port, &action_id, &settings).await;
+        let result = Self::emit_action_on_stream(&mut new_sess.stream, port, &action_id, &settings, mutation_value).await;
         if result.is_ok() || result.as_ref().err().is_some_and(|e| e.starts_with("ACTION_REJECTED:")) {
             new_sess.last_activity = Instant::now();
             *guard = Some(new_sess);
         }
         result
+    }
+
+    async fn resolve_default_vote_type() -> Option<String> {
+        if let Ok(guard) = LAST_KNOWN_STATE.read() {
+            if let Some(v) = guard.as_ref().and_then(|s| s.vote_types.first()).cloned() {
+                return Some(v);
+            }
+        }
+        let st = Self::get_state().await;
+        st.vote_types.into_iter().next()
+    }
+
+    async fn resolve_default_sound() -> Option<String> {
+        if let Ok(guard) = LAST_KNOWN_STATE.read() {
+            if let Some(v) = guard.as_ref().and_then(|s| s.sound_effects.first()).cloned() {
+                return Some(v);
+            }
+        }
+        let st = Self::get_state().await;
+        st.sound_effects.into_iter().next()
+    }
+
+    async fn resolve_default_vibe_id() -> Option<String> {
+        if let Ok(guard) = LAST_KNOWN_STATE.read() {
+            if let Some(v) = guard.as_ref().and_then(|s| s.vibes.first()).map(|x| x.id.clone()) {
+                return Some(v);
+            }
+        }
+        let st = Self::get_state().await;
+        st.vibes.into_iter().next().map(|v| v.id)
     }
 
     fn cache_state(state: &TikTokStudioState) {
@@ -233,6 +396,9 @@ impl TikTokLiveStudioPlugin {
         }
         if let Ok(mut guard) = LAST_ACTIVE_SCENE.write() {
             *guard = state.active_scene.clone();
+        }
+        if let Ok(mut guard) = LAST_KNOWN_STATE.write() {
+            *guard = Some(state.clone());
         }
     }
 
@@ -243,6 +409,22 @@ impl TikTokLiveStudioPlugin {
             }
         }
         false
+    }
+
+    fn is_valid_scene_within_tiktok_debounce(scene_name: &str) -> bool {
+        let within_window = LAST_SCENE_SWITCH_AT
+            .read()
+            .ok()
+            .and_then(|g| *g)
+            .is_some_and(|t| t.elapsed() <= Duration::from_millis(1600));
+        if !within_window {
+            return false;
+        }
+        LAST_KNOWN_SCENES
+            .read()
+            .ok()
+            .map(|scenes| scenes.iter().any(|s| s.name.eq_ignore_ascii_case(scene_name.trim())))
+            .unwrap_or(false)
     }
 
     fn resolve_source_id_from_cache(scene_name: &str, source_key: &str) -> Option<String> {
@@ -273,10 +455,128 @@ impl TikTokLiveStudioPlugin {
 
     /// Mapea el `action_value` de StreamDock Pro al `action_id` y `settings` de TikTok LIVE Studio.
     pub fn resolve_action_mapping(raw: &str) -> (String, Value) {
+        let (id, settings, _) = Self::resolve_action_request(raw);
+        (id, settings)
+    }
+
+    /// Mapea `action_value` a `(action_id, settings, mutation_value)` soportando todos los controles de v1.41.2.
+    pub fn resolve_action_request(raw: &str) -> (String, Value, Option<i32>) {
         let trimmed = raw.trim();
 
         if let Some(raw_id) = trimmed.strip_prefix("RAW:") {
-            return (raw_id.trim().to_string(), json!({}));
+            return (raw_id.trim().to_string(), json!({}), None);
+        }
+
+        // Control individual de volumen/mute de fuente de audio (com.tiktok.livestudio.audiocontrol)
+        if let Some(rest) = trimmed.strip_prefix("AUDIO_VOL:") {
+            let mut parts = rest.split('|');
+            let audio_id = parts.next().unwrap_or("").trim();
+            let vol = parts
+                .next()
+                .and_then(|v| v.trim().parse::<i32>().ok())
+                .unwrap_or(50)
+                .clamp(0, 100);
+            return (
+                "com.tiktok.livestudio.audiocontrol".to_string(),
+                json!({ "currentAudioId": audio_id }),
+                Some(vol),
+            );
+        }
+        if let Some(rest) = trimmed.strip_prefix("AUDIO_MUTE:") {
+            let audio_id = rest.split('|').next().unwrap_or("").trim();
+            return (
+                "com.tiktok.livestudio.audiocontrol".to_string(),
+                json!({ "currentAudioId": audio_id }),
+                None,
+            );
+        }
+
+        // Control individual de volumen/mute de micrófono (com.tiktok.livestudio.miccontrol)
+        if let Some(rest) = trimmed.strip_prefix("MIC_VOL:") {
+            let mut parts = rest.split('|');
+            let mic_id = parts.next().unwrap_or("").trim();
+            let vol = parts
+                .next()
+                .and_then(|v| v.trim().parse::<i32>().ok())
+                .unwrap_or(80)
+                .clamp(0, 100);
+            return (
+                "com.tiktok.livestudio.miccontrol".to_string(),
+                json!({ "currentMicId": mic_id }),
+                Some(vol),
+            );
+        }
+        if let Some(rest) = trimmed.strip_prefix("MIC_MUTE:") {
+            let mic_id = rest.split('|').next().unwrap_or("").trim();
+            return (
+                "com.tiktok.livestudio.miccontrol".to_string(),
+                json!({ "currentMicId": mic_id }),
+                None,
+            );
+        }
+
+        // Soundboard nativo de TikTok LIVE Studio (com.tiktok.livestudio.soundeffect)
+        if let Some(sound_name) = trimmed.strip_prefix("SOUND_EFFECT:") {
+            return (
+                "com.tiktok.livestudio.soundeffect".to_string(),
+                json!({ "currentSound": sound_name.trim() }),
+                None,
+            );
+        }
+
+        // Vibe trigger específico (com.tiktok.livestudio.vibe)
+        if let Some(rest) = trimmed.strip_prefix("VIBE:") {
+            let vibe_id = rest.split('|').next().unwrap_or("").trim();
+            return (
+                "com.tiktok.livestudio.vibe".to_string(),
+                json!({ "currentVibeId": vibe_id }),
+                None,
+            );
+        }
+
+        // Encuesta / Votación por tipo (com.tiktok.livestudio.vote)
+        if let Some(vote_type) = trimmed.strip_prefix("VOTE:") {
+            return (
+                "com.tiktok.livestudio.vote".to_string(),
+                json!({ "voteType": vote_type.trim() }),
+                None,
+            );
+        }
+
+        // Efecto de cámara específico (com.tiktok.livestudio.cameraeffects)
+        // Formato: CAMERA_EFFECT:<cameraSource>|<cameraEffectType>|<cameraEffectId>[|<label>]
+        if let Some(rest) = trimmed.strip_prefix("CAMERA_EFFECT:") {
+            let mut parts = rest.split('|');
+            let cam_src = parts.next().unwrap_or("default").trim();
+            let eff_type = parts.next().unwrap_or("").trim();
+            let eff_id = parts.next().unwrap_or("").trim();
+            return (
+                "com.tiktok.livestudio.cameraeffects".to_string(),
+                json!({
+                    "cameraSource": if cam_src.is_empty() { "default" } else { cam_src },
+                    "cameraEffectType": eff_type,
+                    "cameraEffectId": eff_id
+                }),
+                None,
+            );
+        }
+
+        // Filtro / Plantilla / EQ / Reverberación de audio (com.tiktok.livestudio.audiofilter)
+        // Formato: AUDIO_FILTER:<deviceId>|<filterType>|<presetName>
+        if let Some(rest) = trimmed.strip_prefix("AUDIO_FILTER:") {
+            let mut parts = rest.split('|');
+            let dev_id = parts.next().unwrap_or("").trim();
+            let filter_type = parts.next().unwrap_or("").trim();
+            let preset = parts.next().unwrap_or("").trim();
+            return (
+                "com.tiktok.livestudio.audiofilter".to_string(),
+                json!({
+                    "audioFilterDevice": dev_id,
+                    "audioFilterType": filter_type,
+                    "audioFilterSelect": preset
+                }),
+                None,
+            );
         }
 
         if let Some(rest) = trimmed.strip_prefix("SOURCE_TOGGLE:") {
@@ -286,6 +586,7 @@ impl TikTokLiveStudioPlugin {
             return (
                 "com.tiktok.livestudio.source".to_string(),
                 json!({ "scene": scene, "source": source }),
+                None,
             );
         }
 
@@ -293,11 +594,12 @@ impl TikTokLiveStudioPlugin {
             return (
                 "com.tiktok.livestudio.scene".to_string(),
                 json!({ "scene": scene_name.trim() }),
+                None,
             );
         }
 
         let upper = trimmed.to_ascii_uppercase();
-        match upper.as_str() {
+        let (id, settings) = match upper.as_str() {
             "LIVE_START_END" | "START_LIVE" | "STOP_LIVE" | "TOGGLE_LIVE" | "START_STREAM" => {
                 ("com.tiktok.livestudio.livestartend".to_string(), json!({}))
             }
@@ -329,17 +631,18 @@ impl TikTokLiveStudioPlugin {
             "PROMOTE" => ("com.tiktok.livestudio.promote".to_string(), json!({})),
             "VIEWER_WISHES" | "VIEWERWISHES" => ("com.tiktok.livestudio.viewerwishes".to_string(), json!({})),
             "SOUND_EFFECT" | "SOUNDEFFECT" => ("com.tiktok.livestudio.soundeffect".to_string(), json!({})),
-            "AUDIO_FILTER" | "AUDIOFILTER" => ("com.tiktok.livestudio.audiofilter".to_string(), json!({})),
+            // En TikTok LIVE Studio 1.41+, filter/equalizer/reverberation están unificados en audiofilter
+            "AUDIO_FILTER" | "AUDIOFILTER" | "FILTER" | "EQUALIZER" | "REVERBERATION" => {
+                ("com.tiktok.livestudio.audiofilter".to_string(), json!({}))
+            }
             "CAMERA_EFFECTS" | "CAMERAEFFECTS" => ("com.tiktok.livestudio.cameraeffects".to_string(), json!({})),
-            "FILTER" => ("com.tiktok.livestudio.filter".to_string(), json!({})),
-            "EQUALIZER" => ("com.tiktok.livestudio.equalizer".to_string(), json!({})),
-            "REVERBERATION" => ("com.tiktok.livestudio.reverberation".to_string(), json!({})),
             "VIBE" => ("com.tiktok.livestudio.vibe".to_string(), json!({})),
             _ => (
                 "com.tiktok.livestudio.scene".to_string(),
                 json!({ "scene": trimmed }),
             ),
-        }
+        };
+        (id, settings, None)
     }
 
     async fn discover_runtime_ports() -> (bool, Vec<u16>) {
@@ -574,10 +877,52 @@ if ($pids.Count -gt 0) {
         Ok(stream)
     }
 
+    /// Vacía de forma cancel-safe cualquier trama WebSocket ya encolada en el buffer TCP
+    /// (por ejemplo, `sync_settings` antiguos enviados por suscripción) antes de pedir un estado nuevo.
+    async fn drain_queued_frames(
+        stream: &mut TcpStream,
+        port: u16,
+        wait_window: Duration,
+    ) -> Result<Option<TikTokStudioState>, String> {
+        let mut latest_state: Option<TikTokStudioState> = None;
+        for _ in 0..24 {
+            let mut peek_buf = [0u8; 1];
+            match timeout(wait_window, stream.peek(&mut peek_buf)).await {
+                Ok(Ok(0)) => return Err("TikTok LIVE Studio cerró la conexión".to_string()),
+                Ok(Ok(_)) => {
+                    let text = Self::read_ws_text_frame(stream, Duration::from_millis(800)).await?;
+                    if text == "2" {
+                        let _ = Self::write_ws_frame(stream, 0x01, b"3").await;
+                        continue;
+                    }
+                    if text == "1" || text.starts_with("41") {
+                        return Err("TikTok LIVE Studio cerró la sesión Socket.IO".to_string());
+                    }
+                    if let Some((event_name, payload_opt)) = Self::parse_socketio_event(&text) {
+                        if event_name == EVENT_SYNC_SETTINGS {
+                            if let Some(payload) = payload_opt {
+                                if let Ok(st) = Self::parse_sync_settings_payload(&payload, port) {
+                                    Self::cache_state(&st);
+                                    latest_state = Some(st);
+                                }
+                            }
+                        }
+                    }
+                }
+                Ok(Err(e)) => return Err(format!("error leyendo socket TikTok: {e}")),
+                Err(_) => break,
+            }
+        }
+        Ok(latest_state)
+    }
+
     async fn request_sync_settings(
         stream: &mut TcpStream,
         port: u16,
     ) -> Result<TikTokStudioState, String> {
+        // Descartar tramas `sync_settings` antiguas que quedaron en el buffer TCP tras acciones previas
+        let _ = Self::drain_queued_frames(stream, port, Duration::from_millis(8)).await?;
+
         let sync_pkt = format!("42{}", json!([EVENT_SYNC_SETTINGS]));
         Self::write_ws_frame(stream, 0x01, sync_pkt.as_bytes()).await?;
 
@@ -596,7 +941,13 @@ if ($pids.Count -gt 0) {
                 if event_name == EVENT_SYNC_SETTINGS {
                     let payload = payload_opt
                         .ok_or_else(|| "sync_settings llegó sin payload".to_string())?;
-                    return Self::parse_sync_settings_payload(&payload, port);
+                    let fresh = Self::parse_sync_settings_payload(&payload, port)?;
+                    // Si llegó otro sync_settings inmediatamente detrás, quedarse con el más reciente
+                    let newer = Self::drain_queued_frames(stream, port, Duration::from_millis(12))
+                        .await
+                        .ok()
+                        .flatten();
+                    return Ok(newer.unwrap_or(fresh));
                 }
             }
         }
@@ -608,16 +959,22 @@ if ($pids.Count -gt 0) {
         port: u16,
         action_id: &str,
         settings: &Value,
+        mutation_value: Option<i32>,
     ) -> Result<(), String> {
         let context = next_context_id();
         let expected_event = format!("{ACTION_RESULT_PREFIX}{context}");
 
+        let mut payload_obj = json!({
+            "settings": settings
+        });
+        if let Some(mv) = mutation_value {
+            payload_obj["mutationValue"] = json!(mv);
+        }
+
         let envelope_str = json!({
             "action": action_id,
             "context": context,
-            "payload": {
-                "settings": settings
-            }
+            "payload": payload_obj
         })
         .to_string();
 
@@ -648,13 +1005,7 @@ if ($pids.Count -gt 0) {
                     let code = Self::extract_result_code(payload_opt.as_ref());
                     return match code {
                         Some(0) => {
-                            if action_id == "com.tiktok.livestudio.scene" {
-                                if let Some(sc) = settings.get("scene").and_then(|v| v.as_str()) {
-                                    if let Ok(mut guard) = LAST_ACTIVE_SCENE.write() {
-                                        *guard = Some(sc.to_string());
-                                    }
-                                }
-                            }
+                            Self::apply_optimistic_update(port, action_id, settings, mutation_value);
                             Ok(())
                         }
                         Some(-1)
@@ -662,9 +1013,14 @@ if ($pids.Count -gt 0) {
                                 && settings
                                     .get("scene")
                                     .and_then(|v| v.as_str())
-                                    .is_some_and(Self::is_already_active_scene) =>
+                                    .is_some_and(|sc| {
+                                        Self::is_already_active_scene(sc)
+                                            || Self::is_valid_scene_within_tiktok_debounce(sc)
+                                    }) =>
                         {
-                            // TikTok LIVE Studio devuelve code=-1 cuando la escena solicitada ya es la activa.
+                            // TikTok LIVE Studio devuelve code=-1 si la escena ya está activa
+                            // o si se vuelve a la escena anterior antes de que venza su debounce interno de 1000ms.
+                            Self::apply_optimistic_update(port, action_id, settings, mutation_value);
                             Ok(())
                         }
                         Some(other) => Err(format!(
@@ -679,6 +1035,147 @@ if ($pids.Count -gt 0) {
         }
 
         Err(format!("Timeout esperando respuesta de TikTok LIVE Studio para '{action_id}'"))
+    }
+
+    /// Actualiza de forma optimista `LAST_KNOWN_STATE` justo cuando TikTok LIVE Studio confirma
+    /// `code == 0`, evitando el retraso de 1000ms del debounce interno `listenChange` de TikTok.
+    fn apply_optimistic_update(
+        port: u16,
+        action_id: &str,
+        settings: &Value,
+        mutation_value: Option<i32>,
+    ) {
+        if action_id == "com.tiktok.livestudio.scene" {
+            if let Some(sc) = settings.get("scene").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                if let Ok(mut guard) = LAST_ACTIVE_SCENE.write() {
+                    *guard = Some(sc.to_string());
+                }
+                if let Ok(mut ts_guard) = LAST_SCENE_SWITCH_AT.write() {
+                    *ts_guard = Some(Instant::now());
+                }
+            }
+        }
+
+        if let Ok(mut st_guard) = LAST_KNOWN_STATE.write() {
+            let st = st_guard.get_or_insert_with(|| TikTokStudioState {
+                running: true,
+                connected: true,
+                endpoint: Some(format!("ws://127.0.0.1:{port}")),
+                active_scene: None,
+                audio_muted: false,
+                mic_muted: false,
+                recording: false,
+                stream_status: 0,
+                scenes: LAST_KNOWN_SCENES.read().ok().map(|g| g.clone()).unwrap_or_default(),
+                audio_list: Vec::new(),
+                mic_list: Vec::new(),
+                sound_effects: Vec::new(),
+                current_sound: None,
+                vibes: Vec::new(),
+                playing_vibe: None,
+                vote_types: Vec::new(),
+                camera_sources: Vec::new(),
+                camera_effect_categories: Vec::new(),
+                audio_filters: TikTokAudioFiltersState::default(),
+                highlight_able: false,
+                live_replay_able: false,
+                viewer_wishes_ongoing: false,
+                error: None,
+            });
+            st.running = true;
+            st.connected = true;
+
+            match action_id {
+                "com.tiktok.livestudio.scene" => {
+                    if let Some(sc) = settings.get("scene").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                        st.active_scene = Some(sc.to_string());
+                    }
+                }
+                "com.tiktok.livestudio.source" => {
+                    let scene_name = settings.get("scene").and_then(|v| v.as_str()).unwrap_or("");
+                    let src_val = settings.get("source").and_then(|v| v.as_str()).unwrap_or("");
+                    if let Some(sc) = st.scenes.iter_mut().find(|s| s.name.eq_ignore_ascii_case(scene_name)) {
+                        if let Some(src) = sc.sources.iter_mut().find(|x| x.value == src_val) {
+                            src.visible = !src.visible;
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.mic" => {
+                    st.mic_muted = !st.mic_muted;
+                }
+                "com.tiktok.livestudio.audio" => {
+                    st.audio_muted = !st.audio_muted;
+                }
+                "com.tiktok.livestudio.miccontrol" => {
+                    if let Some(id) = settings.get("currentMicId").and_then(|v| v.as_str()) {
+                        if let Some(ch) = st.mic_list.iter_mut().find(|c| c.id == id) {
+                            if let Some(vol) = mutation_value {
+                                ch.volume = vol.clamp(0, 100);
+                            } else {
+                                ch.is_mute = !ch.is_mute;
+                            }
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.audiocontrol" => {
+                    if let Some(id) = settings.get("currentAudioId").and_then(|v| v.as_str()) {
+                        if let Some(ch) = st.audio_list.iter_mut().find(|c| c.id == id) {
+                            if let Some(vol) = mutation_value {
+                                ch.volume = vol.clamp(0, 100);
+                            } else {
+                                ch.is_mute = !ch.is_mute;
+                            }
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.soundeffect" => {
+                    if let Some(snd) = settings.get("currentSound").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                        st.current_sound = Some(snd.to_string());
+                    }
+                }
+                "com.tiktok.livestudio.vibe" => {
+                    if let Some(vid) = settings.get("currentVibeId").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                        if st.playing_vibe.as_deref() == Some(vid) {
+                            st.playing_vibe = None;
+                        } else {
+                            st.playing_vibe = Some(vid.to_string());
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.cameraeffects" => {
+                    let cam_val = settings.get("cameraSource").and_then(|v| v.as_str()).unwrap_or("");
+                    let eff_id = settings.get("cameraEffectId").and_then(|v| v.as_str()).unwrap_or("");
+                    if let Some(cam) = st.camera_sources.iter_mut().find(|c| c.value == cam_val) {
+                        if cam.effect_id.as_deref() == Some(eff_id) {
+                            cam.effect_id = None;
+                        } else {
+                            cam.effect_id = Some(eff_id.to_string());
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.audiofilter" => {
+                    let dev = settings.get("audioFilterDevice").and_then(|v| v.as_str()).unwrap_or("");
+                    let ftype = settings.get("audioFilterType").and_then(|v| v.as_str()).unwrap_or("");
+                    let preset = settings.get("audioFilterSelect").and_then(|v| v.as_str()).unwrap_or("");
+                    if !dev.is_empty() && !ftype.is_empty() && !preset.is_empty() {
+                        let entry = st
+                            .audio_filters
+                            .active_by_device
+                            .entry(dev.to_string())
+                            .or_default();
+                        if entry.get(ftype).map(|s| s.as_str()) == Some(preset) {
+                            entry.remove(ftype);
+                        } else {
+                            entry.insert(ftype.to_string(), preset.to_string());
+                        }
+                    }
+                }
+                "com.tiktok.livestudio.recording" => {
+                    st.recording = !st.recording;
+                }
+                _ => {}
+            }
+        }
     }
 
     pub fn parse_socketio_event(packet: &str) -> Option<(String, Option<Value>)> {
@@ -760,6 +1257,226 @@ if ($pids.Count -gt 0) {
             }
         }
 
+        // 1. Canales de audio individuales (audio_control.audioList)
+        let mut audio_list = Vec::new();
+        if let Some(arr) = obj
+            .get("audio_control")
+            .and_then(|v| v.get("audioList"))
+            .and_then(|v| v.as_array())
+        {
+            for item in arr {
+                let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                let name = item
+                    .get("customName")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| item.get("name").and_then(|v| v.as_str()))
+                    .unwrap_or(&id)
+                    .trim()
+                    .to_string();
+                let volume = item.get("volume").and_then(|v| v.as_f64()).unwrap_or(100.0).round() as i32;
+                let is_mute = item.get("isMute").and_then(|v| v.as_bool()).unwrap_or(false);
+                let audio_type = item.get("audioType").and_then(|v| v.as_i64()).unwrap_or(1) as i32;
+                audio_list.push(TikTokAudioChannel {
+                    id,
+                    name,
+                    volume: volume.clamp(0, 100),
+                    is_mute,
+                    audio_type,
+                });
+            }
+        }
+
+        // 2. Micrófonos individuales (mic_control.micList)
+        let mut mic_list = Vec::new();
+        if let Some(arr) = obj
+            .get("mic_control")
+            .and_then(|v| v.get("micList"))
+            .and_then(|v| v.as_array())
+        {
+            for item in arr {
+                let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                let name = item
+                    .get("customName")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| item.get("name").and_then(|v| v.as_str()))
+                    .unwrap_or(&id)
+                    .trim()
+                    .to_string();
+                let volume = item.get("volume").and_then(|v| v.as_f64()).unwrap_or(100.0).round() as i32;
+                let is_mute = item.get("isMute").and_then(|v| v.as_bool()).unwrap_or(false);
+                mic_list.push(TikTokAudioChannel {
+                    id,
+                    name,
+                    volume: volume.clamp(0, 100),
+                    is_mute,
+                    audio_type: 0,
+                });
+            }
+        }
+
+        // 3. Soundboard nativo (sound_effect.sound_Info + currentsound)
+        let mut sound_effects = Vec::new();
+        let current_sound = obj
+            .get("sound_effect")
+            .and_then(|v| v.get("currentsound"))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.to_string());
+        if let Some(arr) = obj
+            .get("sound_effect")
+            .and_then(|v| v.get("sound_Info"))
+            .and_then(|v| v.as_array())
+        {
+            for s in arr {
+                if let Some(name) = s.as_str().map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                    sound_effects.push(name.to_string());
+                }
+            }
+        }
+
+        // 4. Vibes (vibeList + playingVibe)
+        let mut vibes = Vec::new();
+        let playing_vibe = obj
+            .get("playingVibe")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.to_string());
+        if let Some(arr) = obj.get("vibeList").and_then(|v| v.as_array()) {
+            for item in arr {
+                let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if !id.is_empty() && !name.is_empty() {
+                    vibes.push(TikTokVibeItem { id, name });
+                }
+            }
+        }
+
+        // 5. Tipos de encuesta (voteTypes)
+        let mut vote_types = Vec::new();
+        if let Some(arr) = obj.get("voteTypes").and_then(|v| v.as_array()) {
+            for item in arr {
+                if let Some(vt) = item.as_str().map(|x| x.trim()).filter(|x| !x.is_empty()) {
+                    vote_types.push(vt.to_string());
+                }
+            }
+        }
+
+        // 6. Efectos de cámara (camera_effect.sourceList + effectList)
+        let mut camera_sources = Vec::new();
+        let mut camera_effect_categories = Vec::new();
+        if let Some(cam_obj) = obj.get("camera_effect") {
+            if let Some(src_arr) = cam_obj.get("sourceList").and_then(|v| v.as_array()) {
+                for src in src_arr {
+                    let label = src.get("label").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let value = src.get("value").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    if !label.is_empty() && !value.is_empty() {
+                        camera_sources.push(TikTokCameraSource {
+                            label,
+                            value,
+                            is_default: src.get("isDefault").and_then(|v| v.as_bool()).unwrap_or(false),
+                            effect_id: src
+                                .get("effectId")
+                                .and_then(|v| v.as_str())
+                                .filter(|s| !s.is_empty())
+                                .map(|s| s.to_string()),
+                        });
+                    }
+                }
+            }
+            if let Some(cat_arr) = cam_obj.get("effectList").and_then(|v| v.as_array()) {
+                for cat in cat_arr {
+                    let key = cat.get("key").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let name = cat.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    if name.is_empty() {
+                        continue;
+                    }
+                    let mut effects = Vec::new();
+                    if let Some(eff_arr) = cat.get("effects").and_then(|v| v.as_array()) {
+                        for ef in eff_arr {
+                            let label = ef.get("label").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                            let value = ef.get("value").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                            if !label.is_empty() && !value.is_empty() {
+                                effects.push(TikTokCameraEffectOption { label, value });
+                            }
+                        }
+                    }
+                    if !effects.is_empty() {
+                        camera_effect_categories.push(TikTokCameraEffectCategory { key, name, effects });
+                    }
+                }
+            }
+        }
+
+        // 7. Filtros de audio: Plantillas, Ecualizador y Reverberación (audio_filter)
+        let mut audio_filters = TikTokAudioFiltersState::default();
+        if let Some(af_obj) = obj.get("audio_filter") {
+            if let Some(dev_arr) = af_obj.get("deviceList").and_then(|v| v.as_array()) {
+                for dev in dev_arr {
+                    let label = dev.get("label").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    let value = dev.get("value").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                    if !label.is_empty() && !value.is_empty() {
+                        audio_filters.devices.push(TikTokAudioFilterDevice { label, value });
+                    }
+                }
+            }
+            if let Some(type_arr) = af_obj.get("typeList").and_then(|v| v.as_array()) {
+                let filter_map = af_obj.get("filterList").and_then(|v| v.as_object());
+                for t_val in type_arr {
+                    let cat_name = t_val.as_str().unwrap_or("").trim().to_string();
+                    if cat_name.is_empty() {
+                        continue;
+                    }
+                    let presets = filter_map
+                        .and_then(|m| m.get(&cat_name))
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                                .filter(|s| !s.is_empty())
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+                    if !presets.is_empty() {
+                        audio_filters.categories.push(TikTokAudioFilterCategory {
+                            name: cat_name,
+                            presets,
+                        });
+                    }
+                }
+            }
+            if let Some(en_map) = af_obj.get("enableTypes").and_then(|v| v.as_object()) {
+                for (dev_id, cats_val) in en_map {
+                    if let Some(cats_obj) = cats_val.as_object() {
+                        let mut active_cats = HashMap::new();
+                        for (cat_name, preset_val) in cats_obj {
+                            if let Some(preset_str) = preset_val.as_str().filter(|s| !s.trim().is_empty()) {
+                                active_cats.insert(cat_name.clone(), preset_str.to_string());
+                            }
+                        }
+                        if !active_cats.is_empty() {
+                            audio_filters.active_by_device.insert(dev_id.clone(), active_cats);
+                        }
+                    }
+                }
+            }
+        }
+
+        // 8. Indicadores en vivo adicionales
+        let highlight_able = obj.get("highlight_able").and_then(|v| v.as_bool()).unwrap_or(false);
+        let live_replay_able = obj.get("live_replay_able").and_then(|v| v.as_bool()).unwrap_or(false);
+        let viewer_wishes_ongoing = obj
+            .get("viewerWishesOngoing")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+
         Ok(TikTokStudioState {
             running: true,
             connected: true,
@@ -770,6 +1487,19 @@ if ($pids.Count -gt 0) {
             recording,
             stream_status,
             scenes,
+            audio_list,
+            mic_list,
+            sound_effects,
+            current_sound,
+            vibes,
+            playing_vibe,
+            vote_types,
+            camera_sources,
+            camera_effect_categories,
+            audio_filters,
+            highlight_able,
+            live_replay_able,
+            viewer_wishes_ongoing,
             error: None,
         })
     }
@@ -975,5 +1705,104 @@ mod tests {
 
         let (id, _) = TikTokLiveStudioPlugin::resolve_action_mapping("CO_HOST");
         assert_eq!(id, "com.tiktok.livestudio.cohost");
+
+        let (id, settings, mv) = TikTokLiveStudioPlugin::resolve_action_request("AUDIO_VOL:out-1|73");
+        assert_eq!(id, "com.tiktok.livestudio.audiocontrol");
+        assert_eq!(settings["currentAudioId"], "out-1");
+        assert_eq!(mv, Some(73));
+
+        let (id, settings, mv) = TikTokLiveStudioPlugin::resolve_action_request("MIC_MUTE:mic-1|Shure");
+        assert_eq!(id, "com.tiktok.livestudio.miccontrol");
+        assert_eq!(settings["currentMicId"], "mic-1");
+        assert_eq!(mv, None);
+
+        let (id, settings, mv) = TikTokLiveStudioPlugin::resolve_action_request("MIC_VOL:mic-1|120");
+        assert_eq!(id, "com.tiktok.livestudio.miccontrol");
+        assert_eq!(settings["currentMicId"], "mic-1");
+        assert_eq!(mv, Some(100));
+
+        let (id, settings, _) = TikTokLiveStudioPlugin::resolve_action_request("SOUND_EFFECT:Aplausos");
+        assert_eq!(id, "com.tiktok.livestudio.soundeffect");
+        assert_eq!(settings["currentSound"], "Aplausos");
+
+        let (id, settings, _) = TikTokLiveStudioPlugin::resolve_action_request("VIBE:vibe-42|Fiesta");
+        assert_eq!(id, "com.tiktok.livestudio.vibe");
+        assert_eq!(settings["currentVibeId"], "vibe-42");
+
+        let (id, settings, _) = TikTokLiveStudioPlugin::resolve_action_request("VOTE:Encuesta rápida");
+        assert_eq!(id, "com.tiktok.livestudio.vote");
+        assert_eq!(settings["voteType"], "Encuesta rápida");
+
+        let (id, settings, _) = TikTokLiveStudioPlugin::resolve_action_request(
+            "CAMERA_EFFECT:default|Favoritos|eff-999|Fondo Blur",
+        );
+        assert_eq!(id, "com.tiktok.livestudio.cameraeffects");
+        assert_eq!(settings["cameraSource"], "default");
+        assert_eq!(settings["cameraEffectType"], "Favoritos");
+        assert_eq!(settings["cameraEffectId"], "eff-999");
+
+        let (id, settings, _) = TikTokLiveStudioPlugin::resolve_action_request(
+            "AUDIO_FILTER:mic-1|Ecualizador|Voz clara",
+        );
+        assert_eq!(id, "com.tiktok.livestudio.audiofilter");
+        assert_eq!(settings["audioFilterDevice"], "mic-1");
+        assert_eq!(settings["audioFilterType"], "Ecualizador");
+        assert_eq!(settings["audioFilterSelect"], "Voz clara");
+    }
+
+    #[test]
+    fn parses_full_v141_sync_settings_payload() {
+        let raw = Value::String(
+            r#"{
+                "audio_mute": false,
+                "mic_mute": false,
+                "scene": "Main",
+                "recording": false,
+                "stream_status": 2,
+                "highlight_able": true,
+                "live_replay_able": true,
+                "viewerWishesOngoing": true,
+                "playingVibe": "vb-1",
+                "vibeList": [{"id": "vb-1", "name": "Hype"}],
+                "voteTypes": ["Quick Poll", "Gift Poll"],
+                "sound_effect": {"currentsound": "Clap", "sound_Info": ["Clap", "Laugh"]},
+                "audio_control": {"audioList": [{"id": "a1", "name": "Desktop", "volume": 80, "isMute": false, "audioType": 1}]},
+                "mic_control": {"micList": [{"id": "m1", "customName": "Blue Yeti", "volume": 65, "isMute": true}]},
+                "camera_effect": {
+                    "sourceList": [{"label": "Default", "value": "default", "isDefault": true, "effectId": "ef-1"}],
+                    "effectList": [{"key": "fav", "name": "Favorites", "effects": [{"label": "Blur", "value": "ef-1"}]}]
+                },
+                "audio_filter": {
+                    "deviceList": [{"label": "Blue Yeti", "value": "m1"}],
+                    "typeList": ["Equalizer"],
+                    "filterList": {"Equalizer": ["Podcast", "Studio"]},
+                    "enableTypes": {"m1": {"Equalizer": "Podcast"}}
+                },
+                "scene_list": []
+            }"#
+            .to_string(),
+        );
+
+        let st = TikTokLiveStudioPlugin::parse_sync_settings_payload(&raw, 28189).expect("parsed");
+        assert!(st.highlight_able);
+        assert!(st.live_replay_able);
+        assert!(st.viewer_wishes_ongoing);
+        assert_eq!(st.playing_vibe.as_deref(), Some("vb-1"));
+        assert_eq!(st.vibes.len(), 1);
+        assert_eq!(st.vote_types, vec!["Quick Poll", "Gift Poll"]);
+        assert_eq!(st.sound_effects, vec!["Clap", "Laugh"]);
+        assert_eq!(st.current_sound.as_deref(), Some("Clap"));
+        assert_eq!(st.audio_list.len(), 1);
+        assert_eq!(st.audio_list[0].volume, 80);
+        assert_eq!(st.mic_list.len(), 1);
+        assert_eq!(st.mic_list[0].name, "Blue Yeti");
+        assert!(st.mic_list[0].is_mute);
+        assert_eq!(st.camera_sources.len(), 1);
+        assert_eq!(st.camera_effect_categories.len(), 1);
+        assert_eq!(st.audio_filters.devices.len(), 1);
+        assert_eq!(
+            st.audio_filters.active_by_device["m1"]["Equalizer"],
+            "Podcast"
+        );
     }
 }

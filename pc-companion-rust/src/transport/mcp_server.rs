@@ -1,12 +1,14 @@
 use axum::{
-    extract::State,
+    extract::{ConnectInfo, State},
     http::StatusCode,
     response::IntoResponse,
     Json,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::net::SocketAddr;
 use std::sync::Arc;
+use tracing::warn;
 
 use crate::engines::action_engine::ActionEngine;
 use crate::engines::workspace_engine::Button;
@@ -17,6 +19,7 @@ use crate::transport::ws_server::ServerState;
 
 #[derive(Debug, Deserialize)]
 pub struct JsonRpcRequest {
+    #[allow(dead_code)]
     pub jsonrpc: Option<String>,
     pub id: Option<Value>,
     pub method: String,
@@ -33,20 +36,57 @@ pub struct JsonRpcResponse {
     pub error: Option<Value>,
 }
 
-pub async fn mcp_info_handler() -> impl IntoResponse {
-    Json(json!({
-        "name": "Stream Dock Pro Local MCP Server",
-        "protocol": "MCP JSON-RPC 2.0 (Streamable HTTP)",
-        "endpoint": "/mcp",
-        "version": env!("CARGO_PKG_VERSION"),
-        "tools_count": mcp_tools_schema().len()
-    }))
+fn is_mcp_peer_allowed(peer_addr: SocketAddr) -> bool {
+    if peer_addr.ip().is_loopback() {
+        return true;
+    }
+    std::env::var("STREAMDOCK_MCP_ALLOW_LAN")
+        .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
+        .unwrap_or(false)
+}
+
+pub async fn mcp_info_handler(ConnectInfo(peer_addr): ConnectInfo<SocketAddr>) -> impl IntoResponse {
+    if !is_mcp_peer_allowed(peer_addr) {
+        warn!("Blocked remote LAN access to GET /mcp from {peer_addr}");
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": "MCP endpoint is restricted to localhost (127.0.0.1 / ::1)"
+            })),
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "name": "Stream Dock Pro Local MCP Server",
+            "protocol": "MCP JSON-RPC 2.0 (Streamable HTTP)",
+            "endpoint": "/mcp",
+            "version": env!("CARGO_PKG_VERSION"),
+            "tools_count": mcp_tools_schema().len()
+        })),
+    )
 }
 
 pub async fn mcp_handler(
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     State(state): State<Arc<ServerState>>,
     Json(req): Json<JsonRpcRequest>,
 ) -> impl IntoResponse {
+    if !is_mcp_peer_allowed(peer_addr) {
+        warn!("Blocked remote LAN access to POST /mcp from {peer_addr}");
+        return (
+            StatusCode::FORBIDDEN,
+            Json(JsonRpcResponse {
+                jsonrpc: "2.0",
+                id: req.id.unwrap_or(Value::Null),
+                result: None,
+                error: Some(json!({
+                    "code": -32001,
+                    "message": "Forbidden: MCP endpoint is restricted to localhost"
+                })),
+            }),
+        );
+    }
     let id = req.id.clone().unwrap_or(Value::Null);
     let response = match req.method.as_str() {
         "initialize" => JsonRpcResponse {
@@ -298,6 +338,15 @@ async fn execute_mcp_tool(
                     live_widget: None,
                     folder_auto_return_sec: 0,
                     macro_steps: Vec::new(),
+                    widget_kind: "button".to_string(),
+                    dial_min: 0,
+                    dial_max: 100,
+                    dial_step: 5,
+                    dial_value: 50,
+                    dial_unit: "%".to_string(),
+                    dial_target: String::new(),
+                    dial_press_action_type: None,
+                    dial_press_action_value: None,
                 });
                 ctx.workspace.version += 1;
                 ctx.workspace.clone()
@@ -359,5 +408,15 @@ mod tests {
         assert!(names.contains(&"trigger_action"));
         assert!(names.contains(&"get_audio_mixer"));
         assert!(names.contains(&"cycle_audio_output"));
+    }
+
+    #[test]
+    fn restricts_mcp_to_loopback_by_default() {
+        let local_v4: SocketAddr = "127.0.0.1:54321".parse().unwrap();
+        let local_v6: SocketAddr = "[::1]:54321".parse().unwrap();
+        let lan_ip: SocketAddr = "192.168.1.50:54321".parse().unwrap();
+        assert!(is_mcp_peer_allowed(local_v4));
+        assert!(is_mcp_peer_allowed(local_v6));
+        assert!(!is_mcp_peer_allowed(lan_ip));
     }
 }

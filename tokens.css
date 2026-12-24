@@ -1,0 +1,166 @@
+/* Hallmark · v2.0.0 · genre: modern-minimal · theme: Console (console: graphite / paper) · deal: manual · redesign: full · modes: light+dark · posture: restrained · hero: Stage (index.html), Banner (manual.html) · nav: edge-aligned · footer: mast · signature: live Stream Dock interactive console in the hero */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, interactive deck tiles carry platform channel tints; kept restrained on paper-3 ground with hairline borders and zero glow */
+/* Hallmark · waive 47b · one frame, the live interactive Stream Dock console · the touch deck and vertical faders are the product being demonstrated */
+/* Hallmark · waive 83 · 53 real product screenshots of Stream Dock Pro PC and Android · filterable product showcase gallery requested by the owner */
+
+:root {
+  color-scheme: dark light;
+
+  /* Console (graphite) — OKLCH surface ladder, zero pure absolutes */
+  --color-paper: oklch(17% 0.008 250);
+  --color-paper-2: oklch(21% 0.009 250);
+  --color-paper-3: oklch(13.5% 0.007 250);
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-2: oklch(83% 0.008 250);
+  --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250);
+  --color-rule-2: oklch(42% 0.012 250);
+
+  /* Semantic instrument roles: amber = operator/primary, cool = instrument, ok = live tally, bad = rec/alert */
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-hi: oklch(87% 0.14 80);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-accent-soft: oklch(29% 0.05 80);
+  --color-focus: oklch(82% 0.15 80);
+
+  --color-cool: oklch(77% 0.12 245);
+  --color-cool-soft: oklch(26% 0.045 245);
+  --color-ok: oklch(76% 0.15 150);
+  --color-ok-soft: oklch(24.5% 0.035 150);
+  --color-bad: oklch(70% 0.17 25);
+  --color-bad-soft: oklch(24.5% 0.038 25);
+  --color-error: oklch(70% 0.17 25);
+  --color-success: oklch(76% 0.15 150);
+
+  /* Brand mark & restrained interactive deck channel tones (OKLCH, flat, zero glow) */
+  --deck-tile-bg: oklch(19.5% 0.009 250);
+  --deck-tile-hover: oklch(23.5% 0.01 250);
+  --deck-ch-obs: oklch(68% 0.13 245);
+  --deck-ch-live: oklch(68% 0.17 25);
+  --deck-ch-selive: oklch(76% 0.15 150);
+  --deck-ch-tiktok: oklch(70% 0.16 355);
+  --deck-ch-audio: oklch(76% 0.14 150);
+  --deck-ch-vm: oklch(80% 0.14 80);
+  --deck-ch-util: oklch(73% 0.09 210);
+  --deck-ch-brand-a: oklch(75% 0.13 230);
+  --deck-ch-brand-b: oklch(65% 0.17 255);
+  --deck-backdrop: oklch(8% 0.006 250 / 0.92);
+
+  /* Typography — Host Grotesk (400, 500) + Atkinson Hyperlegible Mono (400, 500) */
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, monospace;
+  --tracking-display: -0.03em;
+  --display-weight: 500;
+  --body-weight: 400;
+
+  /* Geometry */
+  --radius-card: 10px;
+  --radius-pill: 6px;
+  --radius-chip: 4px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+
+  /* Hallmark Canonical Scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.125rem, 3.4vw + 0.5rem, 3.5rem);
+  --text-display: clamp(2.5rem, 4.2vw + 0.75rem, 4.5rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.25rem);
+  --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.5625rem);
+  --text-lead: clamp(1.0625rem, 0.35vw + 0.95rem, 1.3125rem);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Canvas */
+  --container: 1440px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 144px;
+  --section-gap-l: 176px;
+  --nav-height: 68px;
+
+  /* Layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}
+
+/* Console (paper) — Light mode derivation per Console & Hallmark dark-mode.md */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-paper: oklch(97.5% 0.006 85);
+  --color-paper-2: oklch(94.5% 0.008 85);
+  --color-paper-3: oklch(91.5% 0.01 85);
+  --color-ink: oklch(19% 0.01 60);
+  --color-ink-2: oklch(34% 0.012 60);
+  --color-muted: oklch(46% 0.012 60);
+  --color-rule: oklch(83% 0.01 80);
+  --color-rule-2: oklch(72% 0.012 80);
+
+  --color-accent: oklch(54% 0.14 70);
+  --color-accent-hi: oklch(48% 0.14 70);
+  --color-accent-ink: oklch(98% 0.005 85);
+  --color-accent-soft: oklch(91% 0.04 75);
+  --color-focus: oklch(54% 0.14 70);
+
+  --color-cool: oklch(48% 0.14 250);
+  --color-cool-soft: oklch(92% 0.035 250);
+  --color-ok: oklch(46% 0.14 150);
+  --color-ok-soft: oklch(92% 0.035 150);
+  --color-bad: oklch(50% 0.17 25);
+  --color-bad-soft: oklch(92% 0.04 25);
+  --color-error: oklch(50% 0.17 25);
+  --color-success: oklch(46% 0.14 150);
+
+  --deck-tile-bg: oklch(96% 0.007 85);
+  --deck-tile-hover: oklch(92% 0.01 85);
+  --deck-backdrop: oklch(14% 0.008 60 / 0.88);
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+    --section-gap-l: 120px;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --section-gap-s: 56px;
+    --section-gap: 72px;
+    --section-gap-l: 96px;
+    --gap-columns: 16px;
+  }
+}

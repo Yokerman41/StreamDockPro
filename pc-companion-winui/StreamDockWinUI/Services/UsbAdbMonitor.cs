@@ -204,7 +204,7 @@ namespace StreamDockWinUI.Services
             return null;
         }
 
-        private static HashSet<string> ParseOnlineDeviceSerials(string adbOutput)
+        public static HashSet<string> ParseOnlineDeviceSerials(string adbOutput)
         {
             var result = new HashSet<string>(StringComparer.Ordinal);
             var lines = adbOutput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
