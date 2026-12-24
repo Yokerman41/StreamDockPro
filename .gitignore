@@ -40,8 +40,9 @@ dist/*.msix
 dist/*.pdb
 dist/pc-companion-rust.exe
 
-# Local dev notes & optional local signing launcher (keep locally, do not publish)
+# Local dev notes & Windows helper batch scripts (keep locally, do not publish)
 memoria.md
 memoriaserver.md
-firmar_local_inno.bat
+*.bat
+!app/gradlew.bat
 
