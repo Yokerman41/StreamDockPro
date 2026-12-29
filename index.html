@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stream Dock Pro v3.3.0, consola táctil para Windows, Android y Web Deck LAN</title>
-  <meta name="description" content="Stream Dock Pro v3.3.0: consola táctil local para Windows, Android y navegador Web LAN con Dial Rotativo inline, seguridad DPAPI y Android Keystore, OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Deck Flotante táctil, Soundboard monocanal y cuadrículas de 1×1 a 8×8." />
+  <meta name="description" content="Stream Dock Pro v3.3.0: consola táctil local para Windows, Android y Web Deck LAN con Dial Rotativo inline, seguridad LAN por defecto (HMAC-SHA256, anti-CSWSH, DPAPI y Android Keystore), OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Deck Flotante táctil y cuadrículas de 1×1 a 8×8." />
   <link rel="canonical" href="https://yokerman41.github.io/StreamDockPro/" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
@@ -1033,12 +1033,12 @@
               </svg>
               Microsoft Store
             </a>
-            <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Descargar APK Android</a>
+            <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro.apk" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Descargar APK Android</a>
           </div>
           <div class="hero-sublinks">
             <a href="./manual.html">Manual interactivo</a>
             <a href="./manual.html#web-deck">Web Deck LAN</a>
-            <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer">Instalador Windows</a>
+            <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro_Instalador.exe" target="_blank" rel="noopener noreferrer">Instalador Windows</a>
           </div>
         </div>
 
@@ -1133,7 +1133,7 @@
       <div class="container">
         <div class="section-head-split">
           <h2>Control preciso en directo y escritorio.</h2>
-          <p class="lead">Control táctil con Dial Rotativo inline, seguridad DPAPI/Keystore y cuatro áreas clave para mezclar audio, cambiar escenas multi-canvas y lanzar juegos sin perder foco en la versión 3.2.0.</p>
+          <p class="lead">Control táctil con Dial Rotativo inline, seguridad LAN reforzada por defecto (HMAC-SHA256, anti-CSWSH y DPAPI/Keystore) y cuatro áreas clave para mezclar audio, cambiar escenas multi-canvas y lanzar juegos sin perder foco en v3.3.0.</p>
         </div>
 
         <div class="panels spotlight-panels">
@@ -1168,11 +1168,11 @@
           </article>
 
           <article class="spotlight-cell">
-            <h3>Seguridad local reforzada, Soundboard y 60 logos</h3>
-            <p>Secretos cifrados en el propio sistema, audio instantáneo sin solapamiento y catálogo de 58 sitios populares listos para arrastrar.</p>
+            <h3>Seguridad LAN v3.3.0, Soundboard y 60 logos</h3>
+            <p>Emparejamiento seguro desde el primer arranque, secretos cifrados en el propio sistema, audio instantáneo sin solapamiento y catálogo de 58 sitios listos para arrastrar.</p>
             <ul class="spec-list">
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Cifrado <strong>Windows DPAPI</strong> + escrituras atómicas, <strong>Android Keystore AES-256-GCM</strong> para el PIN y <em>rate-limiting</em> anti-fuerza bruta</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Soundboard monocanal MCI para MP3, WAV, OGG y M4A: corta el efecto anterior y reinicia en <code>0:00</code></span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong>Aprobación LAN por defecto</strong>, PIN por desafío <strong>HMAC-SHA256</strong>, protección <strong>anti-CSWSH</strong>, token local por arranque y cifrado <strong>DPAPI / Android Keystore</strong></span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Web Deck de <strong>solo lectura validado en servidor</strong> + Soundboard monocanal MCI para MP3, WAV, OGG y M4A con reinicio en <code>0:00</code></span></li>
               <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>60 logos vectoriales, 58 sitios en 7 categorías, instancia única en Windows y respaldos <code>.sdprofile</code></span></li>
             </ul>
           </article>
@@ -1661,8 +1661,8 @@
               <span class="arch-runtime measured">v3.3.0 / Axum + Tokio</span>
             </div>
             <div class="arch-desc">
-              <strong>Núcleo Win32, WASAPI, UIA, DPAPI y anti-cheat</strong>
-              <p>Incrustado sin ventana CMD en el ejecutable de Windows. Gestiona WebSockets modulares con rate-limiting de PIN, cifrado DPAPI + escrituras atómicas, Dial Rotativo inline, CoreAudio/WASAPI por app, motor de ventanas en 4 niveles, OBS WebSocket v5, StreamElements SE.Live por COM UI Automation, TikTok LIVE, Voicemeeter y Soundboard MCI.</p>
+              <strong>Núcleo Win32, WASAPI, UIA, DPAPI y seguridad LAN</strong>
+              <p>Incrustado sin ventana CMD en el ejecutable de Windows. Gestiona WebSockets con aprobación LAN por defecto, desafío PIN HMAC-SHA256, validación anti-CSWSH de <code>Origin</code>, token local de sesión por arranque, cifrado DPAPI + escrituras atómicas, Dial Rotativo inline, CoreAudio/WASAPI por app, motor de ventanas en 4 niveles, OBS WebSocket v5, StreamElements SE.Live por COM UI Automation, TikTok LIVE, Voicemeeter y Soundboard MCI.</p>
             </div>
           </div>
 
@@ -1673,7 +1673,7 @@
             </div>
             <div class="arch-desc">
               <strong>Estudio visual, Deck Flotante táctil y launchers</strong>
-              <p>Temas Claro y Oscuro, barra de controles de ventana siempre visible, Dial Rotativo inline, resolvedor universal de launchers (Epic, Steam, Xbox, Battle.net, Riot), Auto-Perfil por juego activo, Deck Flotante estilo Web Deck (<code>Ctrl+Alt+Space</code>) y túnel ADB USB automático.</p>
+              <p>Temas Claro y Oscuro, paneles MVVM modularizados, controles de ventana siempre visibles, Dial Rotativo inline, resolvedor universal de launchers (Epic, Steam, Xbox, Battle.net, Riot), Auto-Perfil por juego activo, Deck Flotante estilo Web Deck (<code>Ctrl+Alt+Space</code>) y túnel ADB USB automático.</p>
             </div>
           </div>
 
@@ -1684,7 +1684,7 @@
             </div>
             <div class="arch-desc">
               <strong>Superficie táctil nativa optimizada con R8</strong>
-              <p>Cuadrículas de <code>1×1</code> a <code>8×8</code> en Room v10, PIN cifrado con Android Keystore AES-256-GCM, Live Tally instantáneo para OBS, SE.Live y TikTok, Dial Rotativo háptico inline, Monitor PC por marca, Administrador de Tareas con iconos y estilos macOS Studio y Graphite Zen.</p>
+              <p>Cuadrículas de <code>1×1</code> a <code>8×8</code> en Room v10, PIN cifrado con Android Keystore AES-256-GCM y autenticación por desafío HMAC-SHA256, Live Tally instantáneo para OBS, SE.Live y TikTok, Dial Rotativo háptico inline, Monitor PC por marca, Administrador de Tareas con iconos y estilos macOS Studio y Graphite Zen.</p>
             </div>
           </div>
 
@@ -1695,7 +1695,7 @@
             </div>
             <div class="arch-desc">
               <strong>Cualquier navegador e integración con agentes locales</strong>
-              <p>Interfaz web embebida con PIN permanente de 6 dígitos y modo horizontal lateral, más endpoint <code>POST /mcp</code> (JSON-RPC 2.0) con 9 herramientas locales para automatización.</p>
+              <p>Interfaz web embebida de solo lectura validada estrictamente en el servidor (<code>WEB-DEVICE-MAIN</code>), PIN permanente de 6 dígitos con desafío HMAC-SHA256 y modo horizontal lateral, más endpoint <code>POST /mcp</code> (JSON-RPC 2.0) con 9 herramientas locales para automatización.</p>
             </div>
           </div>
         </div>
@@ -1739,24 +1739,24 @@
               </ul>
             </div>
             <div class="dl-actions">
-              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Descargar APK</a>
+              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro.apk" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Descargar APK</a>
             </div>
           </article>
 
           <article class="download-cell">
             <div class="download-cell-top">
-              <span class="dl-platform-spec measured">Windows x64 / EXE y Portable</span>
+              <span class="dl-platform-spec measured">Windows x64 / v3.3.0 EXE y Portable</span>
               <h3>Instalador y Portable</h3>
-              <p>Binarios directos para instalación offline o memoria USB con Editor PC, Servidor Rust v3.2 y Web Deck embebido.</p>
+              <p>Binarios directos v3.3.0 para instalación offline o memoria USB con Editor PC, Servidor Rust v3.3.0, ADB USB y Web Deck embebido.</p>
               <ul class="dl-list">
-                <li>Instalador gráfico todo-en-uno</li>
-                <li>Ejecutable portable en un solo archivo</li>
-                <li>Persistencia automática en <code>%LOCALAPPDATA%</code></li>
+                <li>Instalador gráfico todo-en-uno (<code>StreamDockPro_Instalador.exe</code>)</li>
+                <li>Ejecutable portable en un solo archivo (<code>StreamDockPro.exe</code>)</li>
+                <li>Integridad verificable con <code>SHA256SUMS.txt</code> en Releases</li>
               </ul>
             </div>
             <div class="dl-actions">
-              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Instalador EXE</a>
-              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn--quiet btn--sm">Ejecutable portable</a>
+              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro_Instalador.exe" target="_blank" rel="noopener noreferrer" class="btn btn--quiet">Instalador EXE</a>
+              <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro.exe" target="_blank" rel="noopener noreferrer" class="btn btn--quiet btn--sm">Ejecutable portable</a>
             </div>
           </article>
 
@@ -1788,6 +1788,8 @@
         <a href="./manual.html">Manual interactivo</a>
         <a href="https://github.com/Yokerman41/StreamDockPro" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/Yokerman41/StreamDockPro/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Yokerman41/StreamDockPro/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/Yokerman41/StreamDockPro/blob/main/SECURITY.md" target="_blank" rel="noopener">Seguridad</a>
         <a href="https://github.com/Yokerman41/StreamDockPro/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener">Política de firma</a>
       </nav>
       <p class="footer-legal">

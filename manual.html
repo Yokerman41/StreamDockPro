@@ -903,7 +903,7 @@
     <a class="brand" href="index.html" aria-label="Stream Dock Pro Inicio">
       <img class="brand-mark" src="pc-companion-rust/web/icon.svg" alt="" width="26" height="26" />
       <span class="brand-name">Stream Dock Pro</span>
-      <span class="badge-ver">Manual v3.1</span>
+      <span class="badge-ver">Manual v3.3.0</span>
     </a>
   </div>
 
@@ -952,7 +952,7 @@
 
 <div class="layout">
   <aside class="sidebar" id="sidebar" aria-label="Índice del manual">
-    <div class="sidebar-title">Contenido / v3.1</div>
+    <div class="sidebar-title">Contenido / v3.3.0</div>
     <ul class="toc-list" id="tocList">
       <li><a class="toc-link active" href="#requisitos"><span class="toc-num">01</span><span>Requisitos del Sistema</span></a></li>
       <li><a class="toc-link" href="#instalacion"><span class="toc-num">02</span><span>Instalación e Instancia Única</span></a></li>
@@ -978,12 +978,12 @@
       <div class="hero-eyebrow">Manual de referencia / Stream Dock Pro v3.3.0</div>
       <h1>Manual de Usuario</h1>
       <p>
-        Guía técnica completa para operar tu consola táctil en Windows, Android y <strong>Web Deck LAN sin instalación</strong>: <strong>Dial Rotativo inline</strong> (Edición, Navegación y Diseño), <strong>seguridad reforzada (DPAPI + Android Keystore + rate-limiting de PIN)</strong>, <strong>Deck Flotante Táctil estilo Web Deck</strong>, <strong>OBS Studio y StreamElements SE.Live (Lienzo Vertical y Multi-Canvas)</strong>, <strong>60 iconos vectoriales de marcas</strong>, <strong>catálogo de 58 URLs con arrastrar y soltar</strong>, <strong>apps UWP del Menú Inicio</strong>, <strong>Soundboard monocanal instantáneo</strong>, protección de instancia única, cuadrículas <code>1×1</code> a <code>8×8</code>, 3 barras de volumen, TikTok LIVE, Voicemeeter, Monitor PC y Administrador de Tareas.
+        Guía técnica completa para operar tu consola táctil en Windows, Android y <strong>Web Deck LAN sin instalación</strong>: <strong>Dial Rotativo inline</strong> (Edición, Navegación y Diseño), <strong>seguridad LAN reforzada por defecto (aprobación manual, PIN por desafío HMAC-SHA256, anti-CSWSH, token local de sesión, DPAPI y Android Keystore)</strong>, <strong>Deck Flotante Táctil estilo Web Deck</strong>, <strong>OBS Studio y StreamElements SE.Live (Lienzo Vertical y Multi-Canvas)</strong>, <strong>60 iconos vectoriales de marcas</strong>, <strong>catálogo de 58 URLs con arrastrar y soltar</strong>, <strong>apps UWP del Menú Inicio</strong>, <strong>Soundboard monocanal instantáneo</strong>, protección de instancia única, cuadrículas <code>1×1</code> a <code>8×8</code>, 3 barras de volumen, TikTok LIVE, Voicemeeter, Monitor PC y Administrador de Tareas.
       </p>
       <div class="quick-specs">
         <div class="quick-spec-cell">
           <span class="quick-spec-label">Servidor PC</span>
-          <span class="quick-spec-val">Windows (.NET 8 + Rust v3.2)</span>
+          <span class="quick-spec-val">Windows (.NET 8 WPF + Rust v3.3.0)</span>
         </div>
         <div class="quick-spec-cell">
           <span class="quick-spec-label">Clientes</span>
@@ -1037,12 +1037,12 @@
  <div class="grid-2">
  <div class="mini-card">
  <h4>En Windows (PC)</h4>
- <p><strong>Opción recomendada:</strong> instala la app oficial y firmada desde <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77" target="_blank" rel="noopener"><strong>Microsoft Store</strong></a> (sin avisos de SmartScreen y con actualizaciones automáticas). También puedes usar el instalador directo <code>StreamDockPro_Instalador.exe</code> (15.3 MB) o la versión portable <code>StreamDockPro.exe</code> (11.25 MB). Activa <strong>Inicio con Windows</strong> y usa <strong>Bandeja</strong> para dejarlo siempre activo en segundo plano.
+ <p><strong>Opción recomendada:</strong> instala la app oficial y firmada desde <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77" target="_blank" rel="noopener"><strong>Microsoft Store</strong></a> (sin avisos de SmartScreen y con actualizaciones automáticas). También puedes descargar desde <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest" target="_blank" rel="noopener noreferrer"><strong>GitHub Releases</strong></a> el instalador directo <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro_Instalador.exe" target="_blank" rel="noopener noreferrer"><code>StreamDockPro_Instalador.exe</code></a> (~16.8 MB) o la versión portable <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro.exe" target="_blank" rel="noopener noreferrer"><code>StreamDockPro.exe</code></a> (~12.7 MB) junto con <code>SHA256SUMS.txt</code>. Activa <strong>Inicio con Windows</strong> y usa <strong>Bandeja</strong> para dejarlo siempre activo en segundo plano.
  </p>
  </div>
  <div class="mini-card">
  <h4>En Android (o sin instalar con Web Deck)</h4>
- <p>Instala <code>StreamDockPro.apk</code> (firmado en producción, R8 optimizado y con el mismo icono oficial del servidor PC) directamente en tu móvil/tablet o por USB con <code>adb install -r dist/Android/StreamDockPro.apk</code>. Si usas iPhone/iPad o prefieres cero instalación, utiliza <strong>Web Deck LAN</strong> (sección 4).
+ <p>Descarga e instala <a href="https://github.com/Yokerman41/StreamDockPro/releases/latest/download/StreamDockPro.apk" target="_blank" rel="noopener noreferrer"><code>StreamDockPro.apk</code></a> (firmado en producción, R8 optimizado y con el mismo icono oficial del servidor PC) directamente en tu móvil/tablet o por USB con <code>adb install -r StreamDockPro.apk</code>. Si usas iPhone/iPad o prefieres cero instalación, utiliza <strong>Web Deck LAN</strong> (sección 4).
  </p>
  </div>
  </div>
@@ -1094,8 +1094,8 @@
  <p>Gira el teléfono o pulsa el botón <strong>↻</strong> para activar el modo lateral compacto, que mueve los controles a la derecha y maximiza los botones y las 3 barras de volumen.</p>
  </div>
  <div class="mini-card">
- <h4>Solo Control y Revocación en 1 Clic</h4>
- <p>El servidor bloquea cualquier escritura o edición desde navegadores. Puedes cambiar el PIN sin perder tus botones o pulsar <strong>Revocar Web</strong> para cerrar todas las sesiones web al instante.</p>
+ <h4>Solo Control Validado en Servidor y Revocación en 1 Clic</h4>
+ <p>El servidor bloquea cualquier escritura o registro de clientes desde navegadores y valida cada pulsación, macro <code>MULTI_ACTION</code>, fader de volumen y dial rotativo estrictamente contra <code>WEB-DEVICE-MAIN</code>. La autenticación usa desafío <strong>HMAC-SHA256</strong> (sin enviar el PIN en texto claro), y puedes cambiar el PIN sin perder botones o pulsar <strong>Revocar Web</strong> para cerrar sesiones al instante.</p>
  </div>
  </div>
  <div class="shot-grid">
@@ -1402,10 +1402,12 @@
 
  <!-- 14 -->
  <section class="section-card" id="idioma-pin">
- <h2><span class="sec-num">14</span> Multi-Idioma y Seguridad por PIN</h2>
+ <h2><span class="sec-num">14</span> Multi-Idioma y Seguridad LAN v3.3.0</h2>
  <ul>
  <li><strong>Multi-Idioma en caliente</strong>: Español, English, Deutsch, Português, Français y detección automática <code>Auto</code> con traducción instantánea del 100% de la interfaz en PC y Android.</li>
- <li><strong>PIN LAN (Android) + PIN Permanente de 6 Dígitos (Web Deck)</strong>: doble capa de protección local con confirmación visual en PC y revocación inmediata.</li>
+ <li><strong>Emparejamiento LAN seguro por defecto</strong>: la aprobación manual en PC (<code>require_approval = true</code>) viene activada desde el primer arranque, con persistencia atómica en <code>security.json</code> y revocación inmediata.</li>
+ <li><strong>PIN con desafío HMAC-SHA256 + DPAPI / Android Keystore</strong>: tanto Android como Web Deck autentican mediante <code>pin_proof</code> (sin enviar el PIN en texto claro sobre <code>ws://</code>), con <em>rate-limiting</em> anti-fuerza bruta y secretos cifrados con DPAPI (Windows) y Keystore AES-256-GCM (Android).</li>
+ <li><strong>Protección anti-CSWSH y token local de sesión</strong>: el servidor valida la cabecera <code>Origin</code> en <code>/ws</code> (rechazando orígenes externos o malformados con <code>403 Forbidden</code>) y exige un token aleatorio de 256 bits por arranque (<code>X-StreamDock-Token</code>) para privilegios de administrador local.</li>
  </ul>
  <div class="shot-grid">
  <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" data-lightbox-caption="Servidor PC: Selector de 5 idiomas en vivo (Español, English, Deutsch, Português, Français)">
