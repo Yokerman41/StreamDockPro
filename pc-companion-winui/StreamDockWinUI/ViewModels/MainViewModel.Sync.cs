@@ -1009,7 +1009,7 @@ namespace StreamDockWinUI.ViewModels
                                             }
                                         }
 
-                                        if (action == "delete_button" || (existing.ActionType == "NONE" && existing.IconName == "none" && !existing.IsDialWidget))
+                                        if (action == "delete_button" || (existing.ActionType == "NONE" && existing.IconName == "none" && string.IsNullOrWhiteSpace(existing.Label) && !existing.IsDialWidget && existing.ColSpan <= 1 && existing.RowSpan <= 1))
                                         {
                                             existing.IconImage = null;
                                             existing.RequireConfirmation = false;

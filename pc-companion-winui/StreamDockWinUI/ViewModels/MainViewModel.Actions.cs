@@ -1415,6 +1415,7 @@ namespace StreamDockWinUI.ViewModels
             }
             SelectedCategoryTab = InferCategoryTab(dest);
             SyncProActionPickersFromSelectedButton();
+            RecalculateGridLayout();
             await SaveButtonConfiguration();
             StatusMessage = $"📥 Tecla pegada en posición #{dest.Position + 1}";
         }
@@ -1495,6 +1496,7 @@ namespace StreamDockWinUI.ViewModels
             target.HasUnsavedChanges = false;
             RefreshUnsavedState();
             RefreshProfileVolumeBarsState();
+            RecalculateGridLayout();
             bool removedLinks = RemoveOrphanAutoSwitchButtonId(target.Id);
             RefreshAutoSwitchButtonBindings();
 

@@ -1,0 +1,450 @@
+<UserControl x:Class="StreamDockWinUI.Views.Panels.InspectorAudioMediaCatalog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:StreamDockWinUI.ViewModels"
+             xmlns:controls="clr-namespace:StreamDockWinUI.Controls">
+    <StackPanel>
+        <!-- ==================== HUB DE AUDIO: DISPOSITIVOS, CABLES VIRTUALES Y MEZCLADOR ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="AUDIO_MIXER">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <DockPanel Margin="2,0,2,6">
+                <Button DockPanel.Dock="Right"
+                        Content="{DynamicResource Str_RefreshBtn}"
+                        Command="{Binding RefreshAudioMixerCommand}"
+                        Style="{StaticResource MacSecondaryButton}"
+                        FontSize="12"
+                        Padding="8,4"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Str_MixerHeader}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12.5" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding AudioHubSummaryText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Controles Rápidos Globales + Micrófono -->
+            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,0,0,8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock Text="{DynamicResource Str_MixerMicLabel}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DefaultAudioInputName}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Content="🔇" Command="{Binding ToggleMicMuteGlobalCommand}" Style="{StaticResource MacTintedPillButton}" Padding="6,3" FontSize="12.5" Margin="0,0,6,0" ToolTip="{DynamicResource Str_TooltipMuteMic}"/>
+                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding MicVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding MicVolumePercent, StringFormat='{}{0}%'}" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" Width="32" TextAlignment="Right"/>
+                    </Grid>
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="CYCLE_AUDIO_OUTPUT" Padding="6,5">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="18" Height="18" CornerRadius="5" Background="{DynamicResource AppleBlueTintBrush}" Margin="0,0,6,0">
+                                    <Path Data="{StaticResource Icon_Cycle}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="10" Height="10"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Str_MixerCycleOut}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="CYCLE_AUDIO_INPUT" Padding="6,5">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="18" Height="18" CornerRadius="5" Background="{DynamicResource AppleCyanTintBrush}" Margin="0,0,6,0">
+                                    <Path Data="{StaticResource Icon_Mic}" Fill="{DynamicResource AppleCyanBrush}" Stretch="Uniform" Width="10" Height="10"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Str_MixerCycleMic}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="MIC_MUTE_TOGGLE" Padding="6,5">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="18" Height="18" CornerRadius="5" Background="{DynamicResource AppleRedTintBrush}" Margin="0,0,6,0">
+                                    <Path Data="{StaticResource Icon_MicOff}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="10" Height="10"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Str_MixerMuteMic}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="VOLUME_SLIDER_MIC" Padding="6,5">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="18" Height="18" CornerRadius="5" Background="{DynamicResource AppleOrangeTintBrush}" Margin="0,0,6,0">
+                                    <Path Data="{StaticResource Icon_Sliders}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="10" Height="10"/>
+                                </Border>
+                                <TextBlock Text="{DynamicResource Str_MixerFaderMic}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <Button Content="{Binding MicBarToggleText}"
+                            Command="{Binding ToggleMicVolumeBarInProfileCommand}"
+                            Style="{StaticResource MacTintedPillButton}"
+                            Background="{DynamicResource AppleOrangeTintBrush}"
+                            Foreground="{DynamicResource AppleOrangeBrush}"
+                            FontSize="12"
+                            Padding="8,5"
+                            ToolTip="{DynamicResource Str_TooltipMicDock}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 1. CABLES VIRTUALES (VB-Cable, Voicemeeter, Sonar, Wave Link, OBS, NVIDIA...) -->
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="{DynamicResource Str_MixerVirtualHeader}" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="12" FontWeight="Bold" Margin="2,2,0,5"/>
+                <TextBlock Text="{DynamicResource Str_MixerNoVirtual}"
+                           FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="4,0,4,4">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasVirtualAudioCables}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding VirtualAudioCables}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource ApplePurpleBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource ApplePurpleTintBrush}" CornerRadius="5" Padding="5,1" VerticalAlignment="Center" Margin="4,0,0,0">
+                                            <TextBlock Text="{Binding KindBadge}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ApplePurpleBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding DataContext.ToggleDeviceMuteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Padding="5,2" FontSize="12.5" Margin="0,0,6,0" ToolTip="{DynamicResource Str_TooltipMuteVirtualCable}"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0}%'}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" Width="30" TextAlignment="Right"/>
+                                    </Grid>
+                                    <UniformGrid Columns="4">
+                                        <Button Content="{DynamicResource Str_BtnActivate}" Command="{Binding DataContext.AssignDeviceDefaultButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="0,0,2,0" ToolTip="{DynamicResource Str_TooltipBtnVirtualActivate}"/>
+                                        <Button Content="{DynamicResource Str_BtnMute}" Command="{Binding DataContext.AssignDeviceMuteButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnVirtualMute}"/>
+                                        <Button Content="{DynamicResource Str_BtnFader}" Command="{Binding DataContext.AssignDeviceSliderButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnGridFader}"/>
+                                        <Button Content="{Binding BarToggleText}" Command="{Binding DataContext.ToggleDeviceVolumeBarInProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource ApplePurpleTintBrush}" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="11.5" Padding="3,3" Margin="2,0,0,0" ToolTip="{DynamicResource Str_TooltipToggleSideBar}"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- 2. DISPOSITIVOS DE SALIDA (Altavoces, Audífonos, HDMI...) -->
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="{DynamicResource Str_MixerOutputsHeader}" Foreground="{DynamicResource AppleBlueBrush}" FontSize="12" FontWeight="Bold" Margin="2,2,0,5"/>
+                <ItemsControl ItemsSource="{Binding PhysicalAudioOutputs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <Button DockPanel.Dock="Right" Content="{Binding DefaultButtonText}" Command="{Binding DataContext.ActivateAudioDeviceDefaultCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource AppleBlueTintBrush}" Foreground="{DynamicResource AppleBlueBrush}" FontSize="11.5" Padding="6,2" Margin="4,0,0,0" ToolTip="{DynamicResource Str_TooltipSetDefaultOutput}"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding DataContext.ToggleDeviceMuteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Padding="5,2" FontSize="12.5" Margin="0,0,6,0" ToolTip="{DynamicResource Str_TooltipMuteOutput}"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0}%'}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" Width="30" TextAlignment="Right"/>
+                                    </Grid>
+                                    <UniformGrid Columns="4">
+                                        <Button Content="{DynamicResource Str_BtnActivate}" Command="{Binding DataContext.AssignDeviceDefaultButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="0,0,2,0" ToolTip="{DynamicResource Str_TooltipBtnOutputSwitch}"/>
+                                        <Button Content="{DynamicResource Str_BtnMute}" Command="{Binding DataContext.AssignDeviceMuteButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnOutputMute}"/>
+                                        <Button Content="{DynamicResource Str_BtnFader}" Command="{Binding DataContext.AssignDeviceSliderButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnGridFader}"/>
+                                        <Button Content="{Binding BarToggleText}" Command="{Binding DataContext.ToggleDeviceVolumeBarInProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource AppleBlueTintBrush}" Foreground="{DynamicResource AppleBlueBrush}" FontSize="11.5" Padding="3,3" Margin="2,0,0,0" ToolTip="{DynamicResource Str_TooltipToggleSideBar}"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- 3. ENTRADAS Y MICRÓFONOS -->
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="{DynamicResource Str_MixerInputsHeader}" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="12" FontWeight="Bold" Margin="2,2,0,5"/>
+                <ItemsControl ItemsSource="{Binding PhysicalAudioInputs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <Button DockPanel.Dock="Right" Content="{Binding DefaultButtonText}" Command="{Binding DataContext.ActivateAudioDeviceDefaultCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource AppleOrangeTintBrush}" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="11.5" Padding="6,2" Margin="4,0,0,0" ToolTip="{DynamicResource Str_TooltipSetDefaultMic}"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding DataContext.ToggleDeviceMuteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Padding="5,2" FontSize="12.5" Margin="0,0,6,0" ToolTip="{DynamicResource Str_TooltipMuteInput}"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0}%'}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" Width="30" TextAlignment="Right"/>
+                                    </Grid>
+                                    <UniformGrid Columns="4">
+                                        <Button Content="{DynamicResource Str_BtnActivate}" Command="{Binding DataContext.AssignDeviceDefaultButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="0,0,2,0" ToolTip="{DynamicResource Str_TooltipBtnMicSwitch}"/>
+                                        <Button Content="{DynamicResource Str_BtnMute}" Command="{Binding DataContext.AssignDeviceMuteButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnMicMute}"/>
+                                        <Button Content="{DynamicResource Str_BtnFader}" Command="{Binding DataContext.AssignDeviceSliderButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="3,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnGridFader}"/>
+                                        <Button Content="{Binding BarToggleText}" Command="{Binding DataContext.ToggleDeviceVolumeBarInProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource AppleOrangeTintBrush}" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="11.5" Padding="3,3" Margin="2,0,0,0" ToolTip="{DynamicResource Str_TooltipToggleSideBar}"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- 4. MEZCLADOR DE VOLUMEN POR APP (WASAPI) -->
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="{DynamicResource Str_MixerAppsHeader}" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="12" FontWeight="Bold" Margin="2,2,0,5"/>
+                <TextBlock Text="{DynamicResource Str_MixerNoApps}"
+                           FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="4,0,4,4">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasAudioSessions}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding AudioSessions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DeviceHint}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="{Binding DeviceName}"/>
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding ProcessName}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,0,0,5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding MuteIcon}" Command="{Binding DataContext.ToggleAppMuteItemCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Padding="5,2" FontSize="12.5" Margin="0,0,6,0" ToolTip="{DynamicResource Str_TooltipMuteApp}"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0}%'}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" Width="30" TextAlignment="Right"/>
+                                    </Grid>
+                                    <UniformGrid Columns="3">
+                                        <Button Content="{DynamicResource Str_BtnMute}" Command="{Binding DataContext.AssignAppMuteButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="4,3" Margin="0,0,2,0" ToolTip="{DynamicResource Str_TooltipBtnAppMute}"/>
+                                        <Button Content="{DynamicResource Str_BtnFader}" Command="{Binding DataContext.AssignAppSliderButtonCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacSecondaryButton}" FontSize="11.5" Padding="4,3" Margin="2,0" ToolTip="{DynamicResource Str_TooltipBtnGridFader}"/>
+                                        <Button Content="{Binding BarToggleText}" Command="{Binding DataContext.ToggleAppVolumeBarInProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource MacTintedPillButton}" Background="{DynamicResource SpotifyTintBrush}" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="11.5" Padding="4,3" Margin="2,0,0,0" ToolTip="{DynamicResource Str_TooltipToggleSideBar}"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ==================== SOUNDBOARD ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="SOUNDBOARD">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{DynamicResource Str_SoundboardHeader}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12.5" FontWeight="Bold" Margin="2,2,0,6"/>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding BrowseSoundboardFileCommand}" HorizontalContentAlignment="Left" Padding="8,8">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource AppleIndigoTintBrush}" Margin="0,0,8,0">
+                            <Path Data="{StaticResource Icon_Soundboard}" Fill="{DynamicResource AppleIndigoBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_SoundboardPickFile}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_SoundboardPickFileSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding BrowseSoundboardFolderCommand}" HorizontalContentAlignment="Left" Padding="8,8">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource ApplePurpleTintBrush}" Margin="0,0,8,0">
+                            <Path Data="{StaticResource Icon_Dice}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_SoundboardRandomFolder}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_SoundboardRandomFolderSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+            <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding ApplyProV3PresetCommand}" CommandParameter="SB_STOP_ALL" Padding="8,7" Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="20" Height="20" CornerRadius="6" Background="{DynamicResource AppleRedTintBrush}" Margin="0,0,7,0">
+                        <Path Data="{StaticResource Icon_StopCircle}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                    </Border>
+                    <TextBlock Text="{DynamicResource Str_SoundboardStopAll}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="12.5" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Grid Margin="2,0,2,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Str_SoundboardVolume}" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0"/>
+                <Slider Grid.Column="1" Minimum="5" Maximum="100" Value="{Binding SoundboardVolume, Mode=TwoWay}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding SoundboardVolume, StringFormat='{}{0}%'}" VerticalAlignment="Center" FontSize="12.5" Margin="6,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- ==================== ABRIR UNA URL EN EL NAVEGADOR ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="OPEN_URL">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Text="{DynamicResource Str_OpenUrlHeader}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12.5" FontWeight="Bold" Margin="2,2,0,6"/>
+            <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Str_OpenUrlAddressLabel}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5"/>
+                    <TextBox Text="{Binding SelectedButton.ActionValue, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" FontSize="13.5" Margin="0,0,0,6" ToolTip="{DynamicResource Str_TooltipOpenUrlAddress}"/>
+                    <TextBlock Text="{DynamicResource Str_OpenUrlBrowserHint}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="2">
+                        <Button Content="{DynamicResource Str_OpenUrlUseBtn}" Command="{Binding ApplyTypedUrlCommand}" Style="{StaticResource MacPrimaryButton}" FontSize="12.5" Padding="8,5" Margin="0,0,4,0"/>
+                        <Button Content="{DynamicResource Str_OpenUrlTestBtn}" Command="{Binding TestOpenUrlCommand}" Style="{StaticResource MacSecondaryButton}" FontSize="12.5" Padding="8,5" Margin="4,0,0,0"/>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+            <DockPanel Margin="2,4,2,6">
+                <TextBlock DockPanel.Dock="Left" Text="{DynamicResource Str_OpenUrlPresetsHeader}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding FilteredUrlCountLabel}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <!-- Search bar for 58 popular sites -->
+            <Grid Margin="0,0,0,7">
+                <TextBox x:Name="UrlSearchBox"
+                         Text="{Binding UrlSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource MacTextBox}"
+                         FontSize="12.5"
+                         Padding="10,6"
+                         ToolTip="{DynamicResource Str_TooltipUrlSearch}"/>
+                <TextBlock Text="{DynamicResource Str_UrlSearchPlaceholder}"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Margin="12,0,10,0"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=UrlSearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+
+            <!-- Category filter pills -->
+            <ItemsControl ItemsSource="{Binding UrlCategories}" Margin="0,0,0,7">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.SelectUrlCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding Name}"
+                                Cursor="Hand"
+                                Margin="0,0,5,5">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="ChipBorder"
+                                            CornerRadius="8"
+                                            BorderThickness="1"
+                                            Padding="8,4"
+                                            Background="{DynamicResource CardBgBrush}"
+                                            BorderBrush="{DynamicResource SubtleBorderBrush}">
+                                        <TextBlock x:Name="ChipText"
+                                                   Text="{Binding DisplayLabel}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource AppleBlueTintBrush}"/>
+                                            <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppleBlueBrush}"/>
+                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource AppleBlueBrush}"/>
+                                        </DataTrigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AppleBlueBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Filtered 2-column grid of popular URL cards -->
+            <ItemsControl ItemsSource="{Binding FilteredUrlPresets}" Margin="0,0,0,8">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource MacPresetCardButton}"
+                                Command="{Binding DataContext.ApplyUrlPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}"
+                                HorizontalContentAlignment="Left"
+                                Padding="8,6"
+                                ToolTip="{Binding TooltipText}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="24" Height="24" CornerRadius="6" Background="{Binding TintBrush}" Margin="0,0,8,0">
+                                    <Path Data="{Binding IconGeometry}" Fill="{Binding AccentBrush}" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="118"/>
+                                    <TextBlock Text="{Binding ShortHost}" FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="118"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

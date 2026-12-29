@@ -225,4 +225,124 @@ public class StreamDockCoreTests
         Assert.Equal("BRUSH_SIZE", restored.DialTarget);
         Assert.Equal("px", restored.DialUnit);
     }
+
+    [Fact]
+    public void DeckGridLayoutHelper_ExpandsMultiDirectionallyAndRevertsCleanly()
+    {
+        var byPos = new Dictionary<int, ButtonModel>
+        {
+            [9] = new ButtonModel(9, "p1")
+            {
+                Label = "RightEdge",
+                ActionType = "HOTKEY",
+                ActionValue = "F1",
+                ColSpan = 2,
+                RowSpan = 1
+            },
+            [19] = new ButtonModel(19, "p1")
+            {
+                Label = "BottomRight",
+                ActionType = "MEDIA_CONTROL",
+                ActionValue = "VOLUME_SLIDER_SPOTIFY",
+                ColSpan = 2,
+                RowSpan = 2
+            }
+        };
+
+        var placements = DeckGridLayoutHelper.ComputePlacements(rows: 4, cols: 5, byPos);
+        var map = new Dictionary<int, DeckCellPlacement>();
+        int totalArea = 0;
+        foreach (var p in placements)
+        {
+            map[p.Position] = p;
+            totalArea += p.ColSpan * p.RowSpan;
+        }
+
+        // #10 (pos 9) expands left into #9 (pos 8)
+        Assert.Equal(1, map[9].Row);
+        Assert.Equal(3, map[9].Col);
+        Assert.Equal(2, map[9].ColSpan);
+        Assert.Equal(1, map[9].RowSpan);
+        Assert.False(map.ContainsKey(8));
+
+        // #20 (pos 19) expands left & up into #14(13), #15(14), #19(18)
+        Assert.Equal(2, map[19].Row);
+        Assert.Equal(3, map[19].Col);
+        Assert.Equal(2, map[19].ColSpan);
+        Assert.Equal(2, map[19].RowSpan);
+        Assert.False(map.ContainsKey(13));
+        Assert.False(map.ContainsKey(14));
+        Assert.False(map.ContainsKey(18));
+        Assert.Equal(20, totalArea);
+
+        // Reverting #20 to 1x1 restores original slot (3, 4) and re-exposes #14, #15, #19
+        byPos[19].ColSpan = 1;
+        byPos[19].RowSpan = 1;
+        var reverted = DeckGridLayoutHelper.ComputePlacements(rows: 4, cols: 5, byPos);
+        var revMap = new Dictionary<int, DeckCellPlacement>();
+        foreach (var p in reverted) revMap[p.Position] = p;
+
+        Assert.Equal(3, revMap[19].Row);
+        Assert.Equal(4, revMap[19].Col);
+        Assert.Equal(1, revMap[19].ColSpan);
+        Assert.Equal(1, revMap[19].RowSpan);
+        Assert.True(revMap.ContainsKey(13));
+        Assert.True(revMap.ContainsKey(14));
+        Assert.True(revMap.ContainsKey(18));
+    }
+
+    [Fact]
+    public void DeckGridLayoutHelper_ApplyLayoutUpdatesEditorButtonModelsAndMarksCoveredSlots()
+    {
+        var gridButtons = new List<ButtonModel>();
+        for (int i = 0; i < 20; i++)
+        {
+            gridButtons.Add(new ButtonModel(i, "")
+            {
+                ProfileId = "p1",
+                ActionType = "NONE",
+                ActionValue = "",
+                IconName = "none",
+                BackgroundColor = "#1E1E2E"
+            });
+        }
+
+        // #10 (index 9) -> 2x1; #20 (index 19) -> 2x2
+        gridButtons[9].ActionType = "HOTKEY";
+        gridButtons[9].ColSpan = 2;
+        gridButtons[19].ActionType = "MEDIA_CONTROL";
+        gridButtons[19].ColSpan = 2;
+        gridButtons[19].RowSpan = 2;
+
+        DeckGridLayoutHelper.ApplyLayout(rows: 4, cols: 5, gridButtons);
+
+        Assert.Equal(1, gridButtons[9].LayoutRow);
+        Assert.Equal(3, gridButtons[9].LayoutCol);
+        Assert.Equal(2, gridButtons[9].LayoutColSpan);
+        Assert.Equal(1, gridButtons[9].LayoutRowSpan);
+        Assert.False(gridButtons[9].IsCoveredBySpan);
+        Assert.True(gridButtons[8].IsCoveredBySpan);
+
+        Assert.Equal(2, gridButtons[19].LayoutRow);
+        Assert.Equal(3, gridButtons[19].LayoutCol);
+        Assert.Equal(2, gridButtons[19].LayoutColSpan);
+        Assert.Equal(2, gridButtons[19].LayoutRowSpan);
+        Assert.False(gridButtons[19].IsCoveredBySpan);
+        Assert.True(gridButtons[13].IsCoveredBySpan);
+        Assert.True(gridButtons[14].IsCoveredBySpan);
+        Assert.True(gridButtons[18].IsCoveredBySpan);
+
+        // Shrink #20 back to 1x1 -> slots #14, #15, #19 become visible again
+        gridButtons[19].ColSpan = 1;
+        gridButtons[19].RowSpan = 1;
+        DeckGridLayoutHelper.ApplyLayout(rows: 4, cols: 5, gridButtons);
+
+        Assert.Equal(3, gridButtons[19].LayoutRow);
+        Assert.Equal(4, gridButtons[19].LayoutCol);
+        Assert.Equal(1, gridButtons[19].LayoutColSpan);
+        Assert.Equal(1, gridButtons[19].LayoutRowSpan);
+        Assert.False(gridButtons[13].IsCoveredBySpan);
+        Assert.False(gridButtons[14].IsCoveredBySpan);
+        Assert.False(gridButtons[18].IsCoveredBySpan);
+    }
 }

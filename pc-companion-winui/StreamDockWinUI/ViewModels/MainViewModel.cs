@@ -98,6 +98,12 @@ namespace StreamDockWinUI.ViewModels
             OnPropertyChanged(nameof(ActiveGridRows));
             OnPropertyChanged(nameof(ActiveGridCols));
             OnPropertyChanged(nameof(ActiveGridDimensionsLabel));
+            RecalculateGridLayout();
+        }
+
+        public void RecalculateGridLayout()
+        {
+            DeckGridLayoutHelper.ApplyLayout(ActiveGridRows, ActiveGridCols, GridButtons);
         }
 
         [ObservableProperty]
@@ -336,6 +342,17 @@ namespace StreamDockWinUI.ViewModels
                 or nameof(ButtonModel.DialPressActionValue))
             {
                 MarkButtonUnsaved(sender as ButtonModel ?? _trackedSelectedButton);
+            }
+
+            if (e.PropertyName is nameof(ButtonModel.ColSpan)
+                or nameof(ButtonModel.RowSpan)
+                or nameof(ButtonModel.ActionType)
+                or nameof(ButtonModel.Label)
+                or nameof(ButtonModel.IconName)
+                or nameof(ButtonModel.BackgroundColor)
+                or nameof(ButtonModel.WidgetKind))
+            {
+                RecalculateGridLayout();
             }
         }
 
@@ -690,6 +707,7 @@ namespace StreamDockWinUI.ViewModels
                 GridButtons.Add(btn);
             }
 
+            RecalculateGridLayout();
             SelectButton(GridButtons.First());
         }
     }

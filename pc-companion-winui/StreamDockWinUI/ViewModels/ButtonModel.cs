@@ -87,6 +87,27 @@ namespace StreamDockWinUI.ViewModels
         [ObservableProperty]
         private int _rowSpan = 1;
 
+        // Propiedades calculadas de layout 2D para el editor PC (no se serializan)
+        [ObservableProperty]
+        [property: Newtonsoft.Json.JsonIgnore]
+        private int _layoutRow;
+
+        [ObservableProperty]
+        [property: Newtonsoft.Json.JsonIgnore]
+        private int _layoutCol;
+
+        [ObservableProperty]
+        [property: Newtonsoft.Json.JsonIgnore]
+        private int _layoutColSpan = 1;
+
+        [ObservableProperty]
+        [property: Newtonsoft.Json.JsonIgnore]
+        private int _layoutRowSpan = 1;
+
+        [ObservableProperty]
+        [property: Newtonsoft.Json.JsonIgnore]
+        private bool _isCoveredBySpan;
+
         [ObservableProperty]
         private string? _liveWidget;
 

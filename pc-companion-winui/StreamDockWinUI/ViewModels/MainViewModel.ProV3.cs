@@ -166,7 +166,7 @@ namespace StreamDockWinUI.ViewModels
 
         [ObservableProperty] private string _soundboardMode = "cut";
         [ObservableProperty] private int _soundboardVolume = 85;
-        [ObservableProperty] private bool _requirePairingApproval;
+        [ObservableProperty] private bool _requirePairingApproval = true;
         [ObservableProperty] private int _activeWebSessionsCount;
         [ObservableProperty] private bool _isWebDeviceRegistered;
         [ObservableProperty] private string _webAccessPin = string.Empty;

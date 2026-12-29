@@ -1,0 +1,220 @@
+<UserControl x:Class="StreamDockWinUI.Views.Panels.InspectorBehaviorSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:StreamDockWinUI.ViewModels"
+             xmlns:controls="clr-namespace:StreamDockWinUI.Controls">
+    <StackPanel>
+        <!-- Comando / Ruta Asignada -->
+        <TextBlock Text="{DynamicResource Str_CommandAssignedHeader}"
+                   Foreground="{DynamicResource TextTertiaryBrush}"
+                   FontSize="12.5"
+                   FontWeight="Bold"
+                   Margin="2,12,0,5"/>
+        <Grid Margin="2,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox Grid.Column="0"
+                     Text="{Binding SelectedButton.ActionValue, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource MacTextBox}"
+                     FontSize="13.5"/>
+            <Button Grid.Column="1"
+                    Content="📁"
+                    Command="{Binding BrowseFileCommand}"
+                    Padding="9,5"
+                    Margin="6,0,0,0">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource MacSecondaryButton}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsBrowseFileVisible}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
+
+        <!-- Comportamiento y apariencia (siempre visible para todas las categorías) -->
+        <TextBlock Text="{DynamicResource Str_BehaviorAppearanceHeader}"
+                   Foreground="{DynamicResource TextTertiaryBrush}"
+                   FontSize="12.5"
+                   FontWeight="Bold"
+                   Margin="2,12,0,5"/>
+        <Border Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="10,9"
+                Margin="2,0">
+            <StackPanel>
+                <CheckBox IsChecked="{Binding SelectedButton.RequireConfirmation, Mode=TwoWay}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
+                          FontSize="13"
+                          Content="{DynamicResource Str_ConfirmHold}"
+                          ToolTip="{DynamicResource Str_TooltipConfirmHold}"
+                          Margin="0,0,0,6"/>
+                <CheckBox IsChecked="{Binding SelectedButton.IsPushToTalk, Mode=TwoWay}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
+                          FontSize="13"
+                          Content="{DynamicResource Str_PushToTalk}"
+                          ToolTip="{DynamicResource Str_TooltipPushToTalk}"
+                          Margin="0,0,0,8"/>
+
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,0,0,8"/>
+
+                <!-- ALTERNAR 2 ESTADOS VISUALES (ON / OFF) -->
+                <CheckBox IsChecked="{Binding SelectedButton.ToggleStateEnabled, Mode=TwoWay}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
+                          FontSize="13"
+                          Content="{DynamicResource Str_ToggleTwoStates}"
+                          ToolTip="{DynamicResource Str_TooltipToggleTwoStates}"
+                          Margin="0,0,0,6"/>
+
+                <StackPanel Visibility="{Binding SelectedButton.ToggleStateEnabled, Converter={StaticResource BoolToVis}}"
+                            Margin="0,0,0,6">
+                    <TextBlock Text="{DynamicResource Str_OnStateLabelHeader}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               Margin="1,0,0,3"/>
+                    <TextBox Text="{Binding SelectedButton.ToggleLabel, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource MacTextBox}"
+                             FontSize="13"
+                             Margin="0,0,0,6"
+                             ToolTip="{DynamicResource Str_TooltipOnStateLabel}"/>
+
+                    <TextBlock Text="{DynamicResource Str_OnStateColorHeader}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               Margin="1,0,0,4"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#16A34A" Background="#16A34A" Width="20" Height="20" Margin="0,0,4,0" Style="{StaticResource MacColorSwatchButton}" ToolTip="Verde (#16A34A)"/>
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#DC2626" Background="#DC2626" Width="20" Height="20" Margin="0,0,4,0" Style="{StaticResource MacColorSwatchButton}" ToolTip="Rojo (#DC2626)"/>
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#2563EB" Background="#2563EB" Width="20" Height="20" Margin="0,0,4,0" Style="{StaticResource MacColorSwatchButton}" ToolTip="Azul (#2563EB)"/>
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#EA580C" Background="#EA580C" Width="20" Height="20" Margin="0,0,4,0" Style="{StaticResource MacColorSwatchButton}" ToolTip="Naranja (#EA580C)"/>
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#9333EA" Background="#9333EA" Width="20" Height="20" Margin="0,0,4,0" Style="{StaticResource MacColorSwatchButton}" ToolTip="Morado (#9333EA)"/>
+                            <Button Command="{Binding SelectToggleColorCommand}" CommandParameter="#FE2C55" Background="#FE2C55" Width="20" Height="20" Style="{StaticResource MacColorSwatchButton}" ToolTip="Rosa (#FE2C55)"/>
+                        </StackPanel>
+                        <TextBox Grid.Column="2"
+                                 Text="{Binding SelectedButton.ToggleColor, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource MacTextBox}"
+                                 FontSize="12.5"
+                                 ToolTip="{DynamicResource Str_TooltipOnColorHex}"/>
+                    </Grid>
+                </StackPanel>
+
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,4,0,8"/>
+
+                <!-- TAMAÑO EN CUADRÍCULA -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{DynamicResource Str_WidthColsHeader}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding AvailableSpanSizes}"
+                                  SelectedItem="{Binding SelectedButton.ColSpan, Mode=TwoWay}"
+                                  Style="{StaticResource MacComboBox}"
+                                  FontSize="13"
+                                  Height="30"
+                                  ToolTip="{DynamicResource Str_TooltipWidthCols}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{DynamicResource Str_HeightRowsHeader}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding AvailableSpanSizes}"
+                                  SelectedItem="{Binding SelectedButton.RowSpan, Mode=TwoWay}"
+                                  Style="{StaticResource MacComboBox}"
+                                  FontSize="13"
+                                  Height="30"
+                                  ToolTip="{DynamicResource Str_TooltipHeightRows}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- DIAL ROTATIVO (EDICIÓN, NAVEGACIÓN Y DISEÑO) -->
+                <Border Background="{DynamicResource WindowBgBrush}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="10,8"
+                        Margin="0,10,0,0">
+                    <StackPanel>
+                        <CheckBox IsChecked="{Binding SelectedButton.IsDialWidget, Mode=TwoWay}"
+                                  Style="{StaticResource IosToggleSwitch}"
+                                  Content="🎛️ Dial Rotativo"
+                                  FontWeight="SemiBold"
+                                  Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding SelectedButton.DialCompatibilityHint}"
+                                   FontSize="10.5"
+                                   TextWrapping="Wrap"
+                                   Margin="1,0,0,6">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedButton.IsDialWidget}" Value="True">
+                                            <Setter Property="Foreground" Value="#38BDF8"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel Visibility="{Binding SelectedButton.IsDialWidget, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Acción del Dial (giro ↺ / ↻)"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       Margin="1,0,0,2"/>
+                            <ComboBox ItemsSource="{Binding AvailableDialActionPresets}"
+                                      SelectedValuePath="Key"
+                                      DisplayMemberPath="Display"
+                                      SelectedValue="{Binding SelectedButton.DialPresetKey, Mode=TwoWay}"
+                                      Style="{StaticResource MacComboBox}"
+                                      Height="28"
+                                      Margin="0,0,0,6"/>
+
+                            <!-- Rango y paso -->
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Mín" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                    <TextBox Text="{Binding SelectedButton.DialMin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Mínimo"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Máx" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                    <TextBox Text="{Binding SelectedButton.DialMax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Máximo"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Paso" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                    <TextBox Text="{Binding SelectedButton.DialStep, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Paso"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Unidad" FontSize="9.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="1,0,0,1"/>
+                                    <TextBox Text="{Binding SelectedButton.DialUnit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Height="26" ToolTip="Unidad (%)"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

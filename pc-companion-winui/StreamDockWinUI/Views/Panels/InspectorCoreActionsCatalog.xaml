@@ -1,0 +1,944 @@
+<UserControl x:Class="StreamDockWinUI.Views.Panels.InspectorCoreActionsCatalog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:StreamDockWinUI.ViewModels"
+             xmlns:controls="clr-namespace:StreamDockWinUI.Controls">
+    <StackPanel>
+        <!-- ==================== 1. AUDIO PC ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="AUDIO_PC">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_AudioPcHeader}" FontWeight="Bold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2">
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="PLAY_PAUSE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource ApplePurpleTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_PlayPause}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_PlayPause}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_PlayPauseSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="VOLUME_MUTE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleRedTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Mute}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_MutePc}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_MutePcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="VOLUME_UP">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleGreenTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_VolUp}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_VolUp}" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_VolUpSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="VOLUME_DOWN">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleOrangeTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_VolDown}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_VolDown}" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_VolDownSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="PREV_TRACK">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleBlueTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Prev}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_PrevTrack}" FontWeight="SemiBold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_PrevTrackSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="NEXT_TRACK">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleBlueTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Next}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_NextTrack}" FontWeight="SemiBold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_NextTrackSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+            <Button Style="{StaticResource MacPresetCardButton}"
+                    Background="{DynamicResource ApplePurpleTintBrush}"
+                    BorderBrush="{DynamicResource ApplePurpleBrush}"
+                    Command="{Binding SelectActionPresetCommand}"
+                    CommandParameter="VOLUME_SLIDER_PC">
+                <StackPanel HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Data="{StaticResource Icon_Sliders}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0"/>
+                        <TextBlock Text="{DynamicResource Str_VolPcBar}" FontWeight="Bold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="13" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Str_VolPcBarSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- ==================== 2. SPOTIFY EXCLUSIVO ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="SPOTIFY">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_SpotifyHeader}" FontWeight="Bold" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2">
+                <Button Style="{StaticResource MacPresetCardButton}" BorderBrush="{DynamicResource SpotifyGreenBrush}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_PLAY_PAUSE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource SpotifyTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_PlayPause}" Fill="{DynamicResource SpotifyGreenBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_PlayPause}" FontWeight="SemiBold" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_SpotifyOnly}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" BorderBrush="{DynamicResource SpotifyGreenBrush}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_OPEN">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource SpotifyTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Spotify}" Fill="{DynamicResource SpotifyGreenBrush}" Stretch="Uniform" Width="15" Height="15"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_OpenSpotify}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_ShowWindow}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_PREV">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource SpotifyTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Prev}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_Prev}" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_PrevTrackSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_NEXT">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource SpotifyTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Next}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_Next}" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_NextTrackSub2}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_VOL_UP">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource SpotifyTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_VolUp}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_SpotifyVolUp}" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_SpotifyVolUpSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SPOTIFY_VOL_DOWN">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleOrangeTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_VolDown}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_SpotifyVolDown}" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_SpotifyVolDownSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+            <Button Style="{StaticResource MacPresetCardButton}"
+                    Background="{DynamicResource SpotifyTintBrush}"
+                    BorderBrush="{DynamicResource SpotifyGreenBrush}"
+                    Command="{Binding SelectActionPresetCommand}"
+                    CommandParameter="VOLUME_SLIDER_SPOTIFY">
+                <StackPanel HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Data="{StaticResource Icon_Sliders}" Fill="{DynamicResource SpotifyGreenBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0"/>
+                        <TextBlock Text="{DynamicResource Str_SpotifyBar}" FontWeight="Bold" Foreground="{DynamicResource SpotifyGreenBrush}" FontSize="13" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{DynamicResource Str_SpotifyBarSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource MacPresetCardButton}"
+                    Background="{DynamicResource AppleRedTintBrush}"
+                    BorderBrush="{DynamicResource AppleRedBrush}"
+                    Command="{Binding SelectActionPresetCommand}"
+                    CommandParameter="SPOTIFY_MUTE">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Path Data="{StaticResource Icon_Mute}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0"/>
+                    <TextBlock Text="{DynamicResource Str_MuteSpotify}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="13" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- ==================== 3. ABRIR APLICACIÓN ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="LAUNCH_APP">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_LaunchAppHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="12.5" Margin="2,0,0,8"/>
+            <Button Style="{StaticResource MacPrimaryButton}"
+                    Command="{Binding BrowseFileCommand}"
+                    HorizontalContentAlignment="Stretch"
+                    Padding="12,11"
+                    Margin="2,0,2,10">
+                <DockPanel>
+                    <Border Width="30" Height="30" CornerRadius="8" Background="#33FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <Path Data="{StaticResource Icon_Folder}" Fill="#FFFFFF" Stretch="Uniform" Width="15" Height="15"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Str_SelectProgram}" FontWeight="Bold" Foreground="#FFFFFF" FontSize="13.5"/>
+                        <TextBlock Text="{DynamicResource Str_SelectProgramSub}" Foreground="#DDFFFFFF" FontSize="12"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="11"
+                    Padding="10"
+                    Margin="2,0,2,10">
+                <TextBlock Text="{DynamicResource Str_LaunchAppTip}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           FontSize="12.5"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- ACCIONES SECUNDARIAS LIGADAS AL PROGRAMA ASIGNADO -->
+            <TextBlock Text="{DynamicResource Str_SecondaryAppHeader}"
+                       Foreground="{DynamicResource AppleBlueBrush}"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Margin="2,2,0,5"/>
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="11"
+                    Padding="10,9"
+                    Margin="2,0">
+                <StackPanel>
+                    <!-- Aviso cuando aún no se eligió un programa -->
+                    <TextBlock Visibility="{Binding NoAssignedAppNoticeVisible, Converter={StaticResource BoolToVis}}"
+                               Text="{DynamicResource Str_NoAssignedAppNotice}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"/>
+
+                    <!-- Controles ligados al ejecutable asignado -->
+                    <StackPanel Visibility="{Binding HasAssignedAppForProActions, Converter={StaticResource BoolToVis}}">
+                        <Border Background="{DynamicResource AppleBlueTintBrush}"
+                                CornerRadius="7"
+                                Padding="8,5"
+                                Margin="0,0,0,7">
+                            <TextBlock Text="{Binding LinkedAppHeaderText}"
+                                       Foreground="{DynamicResource AppleBlueBrush}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Border>
+
+                        <!-- PROCESO REAL A CONTROLAR (CON BOTÓN "🎯 ELEGIR ABIERTO" PARA LAUNCHERS/JUEGOS) -->
+                        <TextBlock Text="{DynamicResource Str_TargetProcessHeader}"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Margin="1,0,0,3"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0"
+                                     Text="{Binding EditableTargetExeName, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource MacTextBox}"
+                                     FontSize="12.5"
+                                     ToolTip="{DynamicResource Str_TooltipTargetExe}"/>
+                            <Button Grid.Column="1"
+                                    Content="✓"
+                                    Command="{Binding ApplyManualTargetExeCommand}"
+                                    Style="{StaticResource MacSecondaryButton}"
+                                    FontSize="12.5"
+                                    Padding="7,4"
+                                    Margin="4,0,0,0"
+                                    ToolTip="{DynamicResource Str_TooltipApplyExe}"/>
+                            <Button Grid.Column="2"
+                                    Content="{DynamicResource Str_OpenAppsBtn}"
+                                    Command="{Binding ToggleRunningAppsPickerCommand}"
+                                    Style="{StaticResource MacSecondaryButton}"
+                                    FontSize="12"
+                                    Padding="7,4"
+                                    Margin="4,0,0,0"
+                                    ToolTip="{DynamicResource Str_TooltipOpenApps}"/>
+                        </Grid>
+
+                        <!-- Selector desplegable de ventanas abiertas ahora mismo -->
+                        <Border Visibility="{Binding IsRunningAppsPickerVisible, Converter={StaticResource BoolToVis}}"
+                                Background="{DynamicResource CardElevatedBgBrush}"
+                                BorderBrush="{DynamicResource AppleBlueBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="8,7"
+                                Margin="0,0,0,8">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{DynamicResource Str_PickOpenAppHeader}"
+                                               Foreground="{DynamicResource AppleBlueBrush}"
+                                               FontSize="11.5"
+                                               FontWeight="Bold"
+                                               VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1"
+                                            Content="↻"
+                                            Command="{Binding RefreshRunningAppsListCommand}"
+                                            Style="{StaticResource MacSecondaryButton}"
+                                            FontSize="12.5"
+                                            Padding="6,1"
+                                            Height="20"
+                                            ToolTip="{DynamicResource Str_TooltipRefreshWindows}"/>
+                                </Grid>
+                                <ComboBox ItemsSource="{Binding RunningAppsForPicker}"
+                                          SelectedItem="{Binding SelectedRunningAppOption, Mode=TwoWay}"
+                                          DisplayMemberPath="DisplayLabel"
+                                          Style="{StaticResource MacComboBox}"
+                                          FontSize="12.5"
+                                          Height="30"/>
+                                <TextBlock Text="{DynamicResource Str_TargetExeTip}"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Margin="1,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,2,0,8"/>
+
+                        <!-- PULSACIÓN LARGA -->
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{DynamicResource Str_LongPressHeader}"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Content="{DynamicResource Str_RemoveBtn}"
+                                    Command="{Binding ClearLongPressActionCommand}"
+                                    Visibility="{Binding HasLongPressAction, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource MacSecondaryButton}"
+                                    FontSize="11.5"
+                                    Padding="7,2"
+                                    Height="22"
+                                    ToolTip="{DynamicResource Str_TooltipRemoveSecondary}"/>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Str_CategoryLabel}"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Margin="1,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding AppProActionCategories}"
+                                  SelectedItem="{Binding SelectedLongPressCategory, Mode=TwoWay}"
+                                  DisplayMemberPath="DisplayName"
+                                  Style="{StaticResource MacComboBox}"
+                                  FontSize="13"
+                                  Height="30"
+                                  Margin="0,0,0,6"/>
+
+                        <StackPanel Visibility="{Binding HasLongPressAction, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{DynamicResource Str_SubActionLabel}"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Margin="1,0,0,3"/>
+                            <ComboBox ItemsSource="{Binding LongPressSubActions}"
+                                      SelectedItem="{Binding SelectedLongPressSubAction, Mode=TwoWay}"
+                                      DisplayMemberPath="DisplayName"
+                                      Style="{StaticResource MacComboBox}"
+                                      FontSize="13"
+                                      Height="30"
+                                      Margin="0,0,0,4"/>
+                        </StackPanel>
+
+                        <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,6,0,8"/>
+
+                        <!-- DOBLE TOQUE -->
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{DynamicResource Str_DoubleTapHeader}"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Content="{DynamicResource Str_RemoveBtn}"
+                                    Command="{Binding ClearDoubleTapActionCommand}"
+                                    Visibility="{Binding HasDoubleTapAction, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource MacSecondaryButton}"
+                                    FontSize="11.5"
+                                    Padding="7,2"
+                                    Height="22"
+                                    ToolTip="{DynamicResource Str_TooltipRemoveDoubleTap}"/>
+                        </Grid>
+
+                        <TextBlock Text="{DynamicResource Str_CategoryLabel}"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Margin="1,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding AppProActionCategories}"
+                                  SelectedItem="{Binding SelectedDoubleTapCategory, Mode=TwoWay}"
+                                  DisplayMemberPath="DisplayName"
+                                  Style="{StaticResource MacComboBox}"
+                                  FontSize="13"
+                                  Height="30"
+                                  Margin="0,0,0,6"/>
+
+                        <StackPanel Visibility="{Binding HasDoubleTapAction, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{DynamicResource Str_SubActionLabel}"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Margin="1,0,0,3"/>
+                            <ComboBox ItemsSource="{Binding DoubleTapSubActions}"
+                                      SelectedItem="{Binding SelectedDoubleTapSubAction, Mode=TwoWay}"
+                                      DisplayMemberPath="DisplayName"
+                                      Style="{StaticResource MacComboBox}"
+                                      FontSize="13"
+                                      Height="30"
+                                      Margin="0,0,0,2"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{DynamicResource Str_OnlyAffectsAppTip}"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Margin="1,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ==================== 4. GESTIÓN DE VENTANAS ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="WINDOWS">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_WinMgmtHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleCyanBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2">
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="WIN_MINIMIZE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleBlueTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_WinMin}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_WinMinimize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_WinMinimizeSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="WIN_MAXIMIZE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleGreenTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_WinMax}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_WinMaximize}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_WinMaximizeSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="WIN_CLOSE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleRedTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_WinClose}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_WinClose}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_WinCloseSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SHOW_DESKTOP">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource ApplePurpleTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Desktop}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_WinShowDesktop}" FontWeight="SemiBold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_WinShowDesktopSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+        </StackPanel>
+
+        <!-- ==================== 5. OBS STUDIO ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="OBS_SCENE_SWITCH">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_ObsQuickHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleCyanBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="START_STREAM">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AppleGreenTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_Stream}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsStream}" FontWeight="SemiBold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsStreamSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="START_RECORD">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AppleRedTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_Record}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="11" Height="11"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsRecord}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsRecordSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="PAUSE_RECORD">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AppleOrangeTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_Pause}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="11.5" Height="11.5"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsPauseRec}" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsPauseRecSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="SAVE_REPLAY">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource ApplePurpleTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_Replay}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="12.5" Height="12.5"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsReplay}" FontWeight="SemiBold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsReplaySub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="TOGGLE_MUTE">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AppleOrangeTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_MicOff}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="12" Height="12"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsMuteMic}" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsMuteMicSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" HorizontalContentAlignment="Left" Command="{Binding SelectActionPresetCommand}" CommandParameter="Escena Principal">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource AppleCyanTintBrush}" Margin="0,0,7,0">
+                            <Path Data="{StaticResource Icon_Layers}" Fill="{DynamicResource AppleCyanBrush}" Stretch="Uniform" Width="12.5" Height="12.5"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Str_ObsMainScene}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
+                            <TextBlock Text="{DynamicResource Str_ObsMainSceneSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <!-- Escenas Detectadas en OBS -->
+            <StackPanel Margin="0,2,0,6">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasObsScenes}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{DynamicResource Str_DetectedScenes}" FontWeight="Bold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding ObsScenes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource MacPresetCardButton}"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding DataContext.SelectObsItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding IconEmoji}" FontSize="13" Margin="0,0,4,0"/>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Fuentes y Audio Detectados en OBS -->
+            <StackPanel Margin="0,2,0,6">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasObsSources}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{DynamicResource Str_ObsSourcesHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleGreenBrush}" FontSize="12.5" Margin="2,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding ObsSources}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="1"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource MacPresetCardButton}"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding DataContext.SelectObsItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <TextBlock Text="{Binding IconEmoji}" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Configuración WebSocket OBS -->
+            <Border Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="10"
+                    Margin="2,4">
+                <StackPanel>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,4,0">
+                            <TextBlock Text="{DynamicResource Str_ObsHost}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,3"/>
+                            <TextBox Text="{Binding ObsHost, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Padding="7,4" FontSize="13"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                            <TextBlock Text="{DynamicResource Str_ObsPort}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,3"/>
+                            <TextBox Text="{Binding ObsPort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Padding="7,4" FontSize="13"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{DynamicResource Str_ObsPassword}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,3"/>
+                    <TextBox Text="{Binding ObsPassword, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource MacTextBox}" Padding="7,4" FontSize="13" Margin="0,0,0,8"/>
+                    <Button Command="{Binding ScanObsWebSocketCommand}"
+                            Style="{StaticResource MacPrimaryButton}"
+                            Content="{DynamicResource Str_ObsScanBtn}"
+                            FontSize="13"
+                            Padding="8,7"/>
+                    <TextBlock Text="{Binding ObsScanStatus}"
+                               Foreground="{DynamicResource AppleBlueBrush}"
+                               FontSize="12.5"
+                               Margin="0,5,0,0"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ==================== 6. ATAJOS DE TECLADO ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="KEYBOARD_HOTKEY">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_HotkeyRecorderHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleYellowBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <Border CornerRadius="12" Padding="10" Margin="2,0,2,8" BorderThickness="1.5">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource AppleYellowTintBrush}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppleYellowBrush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRecordingHotkey}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AppleRedTintBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AppleRedBrush}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Button Command="{Binding ToggleHotkeyRecordingCommand}" Style="{StaticResource MacGhostButton}" HorizontalContentAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{DynamicResource Str_HotkeyRecordStart}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource AppleYellowBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRecordingHotkey}" Value="True">
+                                            <Setter Property="Text" Value="{DynamicResource Str_HotkeyRecordingNow}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource AppleRedBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{DynamicResource Str_HotkeyPrompt}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Button>
+            </Border>
+
+            <TextBlock Text="{DynamicResource Str_WinHotkeysHeader}" FontWeight="Bold" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="12" Margin="2,4,0,5"/>
+            <TextBox Text="{Binding HotkeySearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource MacTextBox}"
+                     FontSize="13"
+                     Margin="2,0,2,6"
+                     ToolTip="{DynamicResource Str_TooltipHotkeySearch}"/>
+
+            <WrapPanel Margin="0,0,0,6">
+                <Button Content="{DynamicResource Str_HkCatAll}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Todos" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatEditing}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Edición" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatWindows}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Ventanas" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatSystem}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Sistema" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatCapture}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Capturas" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatBrowser}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Navegador" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatFiles}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Archivos" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+                <Button Content="{DynamicResource Str_HkCatAccessibility}" Command="{Binding SelectHotkeyGroupCommand}" CommandParameter="Accesibilidad" Style="{StaticResource MacTintedPillButton}" FontSize="11.5" Padding="7,3" Margin="2"/>
+            </WrapPanel>
+
+            <ItemsControl ItemsSource="{Binding FilteredWindowsHotkeys}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource MacPresetCardButton}"
+                                Command="{Binding DataContext.ApplyWindowsHotkeyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}"
+                                Padding="7,6">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12.5" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Icon}"/>
+                                    <Run Text=" "/>
+                                    <Run Text="{Binding Title}"/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding DisplayKeys}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- ==================== 7. IR A PÁGINA (NAVIGATE) ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="NAVIGATE">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_AndroidPanelsHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleBlueBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2" Margin="0,0,0,10">
+                <Button Style="{StaticResource MacPresetCardButton}"
+                        BorderBrush="{DynamicResource AppleBlueBrush}"
+                        Command="{Binding SelectAppPanelCommand}"
+                        CommandParameter="PANEL:QUICK_DECK">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleBlueTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Bolt}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="Quick Deck" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_QuickDeckSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}"
+                        BorderBrush="{DynamicResource AppleGreenBrush}"
+                        Command="{Binding SelectAppPanelCommand}"
+                        CommandParameter="PANEL:PC_MONITOR">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleGreenTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Chart}" Fill="{DynamicResource AppleGreenBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_MonitorPcTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_MonitorPcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}"
+                        BorderBrush="{DynamicResource AppleIndigoBrush}"
+                        Command="{Binding SelectAppPanelCommand}"
+                        CommandParameter="PANEL:OBS_STUDIO">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleCyanTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Obs}" Fill="{DynamicResource AppleCyanBrush}" Stretch="Uniform" Width="15" Height="15"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_ObsPanelTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_ObsPanelSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}"
+                        BorderBrush="{DynamicResource AppleRedBrush}"
+                        Command="{Binding SelectAppPanelCommand}"
+                        CommandParameter="PANEL:TIKTOK_LIVE">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource TikTokTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_TikTok}" Fill="{DynamicResource TikTokAccentBrush}" Stretch="Uniform" Width="14" Height="14"/>
+                        </Border>
+                        <TextBlock Text="TikTok LIVE" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_LiveConsoleSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <TextBlock Text="{DynamicResource Str_DestinationPageHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleIndigoBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <ItemsControl ItemsSource="{Binding Profiles}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource MacPresetCardButton}"
+                                BorderBrush="{DynamicResource AppleIndigoBrush}"
+                                Command="{Binding DataContext.SelectNavigateProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource AppleIndigoTintBrush}" HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource Icon_Page}" Fill="{DynamicResource AppleIndigoBrush}" Stretch="Uniform" Width="13" Height="13"/>
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                                <TextBlock Text="{DynamicResource Str_OpenPage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- ==================== 8. SISTEMA PC ==================== -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedCategoryTab}" Value="SYSTEM_COMMAND">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{DynamicResource Str_PowerSecurityHeader}" FontWeight="Bold" Foreground="{DynamicResource AppleRedBrush}" FontSize="12.5" Margin="2,0,0,6"/>
+            <UniformGrid Columns="2">
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="LOCK_WORKSTATION">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleBlueTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Lock}" Fill="{DynamicResource AppleBlueBrush}" Stretch="Uniform" Width="13.5" Height="13.5"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_LockPc}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_LockPcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SLEEP">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource ApplePurpleTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Sleep}" Fill="{DynamicResource ApplePurpleBrush}" Stretch="Uniform" Width="13.5" Height="13.5"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_SleepPc}" FontWeight="SemiBold" Foreground="{DynamicResource ApplePurpleBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_SleepPcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="REBOOT">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleOrangeTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Reboot}" Fill="{DynamicResource AppleOrangeBrush}" Stretch="Uniform" Width="13.5" Height="13.5"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_RebootPc}" FontWeight="SemiBold" Foreground="{DynamicResource AppleOrangeBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_RebootPcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource MacPresetCardButton}" Command="{Binding SelectActionPresetCommand}" CommandParameter="SHUTDOWN">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AppleRedTintBrush}" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon_Power}" Fill="{DynamicResource AppleRedBrush}" Stretch="Uniform" Width="13.5" Height="13.5"/>
+                        </Border>
+                        <TextBlock Text="{DynamicResource Str_ShutdownPc}" FontWeight="SemiBold" Foreground="{DynamicResource AppleRedBrush}" FontSize="13" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_ShutdownPcSub}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

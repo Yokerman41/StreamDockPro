@@ -20,13 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -63,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,9 +72,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamdock.pro.data.models.Button as ButtonModel
@@ -973,7 +975,6 @@ fun GridScreen(
                 // Adaptabilidad inteligente: en horizontal (Landscape), rotamos perfiles verticales
                 val displayCols = if (isLandscape && rawRows > rawCols) rawRows else rawCols
                 val displayRows = if (isLandscape && rawRows > rawCols) rawCols else rawRows
-                val totalCells = rawRows * rawCols
 
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -993,21 +994,33 @@ fun GridScreen(
                         val fitHeight = ((this.maxHeight - spacing * (displayRows - 1)) / displayRows).coerceAtLeast(44.dp)
 
                         val tileHeight = minOf(cellWidth, fitHeight).coerceAtLeast(52.dp)
+                        val placements = remember(displayRows, displayCols, pageButtonsByPos) {
+                            computeDeckGridPlacements(
+                                displayRows = displayRows,
+                                displayCols = displayCols,
+                                buttonsByPos = pageButtonsByPos,
+                            )
+                        }
+                        val totalGridHeight = tileHeight * displayRows + spacing * (displayRows - 1)
+                        val needsVerticalScroll = totalGridHeight > this.maxHeight + 1.dp
+                        val gridScrollState = rememberScrollState()
 
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(displayCols),
-                            horizontalArrangement = Arrangement.spacedBy(spacing),
-                            verticalArrangement = Arrangement.spacedBy(spacing),
-                            modifier = Modifier.fillMaxSize(),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(gridScrollState, enabled = needsVerticalScroll),
+                            contentAlignment = if (needsVerticalScroll) Alignment.TopCenter else Alignment.Center,
                         ) {
-                            items(
-                                count = totalCells,
-                                key = { index -> "${pageProfile.id}:$index" },
-                                span = { index ->
-                                    val spanCols = (pageButtonsByPos[index]?.colSpan ?: 1).coerceIn(1, displayCols)
-                                    androidx.compose.foundation.lazy.grid.GridItemSpan(spanCols)
-                                },
-                            ) { index ->
+                            Layout(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(totalGridHeight),
+                                content = {
+                                    placements.forEach { placement ->
+                                        val index = placement.position
+                                        key(pageProfile.id, index) {
+                                            val spanHeight = tileHeight * placement.rowSpan +
+                                                spacing * (placement.rowSpan - 1)
                                 val button = pageButtonsByPos[index]
                                 val isBeingMoved = movingFromPosition == index
                                 val isMoveTarget = movingFromPosition != null && movingFromPosition != index
@@ -1071,7 +1084,7 @@ fun GridScreen(
                                     isEditMode = isEditMode,
                                     isMovingSource = isBeingMoved,
                                     isMoveDestinationCandidate = isMoveTarget,
-                                    tileHeight = tileHeight,
+                                    tileHeight = spanHeight,
                                     isDialTile = isRotaryDialTile,
                                     dialMin = button?.dialMin ?: 0,
                                     dialMax = button?.dialMax ?: 100,
@@ -1180,6 +1193,39 @@ fun GridScreen(
                                         }
                                     },
                                 )
+                                        }
+                                    }
+                                },
+                            ) { measurables, constraints ->
+                                val spacingPx = spacing.roundToPx()
+                                val totalWidthPx = constraints.maxWidth.coerceAtLeast(displayCols)
+                                val cellWidthPx = ((totalWidthPx - spacingPx * (displayCols - 1)) / displayCols)
+                                    .coerceAtLeast(1)
+                                val cellHeightPx = tileHeight.roundToPx().coerceAtLeast(1)
+                                val totalHeightPx = (cellHeightPx * displayRows + spacingPx * (displayRows - 1))
+                                    .coerceAtLeast(1)
+
+                                val placeables = measurables.mapIndexed { i, measurable ->
+                                    val p = placements[i]
+                                    val x = p.col * (cellWidthPx + spacingPx)
+                                    val endCol = p.col + p.colSpan
+                                    val w = if (endCol >= displayCols) {
+                                        (totalWidthPx - x).coerceAtLeast(1)
+                                    } else {
+                                        (p.colSpan * cellWidthPx + (p.colSpan - 1) * spacingPx).coerceAtLeast(1)
+                                    }
+                                    val h = (p.rowSpan * cellHeightPx + (p.rowSpan - 1) * spacingPx).coerceAtLeast(1)
+                                    measurable.measure(Constraints.fixed(w, h))
+                                }
+
+                                layout(totalWidthPx, totalHeightPx) {
+                                    placeables.forEachIndexed { i, placeable ->
+                                        val p = placements[i]
+                                        val x = p.col * (cellWidthPx + spacingPx)
+                                        val y = p.row * (cellHeightPx + spacingPx)
+                                        placeable.placeRelative(x, y)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1913,4 +1959,183 @@ private fun QuickMenuActionRow(
             )
         }
     }
+}
+
+internal data class DeckCellPlacement(
+    val position: Int,
+    val row: Int,
+    val col: Int,
+    val colSpan: Int,
+    val rowSpan: Int,
+)
+
+/**
+ * Calcula la ubicación 2D de cada celda de la cuadrícula respetando tanto `colSpan` (ancho)
+ * como `rowSpan` (alto) con expansión automática multidireccional:
+ * - Cada botón activo conserva su `position` original (al volver a 1×1 regresa a su celda).
+ * - Si no cabe hacia la derecha o hacia abajo (por borde o por otro botón configurado), busca
+ *   automáticamente espacios libres adyacentes en cualquier dirección (izquierda, arriba o mixto).
+ * - Nunca pisa otros botones configurados ni se desborda fuera de la cuadrícula.
+ */
+internal fun computeDeckGridPlacements(
+    displayRows: Int,
+    displayCols: Int,
+    buttonsByPos: Map<Int, ButtonModel>,
+): List<DeckCellPlacement> {
+    val rows = displayRows.coerceAtLeast(1)
+    val cols = displayCols.coerceAtLeast(1)
+    val totalSlots = rows * cols
+    val occupied = HashSet<Int>(totalSlots)
+    val activePositions = ArrayList<Int>()
+
+    // 1) Reservar las celdas ancla de todos los botones activos (configurados o con tamaño > 1×1)
+    for (pos in 0 until totalSlots) {
+        val btn = buttonsByPos[pos]
+        if (btn != null && isDeckTileActive(btn)) {
+            occupied.add(pos)
+            activePositions.add(pos)
+        }
+    }
+
+    val placements = ArrayList<DeckCellPlacement>(totalSlots)
+
+    // 2) Expandir cada botón activo tomando los espacios libres más cercanos en cualquier dirección
+    for (pos in activePositions) {
+        val btn = buttonsByPos[pos]!!
+        val anchorRow = pos / cols
+        val anchorCol = pos % cols
+        val reqColSpan = btn.colSpan.coerceIn(1, 4)
+        val reqRowSpan = btn.rowSpan.coerceIn(1, 4)
+
+        val placement = if (reqColSpan == 1 && reqRowSpan == 1) {
+            DeckCellPlacement(
+                position = pos,
+                row = anchorRow,
+                col = anchorCol,
+                colSpan = 1,
+                rowSpan = 1,
+            )
+        } else {
+            findBestSpanRect(
+                anchorRow = anchorRow,
+                anchorCol = anchorCol,
+                requestedColSpan = reqColSpan,
+                requestedRowSpan = reqRowSpan,
+                rows = rows,
+                cols = cols,
+                occupied = occupied,
+            )
+        }
+
+        for (rr in placement.row until placement.row + placement.rowSpan) {
+            for (cc in placement.col until placement.col + placement.colSpan) {
+                occupied.add(rr * cols + cc)
+            }
+        }
+        placements.add(placement)
+    }
+
+    // 3) Emitir las celdas vacías que no fueron absorbidas por ningún botón expandido
+    for (pos in 0 until totalSlots) {
+        if (pos !in occupied) {
+            placements.add(
+                DeckCellPlacement(
+                    position = pos,
+                    row = pos / cols,
+                    col = pos % cols,
+                    colSpan = 1,
+                    rowSpan = 1,
+                ),
+            )
+        }
+    }
+
+    placements.sortBy { it.position }
+    return placements
+}
+
+private fun isDeckTileActive(btn: ButtonModel): Boolean =
+    com.streamdock.pro.data.repository.StreamDockRepository.isButtonConfigured(btn) ||
+        btn.colSpan > 1 ||
+        btn.rowSpan > 1
+
+private fun findBestSpanRect(
+    anchorRow: Int,
+    anchorCol: Int,
+    requestedColSpan: Int,
+    requestedRowSpan: Int,
+    rows: Int,
+    cols: Int,
+    occupied: Set<Int>,
+): DeckCellPlacement {
+    val maxW = requestedColSpan.coerceIn(1, cols)
+    val maxH = requestedRowSpan.coerceIn(1, rows)
+
+    var bestRow = anchorRow
+    var bestCol = anchorCol
+    var bestW = 1
+    var bestH = 1
+    var bestArea = 1
+    var bestDimDiff = (maxW - 1) + (maxH - 1)
+    var bestShiftScore = 0
+
+    for (h in maxH downTo 1) {
+        val minStartRow = (anchorRow - h + 1).coerceAtLeast(0)
+        val maxStartRow = anchorRow.coerceAtMost(rows - h)
+        if (minStartRow > maxStartRow) continue
+
+        for (w in maxW downTo 1) {
+            val area = w * h
+            if (area < bestArea) continue
+
+            val minStartCol = (anchorCol - w + 1).coerceAtLeast(0)
+            val maxStartCol = anchorCol.coerceAtMost(cols - w)
+            if (minStartCol > maxStartCol) continue
+
+            val dimDiff = (maxW - w) + (maxH - h)
+
+            for (sr in maxStartRow downTo minStartRow) {
+                for (sc in maxStartCol downTo minStartCol) {
+                    val shiftScore = (anchorCol - sc) + (anchorRow - sr)
+                    val isBetter = when {
+                        area > bestArea -> true
+                        area < bestArea -> false
+                        dimDiff < bestDimDiff -> true
+                        dimDiff > bestDimDiff -> false
+                        shiftScore < bestShiftScore -> true
+                        else -> false
+                    }
+                    if (!isBetter) continue
+
+                    var fits = true
+                    check@ for (rr in sr until sr + h) {
+                        for (cc in sc until sc + w) {
+                            if (rr == anchorRow && cc == anchorCol) continue
+                            if ((rr * cols + cc) in occupied) {
+                                fits = false
+                                break@check
+                            }
+                        }
+                    }
+                    if (fits) {
+                        bestRow = sr
+                        bestCol = sc
+                        bestW = w
+                        bestH = h
+                        bestArea = area
+                        bestDimDiff = dimDiff
+                        bestShiftScore = shiftScore
+                    }
+                }
+            }
+        }
+    }
+
+    return DeckCellPlacement(
+        position = anchorRow * cols + anchorCol,
+        row = bestRow,
+        col = bestCol,
+        colSpan = bestW,
+        rowSpan = bestH,
+    )
 }
