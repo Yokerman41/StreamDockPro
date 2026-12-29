@@ -1,4 +1,4 @@
-# Stream Dock Pro `v3.2.0`
+# Stream Dock Pro `v3.3.0`
 
 Plataforma profesional de control remoto, automatización de escritorio y superficie táctil interactiva multi-dispositivo para **Windows, Android y Navegador Web (LAN)**, impulsada por un núcleo asíncrono en **Rust** con aislamiento por dispositivo y baja latencia (< 5 ms típicos en LAN/USB).
 
@@ -12,7 +12,7 @@ Plataforma profesional de control remoto, automatización de escritorio y superf
 
 ---
 
-## 📦 Descargas Oficiales (`v3.2.0`)
+## 📦 Descargas Oficiales (`v3.3.0`)
 
 <p>
   <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77">
@@ -24,16 +24,17 @@ Instala **Stream Dock Pro** desde [**Microsoft Store (Recomendado)**](https://ap
 
 | Plataforma | Descarga | Descripción |
 | :--- | :--- | :--- |
-| **Windows (Microsoft Store · Recomendado)** | [**Descargar en Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) | Versión oficial `v3.2.0` certificada y firmada por Microsoft (sin avisos de SmartScreen, actualizaciones automáticas y ADB USB integrado). |
-| **Windows (Instalador Directo)** | [`StreamDockPro_Instalador.exe`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Instalador gráfico `v3.2.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos (publicado en GitHub Releases). |
-| **Windows (Portable)** | [`StreamDockPro.exe`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Ejecutable único portable `v3.2.0` con el Servidor Rust y Web Deck embebidos automáticamente (publicado en GitHub Releases). |
-| **Android (APK Firmado)** | [`StreamDockPro.apk`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Aplicación Android `v3.2.0` (firmada en producción, R8 optimizada) lista para instalar en teléfonos o tablets (publicado en GitHub Releases). |
+| **Windows (Microsoft Store · Recomendado)** | [**Descargar en Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77) | Versión oficial `v3.3.0` certificada y firmada por Microsoft (sin avisos de SmartScreen, actualizaciones automáticas y ADB USB integrado). |
+| **Windows (Instalador Directo)** | [`StreamDockPro_Instalador.exe`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Instalador gráfico `v3.3.0` todo-en-uno con Editor de PC estilo macOS + Servidor Rust silencioso + ADB USB integrado (`adb.exe` y DLLs) y accesos directos (publicado en GitHub Releases). |
+| **Windows (Portable)** | [`StreamDockPro.exe`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Ejecutable único portable `v3.3.0` con el Servidor Rust y Web Deck embebidos automáticamente (publicado en GitHub Releases). |
+| **Android (APK Firmado)** | [`StreamDockPro.apk`](https://github.com/Yokerman41/StreamDockPro/releases/latest) | Aplicación Android `v3.3.0` (firmada en producción, R8 optimizada) lista para instalar en teléfonos o tablets (publicado en GitHub Releases). |
 | **Web Deck (Cero Instalación)** | `http://<IP-DE-TU-PC>:8081/` | Incluido en el servidor de Windows: úsalo en cualquier teléfono, tablet, iPad o navegador en tu red Wi-Fi con PIN permanente de 6 dígitos. |
 
 ---
 
-## ✨ Novedades Principales en `v3.2.0`
+## ✨ Novedades Principales en `v3.3.0`
 
+* **🛡️ Hardening de Red, CI Multiplataforma y UI Modular (`v3.3.0`)**: Emparejamiento LAN seguro por defecto (`require_approval = true`), protección anti-CSWSH mediante validación estricta de `Origin` en WebSocket, token local de sesión (`X-StreamDock-Token`) para privilegios de administración, modo Web Deck solo-lectura validado en servidor, autenticación de PIN por desafío **HMAC-SHA256**, firma Android *fail-fast*, CI automatizado en las 3 plataformas y refactor modular de `MainWindow.xaml` y `ButtonConfigDialog.kt`.
 * **🎛️ Dial Rotativo Inline (Edición, Navegación y Diseño)**: Convierte cualquier tecla en un dial táctil de 270° sincronizado en PC, Android y Rust para **Línea de tiempo / Scrub**, **Zoom**, **Scroll vertical**, **Cambiar pestañas** y **Tamaño de pincel**, con gesto vertical háptico en Android y atajos inteligentes al pulsar.
 * **🔐 Seguridad Endurecida y Arquitectura Modular**: Cifrado **Windows DPAPI** + escrituras atómicas (`MoveFileExW`) para secretos y configuración en Rust, cifrado **AES-256-GCM en Android Keystore** para el PIN de emparejamiento, exclusión de credenciales en backups/transferencias Android, *rate-limiting* anti-fuerza bruta de PIN, servidor MCP restringido a loopback, `ws_server` modular, logs rotativos y apagado limpio (`/internal/shutdown`).
 * **🪟 Barra de Ventana Siempre Visible y Pruebas Ampliadas**: Controles **Minimizar / Maximizar / Cerrar** fijados permanentemente en el Editor PC (incluso al reducir la ventana al tamaño mínimo) con barra izquierda desplazable, y más de 110 pruebas unitarias en Rust, WPF (xUnit) y Android.
@@ -160,7 +161,7 @@ StreamDockPro/
   Ejecuta `cargo build --release --manifest-path pc-companion-rust/Cargo.toml` y `dotnet publish pc-companion-winui/StreamDockWinUI/StreamDockWinUI.csproj -c Release -r win-x64 --self-contained true` (o usa `.\packaging\sign-local.ps1` para firmar e integrar el instalador Inno Setup).
 * **Generar Paquete MSIX para Microsoft Store**:
   Ejecuta `.\packaging\build-msix.ps1` (o dispara el workflow `.github/workflows/release-windows-signpath.yml` en GitHub Actions).
-* **Generar APK y AAB Firmados de Android (`v3.2.0`)**:
+* **Generar APK y AAB Firmados de Android (`v3.3.0`)**:
   Configura `app/keystore.properties` (o las variables `ANDROID_KEYSTORE_*`) y ejecuta `.\packaging\android\build-android-release.ps1` (o `./gradlew :app:assembleRelease :app:bundleRelease` en `app/`). Los builds release fallan automáticamente si no existe la clave de producción.
 * Consulta la guía paso a paso completa en [`packaging/GUIA_FIRMA_DIGITAL.md`](./packaging/GUIA_FIRMA_DIGITAL.md).
 

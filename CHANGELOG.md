@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [3.3.0] - 2026-12-29
+
 ### Security
 - **Secure-by-default LAN pairing:** Enabled manual LAN approval (`require_approval = true`) by default on fresh installations and persisted both `require_approval` and `approved_client_uuids` atomically in `security.json`.
 - **Anti-CSWSH WebSocket `Origin` validation:** `/ws` now rejects foreign, opaque (`null`), `file://`, or malformed `Origin` headers with `403 Forbidden` before upgrading.

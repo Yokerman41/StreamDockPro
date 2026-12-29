@@ -6,8 +6,8 @@ Only the latest release line receives security fixes:
 
 | Version | Supported |
 | :--- | :---: |
-| `3.2.x` (current) | ✅ Yes |
-| `< 3.2.0` | ❌ No |
+| `3.3.x` (current) | ✅ Yes |
+| `< 3.3.0` | ❌ No |
 
 ---
 

@@ -1,6 +1,6 @@
-# 📖 Manual de Usuario — Stream Dock Pro `v3.2.0`
+# 📖 Manual de Usuario — Stream Dock Pro `v3.3.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro v3.2.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, usar el **Dial Rotativo inline** (Edición, Navegación y Diseño), aprovechar la **seguridad reforzada con DPAPI y Android Keystore**, usar el **Deck Flotante Táctil estilo Web Deck** en una segunda pantalla, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, manejar **OBS Studio + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.3.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, usar el **Dial Rotativo inline** (Edición, Navegación y Diseño), aprovechar la **seguridad reforzada con DPAPI y Android Keystore**, usar el **Deck Flotante Táctil estilo Web Deck** en una segunda pantalla, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, manejar **OBS Studio + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
 
 > 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
@@ -42,7 +42,7 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.2.0**, tu consola táctil 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Todas las versiones incluyen el **Servidor Rust v3.2.0** (silencioso, sin ventana CMD, cifrado DPAPI y apagado limpio), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
+Todas las versiones incluyen el **Servidor Rust v3.3.0** (silencioso, sin ventana CMD, cifrado DPAPI y apagado limpio), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
 
 1. **Microsoft Store (Recomendado · Oficial y Firmado)**:
    - Descarga e instala directamente desde [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77).
@@ -409,4 +409,4 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 ---
 
-*Manual oficial generado para **Stream Dock Pro v3.2.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*
+*Manual oficial generado para **Stream Dock Pro v3.3.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*

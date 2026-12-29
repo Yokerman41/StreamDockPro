@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión semántica del release (ej. 3.2.0)"
+        description: "Versión semántica del release (ej. 3.3.0)"
         required: true
-        default: "3.2.0"
+        default: "3.3.0"
       signing_policy_slug:
         description: "Slug de política SignPath (ej. release-signing o test-signing)"
         required: false
@@ -102,6 +102,7 @@ jobs:
           MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
         run: |
           $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item build_out/app/StreamDockPro.exe dist/StreamDockPro.exe -Force
           ./packaging/build-msix.ps1 -Version "$ver.0" -SkipBuild
 
