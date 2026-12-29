@@ -64,6 +64,12 @@ jobs:
             pc-companion-rust/target/
           key: ${{ runner.os }}-cargo-${{ hashFiles('pc-companion-rust/Cargo.lock') }}
 
+      - name: Run Rust & WPF unit tests
+        shell: pwsh
+        run: |
+          cargo test --manifest-path pc-companion-rust/Cargo.toml
+          dotnet test pc-companion-winui/StreamDockWinUI.Tests/StreamDockWinUI.Tests.csproj -c Release -p:EmbedRustServer=false
+
       - name: Build Rust companion server (pc-companion-rust.exe)
         shell: pwsh
         run: |

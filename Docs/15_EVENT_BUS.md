@@ -2,7 +2,7 @@
 
 ## 1. Visión General del Bus de Eventos
 
-El `EventBusEngine` es el centro de mensajería pub/sub (*Publish-Subscribe*) dentro del Servidor Rust. Permite que los subsistemas (OBS, Streamer.bot, Sistema Operativo, WinUI 3 y Clientes Android) emitan y reaccionen a eventos sin acoplamiento directo entre módulos.
+El `EventBusEngine` es el centro de mensajería pub/sub (*Publish-Subscribe*) dentro del Servidor Rust. Permite que los subsistemas (OBS, Streamer.bot, Sistema Operativo, WPF y Clientes Android) emitan y reaccionen a eventos sin acoplamiento directo entre módulos.
 
 ---
 
@@ -20,7 +20,7 @@ El `EventBusEngine` es el centro de mensajería pub/sub (*Publish-Subscribe*) de
 | Evento Sistema Win32  |------------------------>|        |                      +-----------------------+
 | (ej. ActiveAppChange) |                         |        |
 +-----------------------+                         |        |                      +-----------------------+
-                                                  |        |--------------------->| WinUI 3 GUI Editor    |
+                                                  |        |--------------------->| WPF GUI Editor    |
 +-----------------------+                         +--------+                      +-----------------------+
 | Evento Plugin Futuro  |------------------------>
 +-----------------------+

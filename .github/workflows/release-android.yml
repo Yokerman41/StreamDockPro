@@ -39,22 +39,28 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Decode production keystore (when GitHub Secrets are configured)
+      - name: Run Android unit tests
+        working-directory: app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Decode production keystore (required for release signing)
         id: keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/streamdockpro-release.jks"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
-            echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Production release keystore decoded successfully."
-          else
-            echo "keystore_path=" >> "$GITHUB_OUTPUT"
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "WARNING: ANDROID_KEYSTORE_BASE64 secret not set; Gradle will fall back to debug signing."
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing required Android production signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Refusing to produce an unsigned or debug-signed release."
+            exit 1
           fi
+          KEYSTORE_PATH="$RUNNER_TEMP/streamdockpro-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_PATH"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "Production release keystore decoded successfully."
 
       - name: Build Release APK and Play Store AAB
         working-directory: app

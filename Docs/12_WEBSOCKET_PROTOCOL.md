@@ -22,7 +22,7 @@ La comunicación en red local entre los nodos se realiza sobre **WebSocket (WSS 
   Transmite UUID inmutable, nombre visual, fabricante, modelo, versión de Android, resolución de pantalla y tipo de conexión.
 * **`register_ack`** (Servidor Rust -> Cliente Android):
   Confirma el registro y entrega el snapshot inicial completo del `Workspace` asignado a ese `ClientUUID`.
-* **`gui_ready`** (WinUI 3 -> Servidor Rust):
+* **`gui_ready`** (WPF -> Servidor Rust):
   Notifica al servidor que el editor gráfico de Windows está listo para recibir actualizaciones de la lista de clientes.
 
 ### 2.2 Mensajes de Sincronización y Edición
@@ -30,7 +30,7 @@ La comunicación en red local entre los nodos se realiza sobre **WebSocket (WSS 
   Emite la lista actualizada de todos los clientes registrados, sus datos de hardware y su estado de conexión (`online` / `offline`).
 * **`get_workspace`** / `workspace_data`:
   Solicita y responde el Workspace correspondiente a un `uuid` específico.
-* **`db_sync`** (WinUI 3 -> Servidor Rust -> Cliente Android):
+* **`db_sync`** (WPF -> Servidor Rust -> Cliente Android):
   Transmite mutaciones de perfiles, páginas o botones para un `targetUuid`.
 * **`rename_client`**:
   Modifica el nombre visual de un cliente identificado por su `uuid`.

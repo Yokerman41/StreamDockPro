@@ -4,7 +4,7 @@
 
 * **Rust Toolchain**: `rustc` $\ge 1.75$ / `cargo` (Edición 2021).
 * **Windows SDK**: Visual Studio 2022 / C++ Build Tools con SDK de Windows 10/11 (10.0.19041+).
-* **.NET SDK**: .NET 8.0 SDK para WinUI 3 / WPF.
+* **.NET SDK**: .NET 8.0 SDK para WPF (`pc-companion-winui`).
 * **Android SDK**: Android Studio Jellyfish / SDK API 34+ con Kotlin 1.9+.
 
 ---
@@ -18,7 +18,7 @@ cargo build --release
 ```
 El ejecutable resultante `pc-companion-rust.exe` se ubicará en `target/release/`.
 
-### 2.2 Compilación del Editor WinUI 3
+### 2.2 Compilación del Editor WPF (.NET 8)
 ```bash
 cd pc-companion-winui
 dotnet restore --source "https://api.nuget.org/v3/index.json"

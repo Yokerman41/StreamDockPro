@@ -6,7 +6,7 @@ La topología del sistema se estructura como un grafo distribuido de estrella ce
 
 ```
                                   +-----------------------+
-                                  |   WinUI 3 GUI Editor  |
+                                  |   WPF GUI Editor  |
                                   | (ClientContext UI Selector)
                                   +-----------+-----------+
                                               |
@@ -27,7 +27,7 @@ La topología del sistema se estructura como un grafo distribuido de estrella ce
 
 ### 2.1 Flujo de Registro de Dispositivo y Carga de Contexto
 ```
-[Android Client]                  [Rust Server Core]               [WinUI 3 Editor]
+[Android Client]                  [Rust Server Core]               [WPF Editor]
        |                                   |                               |
        |----- (1) WS Connect ------------->|                               |
        |----- (2) register_client -------->|                               |
@@ -61,7 +61,7 @@ La topología del sistema se estructura como un grafo distribuido de estrella ce
 ```
 +-----------------------------------------------------------------------------------+
 |                            CAPA DE PRESENTACIÓN & UI                              |
-|   Android Grid Renderer (Kotlin StateFlow)  |  WinUI 3 Dynamic Context Editor     |
+|   Android Grid Renderer (Kotlin StateFlow)  |  WPF Dynamic Context Editor     |
 +-----------------------------------------------------------------------------------+
                                          |  Interfaces Desacopladas
 +-----------------------------------------------------------------------------------+
@@ -98,4 +98,4 @@ La topología del sistema se estructura como un grafo distribuido de estrella ce
    * Reconexión automática transparente en menos de $1.5\text{ segundos}$ tras pérdida de señal Wi-Fi.
    * Cero pérdida de datos de configuración mediante escrituras atómicas (*Write-Ahead Simulation* en archivos de disco).
 4. **Portabilidad y Desacoplamiento**:
-   * Cero acoplamiento de lógica de negocio en la capa de interfaz de usuario de WinUI 3 o Android. El servidor contiene la verdad única del modelo.
+   * Cero acoplamiento de lógica de negocio en la capa de interfaz de usuario de WPF o Android. El servidor contiene la verdad única del modelo.

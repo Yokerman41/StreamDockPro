@@ -23,7 +23,7 @@ Este proyecto está preparado para los **3 métodos oficiales** de firma digital
    * `MSIX_PACKAGE_NAME`
    * `MSIX_PUBLISHER`
    * `MSIX_PUBLISHER_DISPLAY_NAME`
-5. Ejecuta el workflow **Build & Sign Windows Release (MSIX + SignPath Foundation)** en la pestaña **Actions** de GitHub (o ejecuta localmente `.\crear_msix_store.bat` si tienes Windows SDK instalado vía `winget install Microsoft.WindowsSDK.10.0.26100`).
+5. Ejecuta el workflow **Build & Sign Windows Release (MSIX + SignPath Foundation)** en la pestaña **Actions** de GitHub (o ejecuta localmente `.\packaging\build-msix.ps1` si tienes Windows SDK instalado vía `winget install Microsoft.WindowsSDK.10.0.26100`).
 6. Descarga el artefacto `streamdockpro-msix-store-<version>` (`StreamDockPro_<version>_x64.msix`) y súbelo directamente en Partner Center (**Paquetes**).
    * En **Propiedades / Capacidades restringidas**, explica brevemente que `runFullTrust` se usa para controlar atajos, audio WASAPI, ventanas locales y WebSocket en `localhost`/LAN.
 
@@ -80,7 +80,7 @@ winget install JRSoftware.InnoSetup
    ```powershell
    .\packaging\sign-local.ps1 -Version "3.2.0"
    ```
-   *(o haz doble clic en `firmar_local_inno.bat`; si tienes varios certificados, pasa `-Thumbprint "HUELLA_SHA1"`).*
+   *(si tienes varios certificados, pasa `-Thumbprint "HUELLA_SHA1"`).*
 4. El script firma automáticamente en el orden exacto exigido por **Control inteligente de aplicaciones (SAC)**:
    1. `pc-companion-rust.exe` (servidor Rust)
    2. `StreamDockPro.exe` (versión instalada side-by-side + versión portable única)
@@ -116,7 +116,7 @@ Esto crea:
 ```powershell
 .\packaging\android\build-android-release.ps1
 ```
-*(o doble clic en `crear_aab_playstore.bat` / `crear_apk_android.bat`)*:
+Este script genera automáticamente:
 * `dist\Android\StreamDockPro.apk` — Firmado con tu clave `release` (listo para GitHub Releases, Samsung Galaxy Store e instalación directa).
 * `dist\Android\StreamDockPro.aab` — Android App Bundle firmado con tu clave `release` (listo para **Google Play Console**).
 

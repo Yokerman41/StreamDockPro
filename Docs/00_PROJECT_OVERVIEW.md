@@ -3,7 +3,7 @@
 ## 1. Resumen Ejecutivo
 Plataforma profesional de control remoto, automatización de escritorio y superficie táctil interactiva multi-dispositivo de alto rendimiento (equivalente a soluciones como Stream Deck, Touch Portal y Unified Remote). El sistema está diseñado sobre una arquitectura distribuida **Cliente-Servidor asíncrona**, desacoplada por eventos y estrictamente guiada por **Aislamiento de Contexto de Cliente (`ClientContext`)**.
 
-La arquitectura prohíbe categóricamente el uso de estados globales o compartidos entre consolas (`CurrentWorkspace`, `Singleton Workspace`, etc.). Cada dispositivo físico o instancia de la aplicación Android opera como una entidad soberana e independiente administrada por un único Servidor Rust concurrente de alta disponibilidad y visualizada mediante un Editor GUI profesional en Windows (WinUI 3).
+La arquitectura prohíbe categóricamente el uso de estados globales o compartidos entre consolas (`CurrentWorkspace`, `Singleton Workspace`, etc.). Cada dispositivo físico o instancia de la aplicación Android opera como una entidad soberana e independiente administrada por un único Servidor Rust concurrente de alta disponibilidad y visualizada mediante un Editor GUI profesional en Windows (WPF / C# .NET 8, ubicado históricamente en `pc-companion-winui/`).
 
 ---
 
@@ -35,7 +35,7 @@ La arquitectura prohíbe categóricamente el uso de estados globales o compartid
 | 1. Servidor Núcleo (Core Server)   | Rust (Axum, Tokio, Serde, DashMap)           |
 |                                    | Servidor Concurrente, Bus de Eventos, Sync   |
 +------------------------------------+----------------------------------------------+
-| 2. Editor Desktop GUI              | C# / WinUI 3 (WPF / Windows App SDK)         |
+| 2. Editor Desktop GUI              | C# / WPF (.NET 8, carpeta `pc-companion-winui`) |
 |                                    | UI Múltiple ClientContext, Drag & Drop       |
 +------------------------------------+----------------------------------------------+
 | 3. Cliente Móvil / Tablet          | Kotlin / Android SDK (Coroutines, StateFlow) |
@@ -55,7 +55,7 @@ La arquitectura prohíbe categóricamente el uso de estados globales o compartid
 
 ```
 +-----------------------------------------------------------------------------------+
-|                                   WINUI 3 EDITOR                                  |
+|                                    WPF EDITOR                                     |
 |  +-----------------------------------------------------------------------------+  |
 |  | Dispositivos Conectados: [Client A (Redmi)]  [Client B (Tablet)]           |  |
 |  | Context Selector -> Active ClientContext: UUID-AAA-111                      |  |

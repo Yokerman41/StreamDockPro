@@ -71,16 +71,40 @@ android {
             ndk {
                 debugSymbolLevel = "FULL"
             }
-            signingConfig = if (hasReleaseKeystore) {
+            if (hasReleaseKeystore) {
                 println("[StreamDockPro] Signing release build with production keystore: $releaseStorePath")
-                signingConfigs.getByName("release")
-            } else {
-                println("[StreamDockPro] WARNING: No release keystore found (app/keystore.properties or ANDROID_KEYSTORE_* env vars). Falling back to debug keystore.")
-                signingConfigs.getByName("debug")
+                signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
+            )
+        }
+    }
+
+    // Fail fast if a Release artifact task is requested without production signing credentials.
+    // Never silently fall back to signing release builds with the debug keystore.
+    gradle.taskGraph.whenReady {
+        val releasePackagingTasks = setOf(
+            "assembleRelease",
+            "bundleRelease",
+            "packageRelease",
+            "packageReleaseBundle",
+            "signReleaseBundle",
+            "installRelease",
+        )
+        val requiresReleaseSigning = allTasks.any { task ->
+            task.project == project && (
+                task.name in releasePackagingTasks ||
+                    task.name.startsWith("publishRelease")
+                )
+        }
+        if (requiresReleaseSigning && !hasReleaseKeystore) {
+            throw GradleException(
+                "[StreamDockPro] Missing Android production release keystore! " +
+                    "Configure app/keystore.properties or set ANDROID_KEYSTORE_PATH, " +
+                    "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD. " +
+                    "Refusing to fall back to debug signing for a release build."
             )
         }
     }

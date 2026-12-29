@@ -12,7 +12,7 @@ Para escenarios de latencia crítica (ej. transmisión en vivo, eSports) o entor
 [ PC Windows Desktop ]                                    [ Dispositivos Android ]
                                 ADB Server Daemon
                                        |
-  WinUI 3 ADB Monitor                  |
+  WPF ADB Monitor                  |
   Inspecciona `adb devices`            |
   Ejecuta:                             |
   adb -s dev1 reverse tcp:8081 ------> | -------------> Android 1 (Tablet)
@@ -26,7 +26,7 @@ Para escenarios de latencia crítica (ej. transmisión en vivo, eSports) o entor
 ---
 
 ## 3. Especificación del Proceso de Auto-Conexión USB
-1. **Detección Automática**: El motor `StartUsbAdbMonitor` en WinUI 3 consulta la lista de dispositivos adjuntos vía `adb devices`.
+1. **Detección Automática**: El motor `StartUsbAdbMonitor` en WPF consulta la lista de dispositivos adjuntos vía `adb devices`.
 2. **Asignación de Puertos por Serial**: Para cada dispositivo detectado, se establece la regla de puerto inverso individual:
    ```bash
    adb -s <SERIAL_ID> reverse tcp:8081 tcp:8081

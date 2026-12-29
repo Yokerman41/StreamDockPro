@@ -26,4 +26,4 @@ El `PageEngine` amplía la capacidad física de la cuadrícula táctil del clien
 ## 3. Comportamiento y Pilas de Navegación (*Navigation Stack*)
 
 1. **Navegación Táctil Inmediata**: Al presionar un botón de tipo `FOLDER_OPEN` o `PAGE_NEXT`, el cliente Android actualiza su estado de pila de navegación local para ofrecer respuesta instantánea a 0 ms de latencia percibida.
-2. **Sincronización de Estado de Navegación**: El cliente transmite al `ClientContext` del servidor el cambio de página activa para que el editor WinUI 3 refleje la cuadrícula exacta que el usuario está viendo en su consola móvil.
+2. **Sincronización de Estado de Navegación**: El cliente transmite al `ClientContext` del servidor el cambio de página activa para que el editor WPF refleje la cuadrícula exacta que el usuario está viendo en su consola móvil.

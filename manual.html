@@ -1024,7 +1024,7 @@
  <tr><td><strong>PC (Servidor Rust + Editor)</strong></td><td>Windows 10 (64-bit)</td><td>Windows 11 (64-bit)</td></tr>
  <tr><td><strong>App Android</strong></td><td>Android 7.0 (API 24)</td><td>Android 11+ (teléfono o tablet)</td></tr>
  <tr><td><strong>Web Deck LAN (Sin instalar)</strong></td><td>Chrome, Safari, Edge o Firefox moderno</td><td>iPhone, iPad, Android o tablet en horizontal</td></tr>
- <tr><td><strong>Conexión</strong></td><td>Wi-Fi local (LAN) o Cable USB</td><td>Cable USB (0 ms) o Wi-Fi 5 GHz</td></tr>
+ <tr><td><strong>Conexión</strong></td><td>Wi-Fi local (LAN) o Cable USB</td><td>Cable USB (&lt; 5 ms) o Wi-Fi 5 GHz</td></tr>
  <tr><td><strong>Puertos locales (Wi-Fi)</strong></td><td>TCP <code>8081</code> y UDP <code>8082</code></td><td>Permitidos en Firewall de Windows (red privada)</td></tr>
  </tbody>
  </table>
@@ -1042,7 +1042,7 @@
  </div>
  <div class="mini-card">
  <h4>En Android (o sin instalar con Web Deck)</h4>
- <p>Instala <code>StreamDockPro.apk</code> (firmado en producción, R8 optimizado y con el mismo icono oficial del servidor PC) directamente en tu móvil/tablet o usando <code>crear_apk_android.bat</code> por USB. Si usas iPhone/iPad o prefieres cero instalación, utiliza <strong>Web Deck LAN</strong> (sección 4).
+ <p>Instala <code>StreamDockPro.apk</code> (firmado en producción, R8 optimizado y con el mismo icono oficial del servidor PC) directamente en tu móvil/tablet o por USB con <code>adb install -r dist/Android/StreamDockPro.apk</code>. Si usas iPhone/iPad o prefieres cero instalación, utiliza <strong>Web Deck LAN</strong> (sección 4).
  </p>
  </div>
  </div>
@@ -1068,7 +1068,7 @@
  <p>Con ambos dispositivos en la misma red, abre <strong>Conexión</strong> en Android, elige <strong>Red Wi-Fi (LAN)</strong> y toca tu PC en la lista detectada automáticamente (mDNS + UDP <code>8082</code>), o pega la IP manualmente.</p>
  </div>
  <div class="mini-card">
- <h4>Opción B: Cable USB (ADB / 0 ms)</h4>
+ <h4>Opción B: Cable USB (ADB / baja latencia)</h4>
  <p>Activa <strong>Depuración USB</strong> en Android, conecta el cable de datos al PC, acepta el permiso en pantalla y elige <strong>Cable USB (ADB) → Conectar</strong>. El túnel <code>adb reverse tcp:8081</code> es automático.</p>
  </div>
  </div>

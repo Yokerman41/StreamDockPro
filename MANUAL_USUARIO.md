@@ -63,7 +63,7 @@ Todas las versiones incluyen el **Servidor Rust v3.2.0** (silencioso, sin ventan
 
 ### En Android (Teléfono o Tablet)
 1. Copia `StreamDockPro.apk` (`dist/Android/`, firmado en producción y con el mismo icono oficial del servidor PC) a tu teléfono/tablet y ábrelo para instalarlo.
-2. O conéctalo por USB con **Depuración USB** activada y ejecuta `crear_apk_android.bat`.
+2. O conéctalo por USB con **Depuración USB** activada e instálalo con `adb install -r dist\Android\StreamDockPro.apk` (o compila con `.\packaging\android\build-android-release.ps1`).
 
 ---
 

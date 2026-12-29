@@ -2,14 +2,14 @@
 
 ## 1. Visión General del Motor de Sincronización
 
-El `SyncEngine` implementa el protocolo de sincronización reactivo en tiempo real entre el Editor WinUI 3, el Servidor Rust y los Clientes Android. Su diseño elimina la necesidad de transferir bases de datos completas tras cada cambio parcial.
+El `SyncEngine` implementa el protocolo de sincronización reactivo en tiempo real entre el Editor WPF, el Servidor Rust y los Clientes Android. Su diseño elimina la necesidad de transferir bases de datos completas tras cada cambio parcial.
 
 ---
 
 ## 2. Diagrama de Sincronización Basada en Deltas (*Delta Sync Flow*)
 
 ```
-[WinUI 3 Editor]                       [Rust Server Core]                  [Android Client]
+[WPF Editor]                       [Rust Server Core]                  [Android Client]
        |                                       |                                  |
        |-- (1) db_sync ----------------------->|                                  |
        |    (targetUuid, patch: ReplaceLabel)  |                                  |

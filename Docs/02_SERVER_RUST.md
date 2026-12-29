@@ -71,7 +71,7 @@ Estado/IP      Migrar o generar Workspace por defecto
 Guardar en DashMap
 Registrar Socket Rx/Tx
 Enviar `register_ack` con Snapshot del Workspace al Cliente
-Notificar a todos los Editores WinUI 3 mediante `clients_updated`
+Notificar a todos los Editores WPF mediante `clients_updated`
 ```
 
 ---

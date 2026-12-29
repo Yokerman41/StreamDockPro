@@ -9,17 +9,17 @@ This document describes how official **Stream Dock Pro** releases are built, sig
 ### 1. Windows — Microsoft Store (Recommended)
 * **Store Listing:** [StreamDockPro on Microsoft Store](https://apps.microsoft.com/detail/9NPG5ZWC1P77)
 * **Package Identity:** `Yokerman.StreamDockPro` (`Publisher: CN=8998D2E0-78ED-4C52-A35D-37BC65119957`)
-* **Signing:** Certified and digitally signed by **Microsoft Store** upon submission. Packages are built from this public repository using reproducible GitHub Actions runners (`.github/workflows/release-windows-msix.yml`).
+* **Signing:** Certified and digitally signed by **Microsoft Store** upon submission. Packages are built from this public repository using reproducible GitHub Actions runners (`.github/workflows/release-windows-signpath.yml`).
 
 ### 2. Android — Production Release (`.apk` & `.aab`)
-* **Distribution:** Direct release `dist/Android/StreamDockPro.apk` and Google Play App Bundle (`StreamDockPro.aab`), built reproducibly via `.github/workflows/release-android.yml`.
+* **Distribution:** Direct release `StreamDockPro.apk` (published on [GitHub Releases](https://github.com/Yokerman41/StreamDockPro/releases/latest)) and Google Play App Bundle (`StreamDockPro.aab`), built reproducibly via `.github/workflows/release-android.yml`.
 * **Signing Schemes:** APK Signature Scheme v1, v2, and v3 (RSA 4096-bit).
 * **Certificate Subject:** `CN=Yokerman, O=StreamDockPro, C=ES`
 * **SHA-256 Fingerprint:** `07de9c35d4035170fdcd434acdb9b90a2470f4d64ebef56ea7ee97df32cbab01`
 * **SHA-1 Fingerprint:** `2a4ec5c0b0254d2b12391bae81b7aaf612d6dad3`
 
 ### 3. Direct Windows Binaries (`.exe` Portable & Installer)
-* Direct `.exe` files (`dist/StreamDockPro.exe`, `dist/StreamDockPro_Instalador.exe`) are compiled from this open-source repository as an offline/portable alternative and are currently **unsigned** (Windows SmartScreen may show an unknown publisher warning).
+* Direct `.exe` files (`StreamDockPro.exe`, `StreamDockPro_Instalador.exe`, published on [GitHub Releases](https://github.com/Yokerman41/StreamDockPro/releases/latest)) are compiled from this open-source repository as an offline/portable alternative and are currently **unsigned** (Windows SmartScreen may show an unknown publisher warning).
 * For a Microsoft-signed installation without SmartScreen warnings, install via **Microsoft Store**.
 * Third-party binaries bundled for USB support (Google Android Platform Tools `adb.exe` / DLLs) retain their original Google signature and are never re-signed.
 

@@ -1,8 +1,8 @@
-# 04. Editor Windows WinUI 3 (`pc-companion-winui`) - Especificación Técnica
+# 04. Editor Windows WPF (`pc-companion-winui`) - Especificación Técnica
 
-## 1. Visión General del Editor WinUI 3
+## 1. Visión General del Editor WPF (.NET 8)
 
-El editor de escritorio `pc-companion-winui` es la interfaz gráfica de usuario administrativa y de diseño para Windows. Está construido en C# utilizando Windows App SDK / WinUI 3 (o WPF Fluent GUI), diseñado con principios de arquitectura limpia y MVVM.
+El editor de escritorio `pc-companion-winui` (conserva el nombre histórico del directorio) es la interfaz gráfica de usuario administrativa y de diseño para Windows. Está construido en **C# / WPF sobre .NET 8**, diseñado con principios de arquitectura limpia y MVVM.
 
 ---
 
@@ -10,7 +10,7 @@ El editor de escritorio `pc-companion-winui` es la interfaz gráfica de usuario 
 
 ```
 +-----------------------------------------------------------------------------------+
-| WINUI 3 TITLEBAR & CLIENT SELECTOR BAR                                           |
+| WPF TITLEBAR & CLIENT SELECTOR BAR                                                |
 | Dispositivos Conectados:                                                          |
 | [ Card: Redmi Note (Online) ]  [ Card: Pixel Tablet (Online) ]  [ Card: Mobile 3 ] |
 |  ==> SelectedClientUuid: "UUID-AAA-111"                                           |
@@ -46,7 +46,7 @@ El editor de escritorio `pc-companion-winui` es la interfaz gráfica de usuario 
 ---
 
 ## 4. Monitor Integrado de Transporte ADB / USB
-El editor WinUI 3 incluye un servicio en segundo plano (`StartUsbAdbMonitor`) que inspecciona periódicamente los dispositivos Android conectados físicamente por USB ejecutando `adb devices`.
+El editor WPF incluye un servicio en segundo plano (`StartUsbAdbMonitor`) que inspecciona periódicamente los dispositivos Android conectados físicamente por USB ejecutando `adb devices`.
 
 Para cada serie de dispositivo detectado (`serial`), ejecuta:
 ```bash
