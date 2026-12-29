@@ -3,6 +3,7 @@ package com.streamdock.pro.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.streamdock.pro.data.local.ConnectionSettingsManager
 import com.streamdock.pro.data.local.UUIDManager
 import com.streamdock.pro.data.local.db.AppDatabase
 import com.streamdock.pro.data.repository.StreamDockRepository
@@ -17,7 +18,12 @@ class StreamDockViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(StreamDockViewModel::class.java)) {
             val clientUuid = UUIDManager(application).getOrGenerateUUID()
-            val repository = StreamDockRepository(clientUuid, AppDatabase.getDatabase(application))
+            val settingsManager = ConnectionSettingsManager(application)
+            val repository = StreamDockRepository(
+                clientUuid = clientUuid,
+                database = AppDatabase.getDatabase(application),
+                settingsManager = settingsManager,
+            )
             @Suppress("UNCHECKED_CAST")
             return StreamDockViewModel(application, repository) as T
         }

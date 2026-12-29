@@ -891,4 +891,59 @@ class ProtocolCompatibilityTest {
         )
         assertNotEquals(proof, wrongPinProof)
     }
+
+    @Test
+    fun deviceProof_hmacSha256_isDomainSeparatedAndMatchesRustFormat() {
+        val token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        val nonce = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+        val clientUuid = "android-uuid-123"
+
+        val deviceProof = com.streamdock.pro.network.websocket.WebSocketClient.computeDeviceProof(
+            deviceToken = token,
+            nonce = nonce,
+            clientUuid = clientUuid,
+        )
+        assertEquals(64, deviceProof.length)
+
+        // Must be domain-separated from pin_proof even if the same secret key is passed
+        val pinProofSameKey = com.streamdock.pro.network.websocket.WebSocketClient.computePinProof(
+            pin = token,
+            nonce = nonce,
+            clientUuid = clientUuid,
+        )
+        assertNotEquals(deviceProof, pinProofSameKey)
+
+        // Different nonce or client UUID produces a different proof
+        val differentNonceProof = com.streamdock.pro.network.websocket.WebSocketClient.computeDeviceProof(
+            deviceToken = token,
+            nonce = "ffffffffffffffffffffffffffffffff",
+            clientUuid = clientUuid,
+        )
+        assertNotEquals(deviceProof, differentNonceProof)
+    }
+
+    @Test
+    fun lanTlsPinning_normalizesAndDetectsSecurityFailures() {
+        val rawColon = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:" +
+            "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
+        val normalized = com.streamdock.pro.network.websocket.LanTlsPinning.normalizeFingerprint(rawColon)
+        assertEquals(64, normalized?.length)
+        assertEquals("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899", normalized)
+        assertNull(com.streamdock.pro.network.websocket.LanTlsPinning.normalizeFingerprint("not-hex"))
+        assertNull(com.streamdock.pro.network.websocket.LanTlsPinning.normalizeFingerprint("1234"))
+
+        val digest = com.streamdock.pro.network.websocket.LanTlsPinning.computeSha256Hex("hello".toByteArray())
+        assertEquals("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", digest)
+
+        assertTrue(
+            com.streamdock.pro.network.websocket.LanTlsPinning.isTlsSecurityFailure(
+                RuntimeException(java.security.cert.CertificateException("mismatch")),
+            ),
+        )
+        assertFalse(
+            com.streamdock.pro.network.websocket.LanTlsPinning.isTlsSecurityFailure(
+                java.net.ConnectException("Connection refused"),
+            ),
+        )
+    }
 }

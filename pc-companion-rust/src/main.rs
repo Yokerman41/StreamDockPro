@@ -17,7 +17,8 @@ mod utils;
 use core::context_manager::ContextManager;
 use engines::security_engine::SecurityEngine;
 use engines::storage_engine::JsonFileStorageAdapter;
-use transport::mdns_discovery::start_mdns_responder;
+use transport::mdns_discovery::{get_hostname, get_local_ipv4, start_discovery_services};
+use transport::tls::{load_or_create_default_tls_runtime, serve_tls, DEFAULT_TLS_PORT};
 use transport::ws_server::{create_router, ServerState};
 
 const MAX_LOG_FILE_BYTES: u64 = 2 * 1024 * 1024;
@@ -103,7 +104,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         log_file_path()
     );
 
-    start_mdns_responder(8081);
+    let tls_port: u16 = std::env::var("STREAMDOCK_TLS_PORT")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(DEFAULT_TLS_PORT);
+    let lan_tls_only = std::env::var("STREAMDOCK_LAN_TLS_ONLY")
+        .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
+        .unwrap_or(false);
+
+    let local_ip_str = get_local_ipv4().map(|ip| ip.to_string());
+    let hostname = get_hostname();
+    let tls_runtime = match load_or_create_default_tls_runtime(
+        tls_port,
+        &hostname,
+        local_ip_str.as_deref(),
+    ) {
+        Ok(rt) => {
+            info!(
+                "TLS 1.2/1.3 ready on port {} (SHA-256 fingerprint: {})",
+                rt.port, rt.fingerprint_colon
+            );
+            Some(rt)
+        }
+        Err(err) => {
+            error!("TLS initialization failed (continuing on HTTP/WS :8081): {err}");
+            None
+        }
+    };
+
+    let discovery_tls_info = tls_runtime
+        .as_ref()
+        .map(|rt| (rt.port, rt.fingerprint_sha256.clone()));
+    start_discovery_services(8081, discovery_tls_info);
 
     let storage = Arc::new(JsonFileStorageAdapter::new(
         JsonFileStorageAdapter::default_base_dir(),
@@ -122,9 +154,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     info!(
-        "LAN security: pairing_pin={}, require_approval={}",
+        "LAN security: pairing_pin={}, require_approval={}, lan_tls_only={}",
         if pairing_pin.is_some() { "ENABLED" } else { "DISABLED" },
-        if require_approval { "ENABLED" } else { "DISABLED" }
+        if require_approval { "ENABLED" } else { "DISABLED" },
+        if lan_tls_only { "ENABLED" } else { "COMPAT" }
     );
 
     let web_device_config = SecurityEngine::load_web_device_config();
@@ -148,6 +181,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         local_admin_token,
         require_approval,
     ));
+    if let Some(ref rt) = tls_runtime {
+        state
+            .set_tls_info(rt.port, rt.fingerprint_sha256.clone())
+            .await;
+    }
     state.enable_persisted_web_sessions();
 
     // Lightweight live-state broadcaster for OBS tally, timers, Now Playing, CPU/RAM/GPU & mic status
@@ -165,7 +203,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let shutdown_notify = state.shutdown_notifier();
     let app = create_router(state);
-    let addr = SocketAddr::from(([0, 0, 0, 0], 8081));
+
+    // Optional strict mode: bind plain HTTP/WS :8081 only to loopback when TLS is active
+    let plain_bind_ip = if lan_tls_only && tls_runtime.is_some() {
+        [127, 0, 0, 1]
+    } else {
+        [0, 0, 0, 0]
+    };
+    let addr = SocketAddr::from((plain_bind_ip, 8081));
 
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(l) => l,
@@ -175,26 +220,55 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
+    // Start TLS listener (:8443) concurrently for encrypted LAN WSS/HTTPS traffic
+    let mut tls_task = None;
+    if let Some(rt) = tls_runtime {
+        let tls_addr = SocketAddr::from(([0, 0, 0, 0], rt.port));
+        match tokio::net::TcpListener::bind(tls_addr).await {
+            Ok(tls_listener) => {
+                info!(
+                    "TLS Server listening on https://{} (WSS: /ws, Web PWA: /)",
+                    tls_addr
+                );
+                tls_task = Some(tokio::spawn(serve_tls(
+                    tls_listener,
+                    app.clone(),
+                    rt.acceptor,
+                    shutdown_notify.clone(),
+                )));
+            }
+            Err(e) => {
+                error!("Could not bind TLS port {} ({e}); continuing on :8081", rt.port);
+            }
+        }
+    }
+
     info!(
-        "Server listening on http://{} (WebSocket: /ws, Web PWA: /, MCP: /mcp [loopback])",
+        "Server listening on http://{} (WebSocket: /ws, Web PWA: /, MCP: /mcp [loopback + token])",
         addr
     );
 
+    let shutdown_for_http = shutdown_notify.clone();
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(async move {
         tokio::select! {
-            _ = shutdown_notify.notified() => {
+            _ = shutdown_for_http.notified() => {
                 info!("Shutting down Rust server gracefully (host request)");
             }
             _ = tokio::signal::ctrl_c() => {
                 info!("Shutting down Rust server gracefully (Ctrl+C)");
+                shutdown_for_http.notify_waiters();
             }
         }
     })
     .await?;
+
+    if let Some(handle) = tls_task {
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), handle).await;
+    }
 
     info!("Stream Dock Pro Rust server exited cleanly");
     Ok(())

@@ -1,6 +1,6 @@
-# 📖 Manual de Usuario — Stream Dock Pro `v3.3.0`
+# 📖 Manual de Usuario — Stream Dock Pro `v3.4.0`
 
-Bienvenido a la guía oficial de **Stream Dock Pro v3.3.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi, USB o Web Deck sin instalación, usar el **Dial Rotativo inline** (Edición, Navegación y Diseño), aprovechar la **seguridad reforzada con DPAPI y Android Keystore**, usar el **Deck Flotante Táctil estilo Web Deck** en una segunda pantalla, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, manejar **OBS Studio + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
+Bienvenido a la guía oficial de **Stream Dock Pro v3.4.0**, tu consola táctil profesional para **Windows, Android y Navegador Web (LAN)**. Esta guía explica paso a paso cómo instalar, conectar por Wi-Fi (**TLS 1.2/1.3 nativo en `:8443` con pinning SHA-256**), USB o Web Deck sin instalación, usar el **Dial Rotativo inline** (Edición, Navegación y Diseño), aprovechar la **seguridad reforzada con TLS, identidad criptográfica por dispositivo (`device_token`), `/mcp` autenticado, DPAPI y Android Keystore**, usar el **Deck Flotante Táctil estilo Web Deck** en una segunda pantalla, crear cuadrículas `1×1` a `8×8`, usar **iconos vectoriales híbridos de 60 marcas**, aprovechar el **catálogo de 58 sitios web populares con arrastrar y soltar**, arrastrar **apps del Menú Inicio (UWP/MSIX)** y juegos con launchers, controlar las **3 barras de volumen simultáneas**, manejar **OBS Studio + StreamElements SE.Live (Lienzo Vertical y Multi-Canvas) / TikTok LIVE / Voicemeeter / Spotify / Soundboard monocanal instantáneo** y monitorear tu PC en vivo.
 
 > 💡 **¿Prefieres la versión web con buscador, índice lateral y visor ampliable de capturas?** Abre [`manual.html`](./manual.html) en tu navegador o visítalo en GitHub Pages.
 
@@ -35,14 +35,14 @@ Bienvenido a la guía oficial de **Stream Dock Pro v3.3.0**, tu consola táctil 
 | **App Android** | Android 7.0 (API 24) | Android 11+ (teléfono o tablet) |
 | **Web Deck LAN (Sin instalar)** | Cualquier navegador moderno (Chrome, Safari, Edge, Firefox) | iPhone, iPad, Android o tablet en horizontal |
 | **Conexión** | Red Wi-Fi local (LAN) o Cable USB | Cable USB (latencia 0 ms) o Wi-Fi 5 GHz |
-| **Puertos locales (Wi-Fi)** | TCP `8081` (WebSocket + Web Deck) y UDP `8082` (Auto-descubrimiento) | Permitidos en Firewall de Windows (red privada) |
+| **Puertos locales (Wi-Fi)** | TCP `8443` (HTTPS / WSS TLS nativo), TCP `8081` (WS/HTTP local) y UDP `8082` (Auto-descubrimiento) | Permitidos en Firewall de Windows (red privada) |
 
 ---
 
 ## 2. Instalación (Windows y Android)
 
 ### En Windows (PC)
-Todas las versiones incluyen el **Servidor Rust v3.3.0** (silencioso, sin ventana CMD, cifrado DPAPI y apagado limpio), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
+Todas las versiones incluyen el **Servidor Rust v3.4.0** (silencioso, sin ventana CMD, TLS nativo `:8443`, cifrado DPAPI y apagado limpio), el **Web Deck LAN** y `ADB USB` embebidos en un solo flujo:
 
 1. **Microsoft Store (Recomendado · Oficial y Firmado)**:
    - Descarga e instala directamente desde [**Microsoft Store**](https://apps.microsoft.com/detail/9NPG5ZWC1P77).
@@ -93,7 +93,7 @@ Con **Web Deck LAN** puedes usar **cualquier teléfono (Android o iPhone), iPad,
 1. En la barra superior del Editor PC pulsa **`🌐 Web`**.
 2. Crea un **PIN permanente de 6 dígitos** (o pulsa **🎲 Sugerir**) y guarda el registro.
 3. A partir de ese momento aparecerá permanentemente **`🌐 Dispositivo Web`** (`WEB-DEVICE-MAIN`) en el selector de dispositivos del PC para que puedas diseñar sus páginas y botones cuando quieras (nunca se pierden al cerrar el navegador ni al reiniciar el PC).
-4. Abre en el navegador de tu teléfono/tablet la dirección `http://<IP-DE-TU-PC>:8081/`.
+4. Abre en el navegador de tu teléfono/tablet la dirección `https://<IP-DE-TU-PC>:8443/` (TLS local autofirmado; también disponible en `http://<IP-DE-TU-PC>:8081/` salvo que actives `STREAMDOCK_LAN_TLS_ONLY=1`).
 5. Introduce tu **PIN permanente de 6 dígitos** y **aprueba la solicitud** que aparecerá en tu PC (verificando que coincida el código visual `XXX · XXX`).
 
 ### Características del Web Deck LAN
@@ -277,7 +277,7 @@ Las 3 barras se sincronizan simultáneamente en el **Editor PC**, la **App Andro
 ![App Android — Consola Dedicada TikTok LIVE](./assets/screenshots/full_showcase/android/21_android_panel_tiktok_live.png)
 *App Android — Consola dedicada TikTok LIVE Studio*
 
-* **🤖 Servidor MCP (`POST /mcp`)**: expone 9 herramientas JSON-RPC 2.0 locales (`list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`) para automatización con agentes IA locales.
+* **🤖 Servidor MCP (`POST /mcp`)**: expone 9 herramientas JSON-RPC 2.0 locales (`list_devices`, `get_live_status`, `list_profiles`, `set_button`, `trigger_action`, `get_audio_mixer`, `set_app_volume`, `play_sound`, `cycle_audio_output`) restringidas a `127.0.0.1` con validación estricta de `Host`/`Origin` anti-DNS-rebinding y token local obligatorio (`X-StreamDock-Token` o `Authorization: Bearer`).
 
 ---
 
@@ -306,11 +306,12 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 ---
 
-## 14. Multi-Idioma y Seguridad por PIN
+## 14. Multi-Idioma y Seguridad LAN (`v3.4.0`)
 
 * **Multi-Idioma en caliente**: cambia entre `Auto`, **Español, English, Deutsch, Português y Français** sin reiniciar (traducción completa en PC y Android).
-* **PIN LAN para App Android**: protege tu servidor en redes compartidas (`Conexión → Seguridad LAN`).
-* **PIN permanente de 6 dígitos para Web Deck**: registro independiente en **`🌐 Web`** + confirmación visual obligatoria en el PC + botón **`🔒 Revocar Web`**.
+* **TLS 1.2/1.3 nativo en LAN (`:8443`) + Pinning SHA-256**: el servidor genera y persiste un certificado ECDSA P-256 (clave protegida con DPAPI); Android conecta primero por `wss://:8443` con *pinning* TOFU y protección anti-downgrade para cifrar el PIN y todos los mensajes frente a captura en red local.
+* **Identidad criptográfica por dispositivo (`device_token` + `device_proof`)**: al aprobar un móvil en PC, el servidor emite un secreto aleatorio de 256 bits cifrado con DPAPI/Android Keystore; las reconexiones prueban posesión vía HMAC-SHA256 sin aceptar un UUID suplantado.
+* **PIN permanente de 6 dígitos para Web Deck y `/mcp` blindado**: registro independiente en **`🌐 Web`** + confirmación visual obligatoria en el PC + botón **`🔒 Revocar Web`**, junto con validación estricta anti-DNS-rebinding y token de sesión en `/ws`, `/mcp` y `/internal/shutdown`.
 
 ![Servidor PC — Selector de 5 idiomas en vivo](./assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png)
 *Selector en vivo de los 5 idiomas en el Servidor PC*
@@ -324,7 +325,7 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 | Problema | Causa probable | Solución |
 | :--- | :--- | :--- |
-| **No abre el Web Deck en mi teléfono** | Firewall o red Wi-Fi diferente | Verifica que ambos estén en el mismo Wi-Fi, permite `StreamDockPro.exe` (TCP `8081`) y registra primero tu PIN de 6 dígitos en **`🌐 Web`**. |
+| **No abre el Web Deck en mi teléfono** | Firewall o red Wi-Fi diferente | Verifica que ambos estén en el mismo Wi-Fi, permite `StreamDockPro.exe` (TCP `8443` y `8081`) y registra primero tu PIN de 6 dígitos en **`🌐 Web`**. |
 | **Un juego dice «no está en ejecución» al usar acción secundaria** | Juego con launcher exótico o botón creado en una versión anterior | Abre el juego, selecciona su botón en **`🚀 Abrir app`**, pulsa **`🎯 Abierto`**, elige su ventana real y pulsa **Guardar**. |
 | **No aparece mi PC en Wi-Fi (Android)** | Router bloqueando mDNS/UDP `8082` | Copia la `IP:8081` de la barra superior del PC y pégala en *Conexión manual por IP*. |
 | **Cable USB no conecta** | Depuración USB desactivada o cable solo de carga | Activa *Depuración USB* en Android, usa cable de datos y acepta el aviso de confianza en pantalla. |
@@ -409,4 +410,4 @@ Desde la pestaña **Tareas** en Android supervisa y cierra procesos de Windows s
 
 ---
 
-*Manual oficial generado para **Stream Dock Pro v3.3.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*
+*Manual oficial generado para **Stream Dock Pro v3.4.0** — Windows (.NET 8 + Rust), Android (Jetpack Compose) y Web Deck LAN.*

@@ -29,6 +29,10 @@ import javax.crypto.spec.SecretKeySpec
 class WebSocketClient(
     private val clientUuid: String,
     private val pairingPin: String = "",
+    private val deviceToken: String = "",
+    private val tlsPinnedFingerprint: String? = null,
+    private val onTlsFingerprintPinned: ((String) -> Unit)? = null,
+    private val onTlsFailure: ((Throwable) -> Unit)? = null,
     private val onConnectionStateChanged: (ConnectionState) -> Unit,
     private val onMessageReceived: (WsEnvelope) -> Unit,
 ) {
@@ -55,20 +59,31 @@ class WebSocketClient(
             .url(serverUrl)
             .build()
 
-        webSocket = sharedHttpClient.newWebSocket(
+        val httpClient = if (serverUrl.startsWith("wss://", ignoreCase = true)) {
+            LanTlsPinning.createPinnedOkHttpClient(
+                baseClient = sharedHttpClient,
+                pinnedOrExpectedFingerprint = tlsPinnedFingerprint,
+                onTrustFirstUse = onTlsFingerprintPinned,
+            )
+        } else {
+            sharedHttpClient
+        }
+
+        webSocket = httpClient.newWebSocket(
             request,
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     onConnectionStateChanged(ConnectionState.REGISTERING)
-                    if (pairingPin.trim().isEmpty()) {
-                        // Sin PIN configurado: registrar de inmediato (el servidor aplicará aprobación si corresponde).
+                    val needsChallenge = pairingPin.trim().isNotEmpty() || deviceToken.trim().isNotEmpty()
+                    if (!needsChallenge) {
+                        // Sin PIN ni token de dispositivo todavía: registrar de inmediato
+                        // (el servidor iniciará el flujo de aprobación manual si corresponde).
                         if (registrationSent.compareAndSet(false, true)) {
                             registerClient(webSocket, null)
                         }
                     } else {
-                        // Con PIN configurado: esperar `auth_challenge` del servidor para enviar
-                        // `pin_proof` (HMAC-SHA256) y nunca transmitir el PIN en texto plano.
-                        // Solo si un servidor antiguo no envía `auth_challenge` en 900ms, cae al modo legacy.
+                        // Esperar `auth_challenge` del servidor para calcular `pin_proof` y/o
+                        // `device_proof` (HMAC-SHA256) sin enviar nunca los secretos en texto plano.
                         legacyFallbackTask = challengeScheduler.schedule({
                             if (registrationSent.compareAndSet(false, true)) {
                                 registerClient(webSocket, authNonce)
@@ -130,7 +145,10 @@ class WebSocketClient(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     cancelFallbackTask()
-                    Log.e(TAG, "WebSocket failure: ${t.message}")
+                    Log.e(TAG, "WebSocket failure ($serverUrl): ${t.message}")
+                    if (serverUrl.startsWith("wss://", ignoreCase = true)) {
+                        onTlsFailure?.invoke(t)
+                    }
                     onConnectionStateChanged(ConnectionState.ERROR)
                 }
             },
@@ -156,6 +174,12 @@ class WebSocketClient(
                 } else {
                     addProperty("pin", trimmedPin)
                 }
+            }
+            val trimmedDeviceToken = deviceToken.trim()
+            if (trimmedDeviceToken.isNotEmpty() && !nonce.isNullOrBlank()) {
+                // El secreto de dispositivo de 256 bits NUNCA viaja en texto plano:
+                // solo enviamos su prueba HMAC-SHA256 ligada al nonce de esta conexión.
+                addProperty("device_proof", computeDeviceProof(trimmedDeviceToken, nonce, clientUuid))
             }
         }
         val registerEnvelope = WsEnvelope(
@@ -195,9 +219,20 @@ class WebSocketClient(
          * para autenticar el PIN sin enviarlo en texto plano por la red LAN.
          */
         fun computePinProof(pin: String, nonce: String, clientUuid: String): String {
+            return computeHmacSha256Hex(pin.trim(), "${nonce.trim()}:${clientUuid.trim()}")
+        }
+
+        /**
+         * Calcula `HMAC-SHA256(key = deviceToken, msg = "device:<nonce>:<clientUuid>")` en hex minúscula
+         * para demostrar posesión del secreto de 256 bits sin enviarlo jamás en texto plano.
+         */
+        fun computeDeviceProof(deviceToken: String, nonce: String, clientUuid: String): String {
+            return computeHmacSha256Hex(deviceToken.trim(), "device:${nonce.trim()}:${clientUuid.trim()}")
+        }
+
+        private fun computeHmacSha256Hex(key: String, message: String): String {
             val mac = Mac.getInstance("HmacSHA256")
-            mac.init(SecretKeySpec(pin.trim().toByteArray(Charsets.UTF_8), "HmacSHA256"))
-            val message = "${nonce.trim()}:${clientUuid.trim()}"
+            mac.init(SecretKeySpec(key.toByteArray(Charsets.UTF_8), "HmacSHA256"))
             val digest = mac.doFinal(message.toByteArray(Charsets.UTF_8))
             val sb = StringBuilder(digest.size * 2)
             for (b in digest) {

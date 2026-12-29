@@ -53,6 +53,8 @@ class DiscoveryManager(context: Context) {
         val name: String,
         val host: String,
         val port: Int,
+        val tlsPort: Int? = null,
+        val tlsFingerprint: String? = null,
     )
 
     private fun addOrUpdateServer(server: DiscoveredServer) {
@@ -61,13 +63,24 @@ class DiscoveryManager(context: Context) {
             val index = current.indexOfFirst { it.host == server.host && it.port == server.port }
             if (index >= 0) {
                 isNew = false
-                current.toMutableList().apply { set(index, server) }
+                val prev = current[index]
+                val merged = server.copy(
+                    tlsPort = server.tlsPort ?: prev.tlsPort,
+                    tlsFingerprint = server.tlsFingerprint ?: prev.tlsFingerprint,
+                )
+                current.toMutableList().apply { set(index, merged) }
             } else {
                 isNew = true
                 current + server
             }
         }
-        if (isNew) Log.i(TAG, "✓ Discovered server: ${server.name} at ${server.host}:${server.port}")
+        if (isNew) {
+            Log.i(
+                TAG,
+                "✓ Discovered server: ${server.name} at ${server.host}:${server.port}" +
+                    (server.tlsPort?.let { " (TLS :$it)" } ?: ""),
+            )
+        }
     }
 
     // ==========================================
@@ -239,8 +252,15 @@ class DiscoveryManager(context: Context) {
             val host = advertisedHost.takeUnless { it.isBlank() || it == "0.0.0.0" } ?: senderHost
             val name = json.optString("name", "Stream Dock Server")
             val port = json.optInt("port", AppConfig.SERVER_PORT)
+            val tlsPort = json.optInt("tls_port", 0).takeIf { it in 1..65535 }
+            val tlsFingerprint = json.optString("tls_fingerprint", "")
+                .trim()
+                .lowercase()
+                .takeIf { it.length == 64 }
 
-            if (host.isNotEmpty()) addOrUpdateServer(DiscoveredServer(name, host, port))
+            if (host.isNotEmpty()) {
+                addOrUpdateServer(DiscoveredServer(name, host, port, tlsPort, tlsFingerprint))
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error parsing UDP beacon JSON", e)
         }

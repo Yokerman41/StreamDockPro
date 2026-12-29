@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stream Dock Pro v3.3.0, consola táctil para Windows, Android y Web Deck LAN</title>
-  <meta name="description" content="Stream Dock Pro v3.3.0: consola táctil local para Windows, Android y Web Deck LAN con Dial Rotativo inline, seguridad LAN por defecto (HMAC-SHA256, anti-CSWSH, DPAPI y Android Keystore), OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Deck Flotante táctil y cuadrículas de 1×1 a 8×8." />
+  <title>Stream Dock Pro v3.4.0, consola táctil para Windows, Android y Web Deck LAN</title>
+  <meta name="description" content="Stream Dock Pro v3.4.0: consola táctil local para Windows, Android y Web Deck LAN con TLS 1.2/1.3 nativo (:8443) y pinning SHA-256, Dial Rotativo inline, identidad criptográfica por dispositivo (device_token), /mcp blindado, OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Deck Flotante táctil y cuadrículas de 1×1 a 8×8." />
   <link rel="canonical" href="https://yokerman41.github.io/StreamDockPro/" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
   <meta property="og:url" content="https://yokerman41.github.io/StreamDockPro/" />
-  <meta property="og:title" content="Stream Dock Pro v3.3.0 — Consola táctil para Windows, Android y Web Deck LAN" />
-  <meta property="og:description" content="Controla OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Dial Rotativo inline y tus juegos desde Android o navegador LAN sin nube." />
+  <meta property="og:title" content="Stream Dock Pro v3.4.0 — Consola táctil para Windows, Android y Web Deck LAN" />
+  <meta property="og:description" content="Controla OBS Studio, StreamElements SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify, Dial Rotativo inline y tus juegos desde Android o navegador LAN con TLS nativo (:8443) y sin nube." />
   <meta property="og:image" content="https://yokerman41.github.io/StreamDockPro/assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Stream Dock Pro v3.3.0 — Consola táctil para Windows, Android y Web Deck LAN" />
-  <meta name="twitter:description" content="Control táctil local con Dial Rotativo inline, seguridad DPAPI/Keystore, OBS + SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify y Web Deck LAN." />
+  <meta name="twitter:title" content="Stream Dock Pro v3.4.0 — Consola táctil para Windows, Android y Web Deck LAN" />
+  <meta name="twitter:description" content="Control táctil local con TLS 1.2/1.3 (:8443) + pinning SHA-256, Dial Rotativo inline, OBS + SE.Live Vertical, TikTok LIVE, Voicemeeter, Spotify y Web Deck LAN." />
   <meta name="twitter:image" content="https://yokerman41.github.io/StreamDockPro/assets/screenshots/full_showcase/pc/02_pc_perfil_programas_y_juegos_5x5.png" />
   <link rel="icon" type="image/svg+xml" href="./pc-companion-rust/web/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1100,7 +1100,7 @@
 
           <div class="console-log measured">
             <span id="consoleOutput">Listo. Pulsa una tecla, prueba doble toque en Juegos Pro o desliza los tres faders.</span>
-            <span class="console-endpoint">ws://192.168.1.X:8081</span>
+            <span class="console-endpoint">wss://192.168.1.X:8443</span>
           </div>
         </div>
       </div>
@@ -1128,12 +1128,12 @@
       </div>
     </section>
 
-    <!-- HIGHLIGHTS v3.3.0 -->
+    <!-- HIGHLIGHTS v3.4.0 -->
     <section id="novedades" class="section-block">
       <div class="container">
         <div class="section-head-split">
           <h2>Control preciso en directo y escritorio.</h2>
-          <p class="lead">Control táctil con Dial Rotativo inline, seguridad LAN reforzada por defecto (HMAC-SHA256, anti-CSWSH y DPAPI/Keystore) y cuatro áreas clave para mezclar audio, cambiar escenas multi-canvas y lanzar juegos sin perder foco en v3.3.0.</p>
+          <p class="lead">Control táctil con TLS 1.2/1.3 nativo en LAN (:8443) y pinning SHA-256, identidad criptográfica por dispositivo, Dial Rotativo inline y cuatro áreas clave para mezclar audio, cambiar escenas multi-canvas y lanzar juegos sin perder foco en v3.4.0.</p>
         </div>
 
         <div class="panels spotlight-panels">
@@ -1152,8 +1152,8 @@
             <p>Convierte cualquier botón en un dial táctil de 270°, usa una segunda pantalla en Windows o abre el Web Deck desde cualquier navegador sin instalar nada.</p>
             <ul class="spec-list">
               <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong>Dial Rotativo inline</strong> en PC, Android y Rust para Edición, Navegación y Diseño (<code>Timeline</code>, <code>Zoom</code>, <code>Scroll</code>, <code>Pestañas</code> y <code>Pincel</code>)</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Deck Flotante (<code>Ctrl+Alt+Space</code>) rediseñado y Web Deck LAN con PIN permanente de 6 dígitos y revocación en 1 clic</span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Monitor PC por marca, servidor local MCP JSON-RPC en loopback y controles de ventana siempre visibles en WPF</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Deck Flotante (<code>Ctrl+Alt+Space</code>) rediseñado y Web Deck LAN por <code>https://:8443</code> con PIN permanente de 6 dígitos y revocación en 1 clic</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Monitor PC por marca, servidor local MCP autenticado en loopback y controles de ventana siempre visibles en WPF</span></li>
             </ul>
           </article>
 
@@ -1168,12 +1168,12 @@
           </article>
 
           <article class="spotlight-cell">
-            <h3>Seguridad LAN v3.3.0, Soundboard y 60 logos</h3>
-            <p>Emparejamiento seguro desde el primer arranque, secretos cifrados en el propio sistema, audio instantáneo sin solapamiento y catálogo de 58 sitios listos para arrastrar.</p>
+            <h3>TLS Nativo v3.4.0, Identidad 256-bit y Soundboard</h3>
+            <p>Cifrado de transporte real en red local, identidad criptográfica por dispositivo, protección anti-DNS-rebinding en <code>/mcp</code> y audio instantáneo sin solapamiento.</p>
             <ul class="spec-list">
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong>Aprobación LAN por defecto</strong>, PIN por desafío <strong>HMAC-SHA256</strong>, protección <strong>anti-CSWSH</strong>, token local por arranque y cifrado <strong>DPAPI / Android Keystore</strong></span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Web Deck de <strong>solo lectura validado en servidor</strong> + Soundboard monocanal MCI para MP3, WAV, OGG y M4A con reinicio en <code>0:00</code></span></li>
-              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>60 logos vectoriales, 58 sitios en 7 categorías, instancia única en Windows y respaldos <code>.sdprofile</code></span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong>TLS 1.2/1.3 nativo (<code>:8443</code>)</strong> con certificado ECDSA P-256 en DPAPI y <strong>pinning SHA-256 (TOFU + anti-downgrade)</strong> en Android</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span><strong><code>device_token</code> de 256 bits + <code>device_proof</code> HMAC</strong> por móvil aprobado, más <code>/mcp</code> protegido contra <strong>DNS rebinding</strong> y con token de sesión</span></li>
+              <li><svg class="spec-bullet" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg><span>Web Deck de solo lectura, Soundboard monocanal MCI (<code>0:00</code>), 60 logos vectoriales, 58 sitios y respaldos <code>.sdprofile</code></span></li>
             </ul>
           </article>
         </div>
@@ -1658,11 +1658,11 @@
           <div class="arch-row">
             <div class="arch-meta">
               <h3>Servidor Rust</h3>
-              <span class="arch-runtime measured">v3.3.0 / Axum + Tokio</span>
+              <span class="arch-runtime measured">v3.4.0 / Axum + Rustls</span>
             </div>
             <div class="arch-desc">
-              <strong>Núcleo Win32, WASAPI, UIA, DPAPI y seguridad LAN</strong>
-              <p>Incrustado sin ventana CMD en el ejecutable de Windows. Gestiona WebSockets con aprobación LAN por defecto, desafío PIN HMAC-SHA256, validación anti-CSWSH de <code>Origin</code>, token local de sesión por arranque, cifrado DPAPI + escrituras atómicas, Dial Rotativo inline, CoreAudio/WASAPI por app, motor de ventanas en 4 niveles, OBS WebSocket v5, StreamElements SE.Live por COM UI Automation, TikTok LIVE, Voicemeeter y Soundboard MCI.</p>
+              <strong>Núcleo Win32, WASAPI, UIA, TLS :8443 y DPAPI</strong>
+              <p>Incrustado sin ventana CMD en el ejecutable de Windows. Sirve <strong>TLS 1.2/1.3 nativo en <code>:8443</code></strong> (certificado ECDSA P-256 con clave en DPAPI), aprobación LAN por defecto con <code>device_token</code> de 256 bits y <code>device_proof</code> HMAC, desafío PIN HMAC-SHA256, validación anti-CSWSH y anti-DNS-rebinding de <code>Host</code>/<code>Origin</code>, token local de sesión, Dial Rotativo inline, CoreAudio/WASAPI por app, motor de ventanas en 4 niveles, OBS WebSocket v5, StreamElements SE.Live por COM UI Automation, TikTok LIVE, Voicemeeter y Soundboard MCI.</p>
             </div>
           </div>
 
@@ -1684,18 +1684,18 @@
             </div>
             <div class="arch-desc">
               <strong>Superficie táctil nativa optimizada con R8</strong>
-              <p>Cuadrículas de <code>1×1</code> a <code>8×8</code> en Room v10, PIN cifrado con Android Keystore AES-256-GCM y autenticación por desafío HMAC-SHA256, Live Tally instantáneo para OBS, SE.Live y TikTok, Dial Rotativo háptico inline, Monitor PC por marca, Administrador de Tareas con iconos y estilos macOS Studio y Graphite Zen.</p>
+              <p>Cuadrículas de <code>1×1</code> a <code>8×8</code> en Room v10, conexión <strong>TLS-first (<code>wss://:8443</code>) con pinning SHA-256 TOFU y anti-downgrade</strong>, PIN y <code>device_token</code> cifrados con Android Keystore AES-256-GCM, pruebas HMAC-SHA256, Live Tally instantáneo para OBS, SE.Live y TikTok, Dial Rotativo háptico inline, Monitor PC por marca, Administrador de Tareas con iconos y estilos macOS Studio y Graphite Zen.</p>
             </div>
           </div>
 
           <div class="arch-row">
             <div class="arch-meta">
               <h3>Web Deck LAN y MCP</h3>
-              <span class="arch-runtime measured">HTTP :8081 / POST /mcp</span>
+              <span class="arch-runtime measured">HTTPS :8443 / POST /mcp</span>
             </div>
             <div class="arch-desc">
               <strong>Cualquier navegador e integración con agentes locales</strong>
-              <p>Interfaz web embebida de solo lectura validada estrictamente en el servidor (<code>WEB-DEVICE-MAIN</code>), PIN permanente de 6 dígitos con desafío HMAC-SHA256 y modo horizontal lateral, más endpoint <code>POST /mcp</code> (JSON-RPC 2.0) con 9 herramientas locales para automatización.</p>
+              <p>Interfaz web embebida de solo lectura validada estrictamente en el servidor (<code>WEB-DEVICE-MAIN</code>), PIN permanente de 6 dígitos con desafío HMAC-SHA256 sobre HTTPS/WSS y modo horizontal lateral, más endpoint <code>POST /mcp</code> (JSON-RPC 2.0) autenticado con token local y validación anti-DNS-rebinding.</p>
             </div>
           </div>
         </div>
@@ -1745,9 +1745,9 @@
 
           <article class="download-cell">
             <div class="download-cell-top">
-              <span class="dl-platform-spec measured">Windows x64 / v3.3.0 EXE y Portable</span>
+              <span class="dl-platform-spec measured">Windows x64 / v3.4.0 EXE y Portable</span>
               <h3>Instalador y Portable</h3>
-              <p>Binarios directos v3.3.0 para instalación offline o memoria USB con Editor PC, Servidor Rust v3.3.0, ADB USB y Web Deck embebido.</p>
+              <p>Binarios directos v3.4.0 para instalación offline o memoria USB con Editor PC, Servidor Rust v3.4.0, ADB USB y Web Deck embebido.</p>
               <ul class="dl-list">
                 <li>Instalador gráfico todo-en-uno (<code>StreamDockPro_Instalador.exe</code>)</li>
                 <li>Ejecutable portable en un solo archivo (<code>StreamDockPro.exe</code>)</li>
@@ -1793,7 +1793,7 @@
         <a href="https://github.com/Yokerman41/StreamDockPro/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener">Política de firma</a>
       </nav>
       <p class="footer-legal">
-        Stream Dock Pro v3.3.0 para Windows (.NET 8 y Rust), Android (Kotlin y Jetpack Compose) y Web Deck LAN.
+        Stream Dock Pro v3.4.0 para Windows (.NET 8 y Rust), Android (Kotlin y Jetpack Compose) y Web Deck LAN.
         Firma digital verificada en <a href="https://apps.microsoft.com/detail/9NPG5ZWC1P77" target="_blank" rel="noopener">Microsoft Store</a>, APK Android firmado en producción (v1/v2/v3), licencia MIT.
       </p>
     </div>

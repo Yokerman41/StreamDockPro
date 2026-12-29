@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manual de Usuario | Stream Dock Pro v3.3.0</title>
-  <meta name="description" content="Guía oficial interactiva de Stream Dock Pro v3.3.0: Dial Rotativo inline, seguridad DPAPI y Android Keystore, Web Deck LAN con PIN de 6 dígitos, Deck Flotante táctil estilo Web Deck, OBS Studio y StreamElements SE.Live (Vertical y Multi-Canvas), cuadrículas 1x1 a 8x8, acciones secundarias universales para juegos y launchers, 3 barras de volumen simultáneas, TikTok LIVE, Voicemeeter, Soundboard, Monitor PC y Tareas." />
+  <title>Manual de Usuario | Stream Dock Pro v3.4.0</title>
+  <meta name="description" content="Guía oficial interactiva de Stream Dock Pro v3.4.0: TLS 1.2/1.3 nativo (:8443) y pinning SHA-256, identidad criptográfica por dispositivo, /mcp blindado, Dial Rotativo inline, seguridad DPAPI y Android Keystore, Web Deck LAN con PIN de 6 dígitos, Deck Flotante táctil estilo Web Deck, OBS Studio y StreamElements SE.Live (Vertical y Multi-Canvas), cuadrículas 1x1 a 8x8, acciones secundarias universales para juegos y launchers, 3 barras de volumen simultáneas, TikTok LIVE, Voicemeeter, Soundboard, Monitor PC y Tareas." />
   <link rel="icon" type="image/svg+xml" href="pc-companion-rust/web/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -903,7 +903,7 @@
     <a class="brand" href="index.html" aria-label="Stream Dock Pro Inicio">
       <img class="brand-mark" src="pc-companion-rust/web/icon.svg" alt="" width="26" height="26" />
       <span class="brand-name">Stream Dock Pro</span>
-      <span class="badge-ver">Manual v3.3.0</span>
+      <span class="badge-ver">Manual v3.4.0</span>
     </a>
   </div>
 
@@ -952,7 +952,7 @@
 
 <div class="layout">
   <aside class="sidebar" id="sidebar" aria-label="Índice del manual">
-    <div class="sidebar-title">Contenido / v3.3.0</div>
+    <div class="sidebar-title">Contenido / v3.4.0</div>
     <ul class="toc-list" id="tocList">
       <li><a class="toc-link active" href="#requisitos"><span class="toc-num">01</span><span>Requisitos del Sistema</span></a></li>
       <li><a class="toc-link" href="#instalacion"><span class="toc-num">02</span><span>Instalación e Instancia Única</span></a></li>
@@ -967,7 +967,7 @@
       <li><a class="toc-link" href="#integraciones"><span class="toc-num">11</span><span>OBS + SE.Live, TikTok y MCP</span></a></li>
       <li><a class="toc-link" href="#monitor"><span class="toc-num">12</span><span>Monitor PC en Vivo</span></a></li>
       <li><a class="toc-link" href="#tareas"><span class="toc-num">13</span><span>Administrador de Tareas</span></a></li>
-      <li><a class="toc-link" href="#idioma-pin"><span class="toc-num">14</span><span>Idiomas y Seguridad PIN</span></a></li>
+      <li><a class="toc-link" href="#idioma-pin"><span class="toc-num">14</span><span>Idiomas y Seguridad TLS</span></a></li>
       <li><a class="toc-link" href="#faq"><span class="toc-num">15</span><span>Solución de Problemas</span></a></li>
       <li><a class="toc-link" href="#galeria-completa"><span class="toc-num">16</span><span>Galería Completa (53)</span></a></li>
     </ul>
@@ -975,15 +975,15 @@
 
   <main class="content" id="manualContent">
     <section class="hero-banner">
-      <div class="hero-eyebrow">Manual de referencia / Stream Dock Pro v3.3.0</div>
+      <div class="hero-eyebrow">Manual de referencia / Stream Dock Pro v3.4.0</div>
       <h1>Manual de Usuario</h1>
       <p>
-        Guía técnica completa para operar tu consola táctil en Windows, Android y <strong>Web Deck LAN sin instalación</strong>: <strong>Dial Rotativo inline</strong> (Edición, Navegación y Diseño), <strong>seguridad LAN reforzada por defecto (aprobación manual, PIN por desafío HMAC-SHA256, anti-CSWSH, token local de sesión, DPAPI y Android Keystore)</strong>, <strong>Deck Flotante Táctil estilo Web Deck</strong>, <strong>OBS Studio y StreamElements SE.Live (Lienzo Vertical y Multi-Canvas)</strong>, <strong>60 iconos vectoriales de marcas</strong>, <strong>catálogo de 58 URLs con arrastrar y soltar</strong>, <strong>apps UWP del Menú Inicio</strong>, <strong>Soundboard monocanal instantáneo</strong>, protección de instancia única, cuadrículas <code>1×1</code> a <code>8×8</code>, 3 barras de volumen, TikTok LIVE, Voicemeeter, Monitor PC y Administrador de Tareas.
+        Guía técnica completa para operar tu consola táctil en Windows, Android y <strong>Web Deck LAN sin instalación</strong>: <strong>TLS 1.2/1.3 nativo en LAN (<code>:8443</code>) con pinning SHA-256</strong>, <strong>identidad criptográfica de 256 bits por dispositivo (<code>device_token</code> + <code>device_proof</code>)</strong>, <strong><code>/mcp</code> protegido contra DNS rebinding</strong>, <strong>Dial Rotativo inline</strong> (Edición, Navegación y Diseño), <strong>Deck Flotante Táctil estilo Web Deck</strong>, <strong>OBS Studio y StreamElements SE.Live (Lienzo Vertical y Multi-Canvas)</strong>, <strong>60 iconos vectoriales de marcas</strong>, <strong>catálogo de 58 URLs con arrastrar y soltar</strong>, <strong>apps UWP del Menú Inicio</strong>, <strong>Soundboard monocanal instantáneo</strong>, protección de instancia única, cuadrículas <code>1×1</code> a <code>8×8</code>, 3 barras de volumen, TikTok LIVE, Voicemeeter, Monitor PC y Administrador de Tareas.
       </p>
       <div class="quick-specs">
         <div class="quick-spec-cell">
           <span class="quick-spec-label">Servidor PC</span>
-          <span class="quick-spec-val">Windows (.NET 8 WPF + Rust v3.3.0)</span>
+          <span class="quick-spec-val">Windows (.NET 8 WPF + Rust v3.4.0)</span>
         </div>
         <div class="quick-spec-cell">
           <span class="quick-spec-label">Clientes</span>
@@ -1025,7 +1025,7 @@
  <tr><td><strong>App Android</strong></td><td>Android 7.0 (API 24)</td><td>Android 11+ (teléfono o tablet)</td></tr>
  <tr><td><strong>Web Deck LAN (Sin instalar)</strong></td><td>Chrome, Safari, Edge o Firefox moderno</td><td>iPhone, iPad, Android o tablet en horizontal</td></tr>
  <tr><td><strong>Conexión</strong></td><td>Wi-Fi local (LAN) o Cable USB</td><td>Cable USB (&lt; 5 ms) o Wi-Fi 5 GHz</td></tr>
- <tr><td><strong>Puertos locales (Wi-Fi)</strong></td><td>TCP <code>8081</code> y UDP <code>8082</code></td><td>Permitidos en Firewall de Windows (red privada)</td></tr>
+ <tr><td><strong>Puertos locales (Wi-Fi)</strong></td><td>TCP <code>8443</code> (TLS), TCP <code>8081</code> y UDP <code>8082</code></td><td>Permitidos en Firewall de Windows (red privada)</td></tr>
  </tbody>
  </table>
  </div>
@@ -1086,7 +1086,7 @@
  <li>En el Editor de PC pulsa <strong>Web</strong> en la barra superior.</li>
  <li>Crea un <strong>PIN permanente de 6 dígitos</strong> (o pulsa <strong>Sugerir</strong>) y registra el Dispositivo Web.</li>
  <li>Aparecerá de forma fija <strong>Dispositivo Web</strong> (<code>WEB-DEVICE-MAIN</code>) en el selector del PC para que configures sus páginas y botones; nunca se borran al cerrar el navegador ni reiniciar.</li>
- <li>Abre <code>http://&lt;IP-DE-TU-PC&gt;:8081/</code> en el navegador de tu teléfono, escribe tu PIN de 6 dígitos y confirma el código visual <code>XXX / XXX</code> en el diálogo de tu PC.</li>
+ <li>Abre <code>https://&lt;IP-DE-TU-PC&gt;:8443/</code> (TLS local autofirmado; respaldo <code>http://...:8081/</code>) en el navegador de tu teléfono, escribe tu PIN de 6 dígitos y confirma el código visual <code>XXX / XXX</code> en el diálogo de tu PC.</li>
  </ol>
  <div class="grid-2">
  <div class="mini-card">
@@ -1333,7 +1333,7 @@
  </div>
  <div class="mini-card">
  <h4>Servidor MCP (<code>POST /mcp</code>)</h4>
- <p>Endpoint JSON-RPC 2.0 local con 9 herramientas para que agentes IA puedan listar dispositivos/perfiles, disparar acciones, controlar audio por app o reproducir sonidos.</p>
+ <p>Endpoint JSON-RPC 2.0 local en <code>127.0.0.1</code> con 9 herramientas, protegido con validación anti-DNS-rebinding (<code>Host</code>/<code>Origin</code>) y token de sesión obligatorio (<code>X-StreamDock-Token</code> o <code>Authorization: Bearer</code>).</p>
  </div>
  </div>
  <div class="shot-grid">
@@ -1402,12 +1402,12 @@
 
  <!-- 14 -->
  <section class="section-card" id="idioma-pin">
- <h2><span class="sec-num">14</span> Multi-Idioma y Seguridad LAN v3.3.0</h2>
+ <h2><span class="sec-num">14</span> Multi-Idioma y Seguridad LAN v3.4.0</h2>
  <ul>
  <li><strong>Multi-Idioma en caliente</strong>: Español, English, Deutsch, Português, Français y detección automática <code>Auto</code> con traducción instantánea del 100% de la interfaz en PC y Android.</li>
- <li><strong>Emparejamiento LAN seguro por defecto</strong>: la aprobación manual en PC (<code>require_approval = true</code>) viene activada desde el primer arranque, con persistencia atómica en <code>security.json</code> y revocación inmediata.</li>
- <li><strong>PIN con desafío HMAC-SHA256 + DPAPI / Android Keystore</strong>: tanto Android como Web Deck autentican mediante <code>pin_proof</code> (sin enviar el PIN en texto claro sobre <code>ws://</code>), con <em>rate-limiting</em> anti-fuerza bruta y secretos cifrados con DPAPI (Windows) y Keystore AES-256-GCM (Android).</li>
- <li><strong>Protección anti-CSWSH y token local de sesión</strong>: el servidor valida la cabecera <code>Origin</code> en <code>/ws</code> (rechazando orígenes externos o malformados con <code>403 Forbidden</code>) y exige un token aleatorio de 256 bits por arranque (<code>X-StreamDock-Token</code>) para privilegios de administrador local.</li>
+ <li><strong>TLS 1.2/1.3 nativo en LAN (<code>:8443</code>) + Pinning SHA-256</strong>: el servidor Rust genera un certificado ECDSA P-256 persistente (clave cifrada con DPAPI) y Android conecta primero por <code>wss://:8443</code> con pinning TOFU y protección anti-downgrade, protegiendo el PIN y el tráfico frente a captura en red Wi-Fi.</li>
+ <li><strong>Identidad criptográfica por dispositivo (<code>device_token</code> + <code>device_proof</code>)</strong>: la aprobación manual en PC (<code>require_approval = true</code> por defecto) emite un token secreto aleatorio de 256 bits cifrado con DPAPI/Android Keystore; un UUID copiado jamás basta para suplantar un teléfono aprobado.</li>
+ <li><strong>Protección anti-CSWSH, anti-DNS-rebinding y <code>/mcp</code> autenticado</strong>: el servidor valida estrictamente <code>Host</code> y <code>Origin</code> en <code>/ws</code>, <code>/mcp</code> y <code>/internal/shutdown</code> y exige el token local por arranque (<code>X-StreamDock-Token</code> / <code>Bearer</code>) para privilegios administrativos y herramientas MCP.</li>
  </ul>
  <div class="shot-grid">
  <figure class="shot-card" data-lightbox-src="assets/screenshots/full_showcase/pc/23_pc_detalle_selector_idiomas.png" data-lightbox-caption="Servidor PC: Selector de 5 idiomas en vivo (Español, English, Deutsch, Português, Français)">
@@ -1432,7 +1432,7 @@
  <tbody>
  <tr>
  <td><strong>No carga el Web Deck en mi móvil</strong></td>
- <td>Registra primero el PIN de 6 dígitos en <strong>Web</strong> en el PC, verifica el mismo Wi-Fi y permite TCP <code>8081</code> en el Firewall de Windows.</td>
+ <td>Registra primero el PIN de 6 dígitos en <strong>Web</strong> en el PC, verifica el mismo Wi-Fi y permite TCP <code>8443</code> y <code>8081</code> en el Firewall de Windows.</td>
  </tr>
  <tr>
  <td><strong>Un juego dice «no está en ejecución» en acción secundaria</strong></td>
@@ -1440,7 +1440,7 @@
  </tr>
  <tr>
  <td><strong>No aparece mi PC en Wi-Fi (Android)</strong></td>
- <td>Verifica la misma red, permite <code>StreamDockPro.exe</code> (TCP <code>8081</code> / UDP <code>8082</code>) o ingresa la IP manualmente.</td>
+ <td>Verifica la misma red, permite <code>StreamDockPro.exe</code> (TCP <code>8443</code>/<code>8081</code> y UDP <code>8082</code>) o ingresa la IP manualmente.</td>
  </tr>
  <tr>
  <td><strong>Cable USB no conecta</strong></td>
@@ -1711,7 +1711,7 @@
  </section>
 
 <footer class="manual-footer">
-      <div><strong>Stream Dock Pro v3.3.0</strong> / Manual de Usuario Interactivo</div>
+      <div><strong>Stream Dock Pro v3.4.0</strong> / Manual de Usuario Interactivo</div>
       <div class="manual-footer-links">
         <a href="index.html">Página Principal</a>
         <a href="MANUAL_USUARIO.md">Versión Markdown (.md)</a>

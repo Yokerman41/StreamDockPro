@@ -98,6 +98,10 @@ namespace StreamDockWinUI.ViewModels
     {
         public string Host { get; set; } = "127.0.0.1";
         public int Port { get; set; } = 8081;
+        public bool TlsEnabled { get; set; }
+        public int? TlsPort { get; set; }
+        public string? TlsFingerprint { get; set; }
+        public string? TlsFingerprintColon { get; set; }
         public bool PinEnabled { get; set; }
         public string? Pin { get; set; }
         public bool RequireApproval { get; set; }
@@ -197,7 +201,22 @@ namespace StreamDockWinUI.ViewModels
                 return ActiveWebSessionsCount > 0 ? $"{label} ({ActiveWebSessionsCount})" : label;
             }
         }
-        public string WebAccessUrl => $"http://{LocalIpDisplay}/";
+        [ObservableProperty]
+        private string _serverWebAccessUrl = string.Empty;
+
+        [ObservableProperty]
+        private string _serverTlsFingerprintColon = string.Empty;
+
+        partial void OnServerWebAccessUrlChanged(string value)
+        {
+            OnPropertyChanged(nameof(WebAccessUrl));
+            OnPropertyChanged(nameof(WebAccessTooltip));
+        }
+
+        public string WebAccessUrl =>
+            !string.IsNullOrWhiteSpace(ServerWebAccessUrl)
+                ? ServerWebAccessUrl
+                : $"http://{LocalIpDisplay}/";
         public string WebAccessPinFormatted =>
             WebAccessPin.Length == 6
                 ? $"{WebAccessPin.Substring(0, 3)} · {WebAccessPin.Substring(3, 3)}"
@@ -1812,6 +1831,10 @@ namespace StreamDockWinUI.ViewModels
                 {
                     Host = pi["host"]?.ToString() ?? "127.0.0.1",
                     Port = pi["port"]?.Value<int>() ?? 8081,
+                    TlsEnabled = pi["tls_enabled"]?.Value<bool>() ?? false,
+                    TlsPort = pi["tls_port"]?.Value<int?>(),
+                    TlsFingerprint = pi["tls_fingerprint"]?.ToString(),
+                    TlsFingerprintColon = pi["tls_fingerprint_colon"]?.ToString(),
                     PinEnabled = pi["pin_enabled"]?.Value<bool>() ?? false,
                     Pin = pi["pin"]?.ToString(),
                     RequireApproval = pi["require_approval"]?.Value<bool>() ?? false,
@@ -1822,6 +1845,10 @@ namespace StreamDockWinUI.ViewModels
                 Application.Current?.Dispatcher?.Invoke(() =>
                 {
                     RequirePairingApproval = info.RequireApproval;
+                    if (!string.IsNullOrWhiteSpace(info.WebUrl))
+                        ServerWebAccessUrl = info.WebUrl;
+                    if (!string.IsNullOrWhiteSpace(info.TlsFingerprintColon))
+                        ServerTlsFingerprintColon = info.TlsFingerprintColon;
                     PairingInfoReceived?.Invoke(info);
                 });
                 return true;
@@ -1858,6 +1885,8 @@ namespace StreamDockWinUI.ViewModels
                 var registered = waInfo["registered"]?.Value<bool>() ?? false;
                 var pin = waInfo["pin"]?.ToString() ?? "";
                 var deviceName = waInfo["device_name"]?.ToString() ?? "🌐 Dispositivo Web";
+                var serverUrl = waInfo["url"]?.ToString() ?? "";
+                var tlsFpColon = waInfo["tls_fingerprint_colon"]?.ToString() ?? "";
                 var activeCount = waInfo["active_count"]?.Value<int>() ?? 0;
                 var approvedCount = waInfo["approved_count"]?.Value<int>() ?? 0;
                 Application.Current?.Dispatcher?.Invoke(() =>
@@ -1865,6 +1894,14 @@ namespace StreamDockWinUI.ViewModels
                     bool wasRegistered = IsWebDeviceRegistered;
                     IsWebDeviceRegistered = registered;
                     WebAccessPin = registered ? pin : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(serverUrl))
+                    {
+                        ServerWebAccessUrl = serverUrl;
+                    }
+                    if (!string.IsNullOrWhiteSpace(tlsFpColon))
+                    {
+                        ServerTlsFingerprintColon = tlsFpColon;
+                    }
                     if (!string.IsNullOrWhiteSpace(deviceName))
                     {
                         WebDeviceName = deviceName;

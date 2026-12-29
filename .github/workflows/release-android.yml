@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Etiqueta de versión para nombrar los artefactos (ej. 3.3.0)"
+        description: "Etiqueta de versión para nombrar los artefactos (ej. 3.4.0)"
         required: true
-        default: "3.3.0"
+        default: "3.4.0"
   push:
     tags:
       - "v*.*.*"

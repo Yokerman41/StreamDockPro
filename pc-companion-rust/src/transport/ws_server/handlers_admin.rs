@@ -169,17 +169,31 @@ pub(super) async fn try_handle_admin_message(
                             let pin_value = if is_loopback { pin_guard.clone() } else { None };
                             drop(pin_guard);
                             let require_approval = state.require_approval.load(Ordering::Acquire);
-                            let qr_uri = if let Some(ref pin) = pin_value {
+                            let tls_info = state.get_tls_info().await;
+                            let (tls_enabled, tls_port, tls_fp, tls_fp_colon) = match tls_info {
+                                Some((p, fp)) => {
+                                    let colon = crate::transport::tls::format_fingerprint_colon(&fp);
+                                    (true, Some(p), Some(fp), Some(colon))
+                                }
+                                None => (false, None, None, None),
+                            };
+                            let qr_uri = if let (Some(tp), Some(ref fp)) = (tls_port, &tls_fp) {
+                                if let Some(ref pin) = pin_value {
+                                    format!("streamdock://connect?host={local_ip}&port={tp}&tls=1&fp={fp}&pin={pin}")
+                                } else {
+                                    format!("streamdock://connect?host={local_ip}&port={tp}&tls=1&fp={fp}")
+                                }
+                            } else if let Some(ref pin) = pin_value {
                                 format!("streamdock://connect?host={local_ip}&port=8081&pin={pin}")
                             } else {
                                 format!("streamdock://connect?host={local_ip}&port=8081")
                             };
-                            let web_url = if let Some(ref pin) = pin_value {
-                                format!("http://{local_ip}:8081/?pin={pin}")
+                            let web_url = if let Some(tp) = tls_port {
+                                format!("https://{local_ip}:{tp}/")
                             } else {
                                 format!("http://{local_ip}:8081/")
                             };
-                            let mcp_url = format!("http://{local_ip}:8081/mcp");
+                            let mcp_url = "http://127.0.0.1:8081/mcp".to_string();
                             let reply = WsEnvelope {
                                 r#type: "pairing_info".to_string(),
                                 uuid: envelope.uuid.clone(),
@@ -187,6 +201,10 @@ pub(super) async fn try_handle_admin_message(
                                 payload: Some(serde_json::json!({
                                     "host": local_ip,
                                     "port": 8081,
+                                    "tls_enabled": tls_enabled,
+                                    "tls_port": tls_port,
+                                    "tls_fingerprint": tls_fp,
+                                    "tls_fingerprint_colon": tls_fp_colon,
                                     "pin_enabled": pin_enabled,
                                     "pin": pin_value,
                                     "require_approval": require_approval,
@@ -266,8 +284,8 @@ pub(super) async fn try_handle_admin_message(
                                         let ack = state.build_web_viewer_ack().await;
                                         state.send_to(pending.conn_id, &ack);
                                     } else {
-                                        state.approved_uuids.insert(pending.uuid.clone(), ());
-                                        state.persist_approved_uuids();
+                                        let device_token =
+                                            state.issue_approved_device_token(&pending.uuid);
                                         pending.authenticated_flag.store(true, Ordering::Release);
                                         state.mark_client_connected(&pending.uuid);
                                         let ctx_lock = state
@@ -278,11 +296,19 @@ pub(super) async fn try_handle_admin_message(
                                             ctx.connection_status = ConnectionStatus::Online;
                                             ctx.workspace.clone()
                                         };
+                                        let mut ack_payload =
+                                            serde_json::to_value(&workspace).unwrap_or_default();
+                                        if let Some(obj) = ack_payload.as_object_mut() {
+                                            obj.insert(
+                                                "device_token".to_string(),
+                                                serde_json::Value::String(device_token),
+                                            );
+                                        }
                                         let ack = WsEnvelope {
                                             r#type: "register_ack".to_string(),
                                             uuid: Some(pending.uuid),
                                             timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
-                                            payload: Some(serde_json::to_value(&workspace).unwrap_or_default()),
+                                            payload: Some(ack_payload),
                                         };
                                         state.send_to(pending.conn_id, &ack);
                                         let clients = state.list_visible_clients().await;

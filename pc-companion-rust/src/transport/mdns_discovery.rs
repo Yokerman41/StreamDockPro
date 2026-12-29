@@ -144,11 +144,12 @@ fn build_mdns_packet(port: u16, local_ip: Ipv4Addr, hostname: &str) -> Vec<u8> {
 }
 
 pub fn start_mdns_responder(port: u16) {
-    start_discovery_services(port);
+    start_discovery_services(port, None);
 }
 
-pub fn start_discovery_services(ws_port: u16) {
+pub fn start_discovery_services(ws_port: u16, tls_info: Option<(u16, String)>) {
     let hostname = Arc::new(get_hostname());
+    let tls_info = Arc::new(tls_info);
 
     // 1. mDNS Responder Service
     let mdns_hostname = hostname.clone();
@@ -195,9 +196,25 @@ pub fn start_discovery_services(ws_port: u16) {
             }
         };
 
+        let build_payload = move |local_ip: Ipv4Addr, host_label: &str, tls: &Option<(u16, String)>| {
+            let mut obj = serde_json::json!({
+                "service": "streamdock",
+                "name": format!("Stream Dock Pro ({host_label})"),
+                "host": local_ip.to_string(),
+                "port": ws_port,
+                "version": env!("CARGO_PKG_VERSION")
+            });
+            if let (Some((tls_port, fp)), Some(map)) = (tls, obj.as_object_mut()) {
+                map.insert("tls_port".to_string(), serde_json::json!(tls_port));
+                map.insert("tls_fingerprint".to_string(), serde_json::json!(fp));
+            }
+            obj.to_string()
+        };
+
         // Listener for direct discover probes from mobile
         let listener_socket = socket.clone();
         let listener_hostname = hostname.clone();
+        let listener_tls = tls_info.clone();
         tokio::spawn(async move {
             let mut buf = [0u8; 1024];
             loop {
@@ -206,14 +223,8 @@ pub fn start_discovery_services(ws_port: u16) {
                         let msg = String::from_utf8_lossy(&buf[..len]);
                         if msg.contains("STREAMDOCK_DISCOVER") || msg.contains("discover") || msg.contains("STREAMDOCK") {
                             if let Some(local_ip) = get_local_ipv4() {
-                                let response = serde_json::json!({
-                                    "service": "streamdock",
-                                    "name": format!("Stream Dock Pro ({})", listener_hostname.as_str()),
-                                    "host": local_ip.to_string(),
-                                    "port": ws_port,
-                                    "version": env!("CARGO_PKG_VERSION")
-                                });
-                                let resp_bytes = response.to_string();
+                                let resp_bytes =
+                                    build_payload(local_ip, listener_hostname.as_str(), &listener_tls);
                                 let _ = listener_socket.send_to(resp_bytes.as_bytes(), peer).await;
                             }
                         }
@@ -226,14 +237,8 @@ pub fn start_discovery_services(ws_port: u16) {
         // Periodic UDP Beacon (every 2 seconds)
         loop {
             if let Some(local_ip) = get_local_ipv4() {
-                let beacon = serde_json::json!({
-                    "service": "streamdock",
-                    "name": format!("Stream Dock Pro ({})", hostname.as_str()),
-                    "host": local_ip.to_string(),
-                    "port": ws_port,
-                    "version": env!("CARGO_PKG_VERSION")
-                });
-                let _ = socket.send_to(beacon.to_string().as_bytes(), broadcast_target).await;
+                let beacon_str = build_payload(local_ip, hostname.as_str(), &tls_info);
+                let _ = socket.send_to(beacon_str.as_bytes(), broadcast_target).await;
             }
             tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
         }

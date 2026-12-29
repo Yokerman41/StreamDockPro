@@ -39,14 +39,14 @@ async fn internal_shutdown_handler(
     axum::extract::State(state): axum::extract::State<Arc<ServerState>>,
 ) -> impl IntoResponse {
     let has_origin = headers.contains_key(header::ORIGIN);
-    let provided_token = headers
-        .get(LOCAL_SESSION_TOKEN_HEADER)
-        .and_then(|v| v.to_str().ok());
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    let provided_token = extract_local_session_token(&headers);
     if !peer_addr.ip().is_loopback()
         || has_origin
-        || !state.verify_local_admin_token(provided_token, has_origin)
+        || !is_allowed_server_host(host, None, false)
+        || !state.verify_local_admin_token(provided_token.as_deref(), has_origin)
     {
-        warn!("Rejected unauthorized shutdown request from {peer_addr} (origin={has_origin})");
+        warn!("Rejected unauthorized shutdown request from {peer_addr} (origin={has_origin}, host={host:?})");
         return (
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({ "ok": false, "error": "Unauthorized loopback control" })),
@@ -54,6 +54,33 @@ async fn internal_shutdown_handler(
     }
     state.request_graceful_shutdown();
     (StatusCode::OK, Json(serde_json::json!({ "ok": true })))
+}
+
+/// Extrae el token local de sesión desde `X-StreamDock-Token` o `Authorization: Bearer <token>`.
+pub fn extract_local_session_token(headers: &HeaderMap) -> Option<String> {
+    if let Some(tok) = headers
+        .get(LOCAL_SESSION_TOKEN_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return Some(tok.to_string());
+    }
+    if let Some(auth) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+    {
+        if let Some(bearer) = auth
+            .strip_prefix("Bearer ")
+            .or_else(|| auth.strip_prefix("bearer "))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return Some(bearer.to_string());
+        }
+    }
+    None
 }
 
 /// Genera un código numérico de 6 dígitos para confirmar visualmente la conexión web en el servidor PC.
@@ -64,18 +91,107 @@ pub fn generate_verification_code() -> String {
     format!("{:06}", num)
 }
 
-/// Valida el header HTTP `Origin` en el handshake WebSocket para impedir ataques CSWSH
-/// desde páginas web externas abiertas en el navegador del usuario.
+fn split_host_and_port(authority: &str) -> Option<(&str, Option<u16>)> {
+    if authority.starts_with('[') {
+        let end = authority.find(']')?;
+        let host = &authority[..=end];
+        let rest = &authority[end + 1..];
+        if rest.is_empty() {
+            Some((host, None))
+        } else if let Some(p) = rest.strip_prefix(':') {
+            let port = p.parse::<u16>().ok()?;
+            Some((host, Some(port)))
+        } else {
+            None
+        }
+    } else if let Some((h, p)) = authority.rsplit_once(':') {
+        if h.contains(':') || h.is_empty() {
+            return None;
+        }
+        let port = p.parse::<u16>().ok()?;
+        Some((h, Some(port)))
+    } else {
+        Some((authority, None))
+    }
+}
+
+/// Valida un valor `Host` (o autoridad de `Origin`) contra la lista blanca local/LAN para
+/// impedir ataques de DNS rebinding (p. ej. `Host: evil.com:8081` resolviendo a `127.0.0.1`).
+pub fn is_allowed_server_host(
+    raw_host: Option<&str>,
+    local_ip: Option<&str>,
+    allow_lan: bool,
+) -> bool {
+    let Some(raw) = raw_host else {
+        return false;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('?')
+        || trimmed.contains('#')
+        || trimmed.contains('@')
+        || trimmed.chars().any(|c| c.is_whitespace())
+    {
+        return false;
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    let Some((host_part, port_opt)) = split_host_and_port(&lower) else {
+        return false;
+    };
+
+    if let Some(port) = port_opt {
+        if !matches!(port, 8081 | 8443 | 80 | 443) {
+            return false;
+        }
+    }
+
+    if matches!(host_part, "localhost" | "127.0.0.1" | "[::1]") {
+        return true;
+    }
+
+    if allow_lan {
+        if let Some(ip) = local_ip.map(str::trim).filter(|s| !s.is_empty()) {
+            if host_part == ip.to_ascii_lowercase() {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+/// Valida el header HTTP `Origin` y el header `Host` en el handshake WebSocket para impedir
+/// ataques CSWSH y DNS rebinding desde páginas web externas abiertas en el navegador.
 ///
-/// - Clientes nativos (Desktop Studio WPF, Android OkHttp) no envían `Origin` -> permitido.
-/// - Navegadores web siempre envían `Origin` -> solo se permite si coincide con el propio
-///   servidor (`Host` header o `localhost` / `127.0.0.1` / `[::1]` / IP LAN en puerto `8081`).
+/// - Clientes nativos (Desktop Studio WPF, Android OkHttp) no envían `Origin` -> permitido si
+///   `Host` no es un dominio externo (acepta loopback, `local_ip` o literal IPv4 LAN privada).
+/// - Navegadores web siempre envían `Origin` -> tanto `Origin` como `Host` deben pertenecer
+///   estrictamente a la lista blanca local/LAN (nunca dominios arbitrarios).
 pub fn is_allowed_ws_origin(
     origin_header: Option<&str>,
     host_header: Option<&str>,
     local_ip: Option<&str>,
 ) -> bool {
     let Some(raw_origin) = origin_header else {
+        // Cliente nativo sin Origin: rechazar Host con dominios externos (DNS rebinding),
+        // permitiendo loopback, local_ip o cualquier literal IPv4 privado en multi-NIC.
+        if let Some(host) = host_header {
+            if is_allowed_server_host(Some(host), local_ip, true) {
+                return true;
+            }
+            let lower = host.trim().to_ascii_lowercase();
+            if let Some((h, p)) = split_host_and_port(&lower) {
+                let port_ok = p.map(|v| matches!(v, 8081 | 8443 | 80 | 443)).unwrap_or(true);
+                if port_ok {
+                    if let Ok(ip) = h.parse::<std::net::Ipv4Addr>() {
+                        return ip.is_private() || ip.is_loopback();
+                    }
+                }
+            }
+            return false;
+        }
         return true;
     };
     let trimmed = raw_origin.trim();
@@ -98,6 +214,17 @@ pub fn is_allowed_ws_origin(
         return false;
     }
 
+    // Tanto la autoridad de Origin como el Host recibido deben ser hosts locales/LAN permitidos
+    // (evita DNS rebinding donde Origin == Host == "evil.com:8081").
+    if !is_allowed_server_host(Some(authority), local_ip, true) {
+        return false;
+    }
+    if let Some(host) = host_header {
+        if !is_allowed_server_host(Some(host), local_ip, true) {
+            return false;
+        }
+    }
+
     let authority_lower = authority.to_ascii_lowercase();
     if let Some(host) = host_header.map(|h| h.trim().to_ascii_lowercase()) {
         if !host.is_empty() && authority_lower == host {
@@ -107,13 +234,21 @@ pub fn is_allowed_ws_origin(
 
     if matches!(
         authority_lower.as_str(),
-        "localhost:8081" | "127.0.0.1:8081" | "[::1]:8081"
+        "localhost:8081"
+            | "127.0.0.1:8081"
+            | "[::1]:8081"
+            | "localhost:8443"
+            | "127.0.0.1:8443"
+            | "[::1]:8443"
     ) {
         return true;
     }
 
     if let Some(ip) = local_ip.map(str::trim).filter(|s| !s.is_empty()) {
-        if authority_lower == format!("{}:8081", ip.to_ascii_lowercase()) {
+        let ip_lower = ip.to_ascii_lowercase();
+        if authority_lower == format!("{ip_lower}:8081")
+            || authority_lower == format!("{ip_lower}:8443")
+        {
             return true;
         }
     }
@@ -168,18 +303,15 @@ async fn ws_handler(
 
     if !is_allowed_ws_origin(origin, host, local_ip.as_deref()) {
         warn!(
-            "Rejected WebSocket upgrade from {peer_addr} due to disallowed Origin: {:?}",
-            origin
+            "Rejected WebSocket upgrade from {peer_addr} due to disallowed Origin/Host (origin={origin:?}, host={host:?})"
         );
-        return (StatusCode::FORBIDDEN, "Forbidden WebSocket Origin").into_response();
+        return (StatusCode::FORBIDDEN, "Forbidden WebSocket Origin or Host").into_response();
     }
 
     let has_origin = origin.is_some();
-    let provided_token = headers
-        .get(LOCAL_SESSION_TOKEN_HEADER)
-        .and_then(|v| v.to_str().ok());
-    let is_admin_loopback =
-        peer_addr.ip().is_loopback() && state.verify_local_admin_token(provided_token, has_origin);
+    let provided_token = extract_local_session_token(&headers);
+    let is_admin_loopback = peer_addr.ip().is_loopback()
+        && state.verify_local_admin_token(provided_token.as_deref(), has_origin);
 
     ws.on_upgrade(move |socket| {
         handle_socket(socket, state, peer_addr, is_admin_loopback, has_origin)

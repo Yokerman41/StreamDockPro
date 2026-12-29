@@ -71,7 +71,9 @@ pub struct ServerState {
     pub(super) require_approval: AtomicBool,
     pub(super) pending_pairings: DashMap<u64, PendingPairing>,
     pub(super) pin_attempts: DashMap<String, PinAttemptState>,
-    pub(super) approved_uuids: DashMap<String, ()>,
+    /// Mapa `client_uuid -> token secreto de 256 bits` para verificar dispositivos LAN aprobados
+    /// mediante `device_proof = HMAC-SHA256(device_token, "device:<nonce>:<client_id>")`.
+    pub(super) approved_device_tokens: DashMap<String, String>,
     pub(super) approved_web_sessions: DashMap<String, WebSessionInfo>,
     pub(super) persist_web_sessions_to_disk: AtomicBool,
     pub(super) active_web_conns: DashMap<u64, String>,
@@ -79,6 +81,7 @@ pub struct ServerState {
     pub(super) active_client_conns: DashMap<String, usize>,
     pub(super) next_conn_id: AtomicU64,
     pub(super) shutdown_notify: Arc<Notify>,
+    pub(super) tls_info: RwLock<Option<(u16, String)>>,
 }
 
 impl ServerState {
@@ -121,7 +124,7 @@ impl ServerState {
             require_approval: AtomicBool::new(require_approval_default),
             pending_pairings: DashMap::new(),
             pin_attempts: DashMap::new(),
-            approved_uuids: DashMap::new(),
+            approved_device_tokens: DashMap::new(),
             approved_web_sessions: DashMap::new(),
             persist_web_sessions_to_disk: AtomicBool::new(false),
             active_web_conns: DashMap::new(),
@@ -129,7 +132,17 @@ impl ServerState {
             active_client_conns: DashMap::new(),
             next_conn_id: AtomicU64::new(1),
             shutdown_notify: Arc::new(Notify::new()),
+            tls_info: RwLock::new(None),
         }
+    }
+
+    pub async fn set_tls_info(&self, port: u16, fingerprint_sha256: String) {
+        let mut guard = self.tls_info.write().await;
+        *guard = Some((port, fingerprint_sha256));
+    }
+
+    pub async fn get_tls_info(&self) -> Option<(u16, String)> {
+        self.tls_info.read().await.clone()
     }
 
     /// Verifica si una conexión loopback está autorizada como Desktop Studio administrador.
@@ -162,23 +175,52 @@ impl ServerState {
                 },
             );
         }
-        for uuid in SecurityEngine::load_approved_client_uuids() {
-            let trimmed = uuid.trim().to_string();
-            if !trimmed.is_empty() {
-                self.approved_uuids.insert(trimmed, ());
+        for (uuid, tok) in SecurityEngine::load_approved_device_tokens() {
+            let trimmed_uuid = uuid.trim().to_string();
+            let trimmed_tok = tok.trim().to_string();
+            if !trimmed_uuid.is_empty() && !trimmed_tok.is_empty() {
+                self.approved_device_tokens.insert(trimmed_uuid, trimmed_tok);
             }
         }
     }
 
-    pub(super) fn persist_approved_uuids(&self) {
+    pub(super) fn persist_approved_device_tokens(&self) {
         if !self.persist_web_sessions_to_disk.load(Ordering::Acquire) {
             return;
         }
-        let mut uuids: Vec<String> = self.approved_uuids.iter().map(|e| e.key().clone()).collect();
-        uuids.sort();
-        if let Err(e) = SecurityEngine::save_approved_client_uuids(&uuids) {
-            warn!("No se pudieron persistir UUIDs LAN aprobados: {e}");
+        let mut map = std::collections::BTreeMap::new();
+        for entry in self.approved_device_tokens.iter() {
+            map.insert(entry.key().clone(), entry.value().clone());
         }
+        if let Err(e) = SecurityEngine::save_approved_device_tokens(&map) {
+            warn!("No se pudieron persistir tokens de dispositivos LAN aprobados: {e}");
+        }
+    }
+
+    /// Emite y persiste un secreto criptográfico de 256 bits para un dispositivo LAN recién aprobado.
+    pub fn issue_approved_device_token(&self, uuid: &str) -> String {
+        let token = SecurityEngine::generate_random_token_256_hex();
+        self.approved_device_tokens
+            .insert(uuid.trim().to_string(), token.clone());
+        self.persist_approved_device_tokens();
+        token
+    }
+
+    /// Verifica si un dispositivo LAN aprobado presenta un `device_proof` HMAC-SHA256 válido
+    /// para el `nonce` de esta conexión (el UUID solo nunca basta para autenticarse).
+    pub fn verify_approved_device(
+        &self,
+        uuid: &str,
+        device_proof: Option<&str>,
+        nonce: &str,
+    ) -> bool {
+        let Some(proof) = device_proof.map(str::trim).filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        let Some(stored_token) = self.approved_device_tokens.get(uuid.trim()) else {
+            return false;
+        };
+        SecurityEngine::verify_device_proof(proof, stored_token.value(), nonce, uuid)
     }
 
     pub(super) fn persist_require_approval(&self, enabled: bool) {
@@ -403,6 +445,21 @@ impl ServerState {
             String::new()
         };
         let sessions = self.list_web_sessions();
+        let tls_info = self.get_tls_info().await;
+        let http_url = format!("http://{local_ip}:8081/");
+        let (primary_url, tls_enabled, tls_port, tls_fp, tls_fp_colon) = match tls_info {
+            Some((port, fp)) => {
+                let colon = crate::transport::tls::format_fingerprint_colon(&fp);
+                (
+                    format!("https://{local_ip}:{port}/"),
+                    true,
+                    Some(port),
+                    Some(fp),
+                    Some(colon),
+                )
+            }
+            None => (http_url.clone(), false, None, None, None),
+        };
         WsEnvelope {
             r#type: "web_access_info".to_string(),
             uuid,
@@ -414,7 +471,12 @@ impl ServerState {
                 "device_uuid": PERMANENT_WEB_DEVICE_UUID,
                 "ip": local_ip,
                 "port": 8081,
-                "url": format!("http://{local_ip}:8081/"),
+                "url": primary_url,
+                "http_url": http_url,
+                "tls_enabled": tls_enabled,
+                "tls_port": tls_port,
+                "tls_fingerprint": tls_fp,
+                "tls_fingerprint_colon": tls_fp_colon,
                 "active_count": self.active_web_viewer_count(),
                 "approved_count": sessions.len(),
                 "sessions": sessions

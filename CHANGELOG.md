@@ -10,6 +10,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [3.4.0] - 2026-12-29
+
+### Security
+- **Native LAN TLS 1.2/1.3 (`:8443` `https://` / `wss://`) + SHA-256 certificate pinning:** The Rust server generates and persists a self-signed ECDSA P-256 certificate (`%LOCALAPPDATA%\StreamDockPro\tls\server.crt` + DPAPI-encrypted `server.key.dat`) and serves TLS concurrently on `:8443` alongside `:8081` (configurable via `STREAMDOCK_TLS_PORT`, or strict `STREAMDOCK_LAN_TLS_ONLY=1` restricting `:8081` to `127.0.0.1` loopback). Android connects TLS-first on Wi-Fi with SHA-256 TOFU pinning and anti-downgrade protection (`LanTlsPinning.kt`), protecting pairing PINs and payloads against LAN eavesdropping and offline brute-force cracking.
+- **Hardened `/mcp` endpoint & Anti-DNS-Rebinding across local routes:** `GET /mcp`, `POST /mcp`, `/ws`, and `/internal/shutdown` now enforce a strict `Host` allowlist (`is_allowed_server_host`) to block DNS-rebinding attacks; `/mcp` also rejects any browser `Origin` header (`403 Forbidden`) and requires the per-boot 256-bit local session token (`X-StreamDock-Token` or `Authorization: Bearer`, `401 Unauthorized`).
+- **Cryptographic per-device 256-bit identity (`device_token` + `device_proof`):** Approved Android clients are no longer trusted by UUID alone. Manual approval on the PC issues a random 256-bit `device_token` persisted with Windows DPAPI on PC and Android Keystore (AES-256-GCM) on Android; reconnections prove possession via domain-separated `HMAC-SHA256(device_token, "device:<nonce>:<client_id>")` without transmitting the secret.
+
+### Changed
+- Advertised `tls_port` (`8443`) and `tls_fingerprint` (SHA-256) via UDP LAN beacons, `pairing_info`, and `web_access_info` (`https://<ip>:8443/`), with Desktop Studio displaying the HTTPS Web Deck URL automatically.
+- Updated `Docs/18_SECURITY.md`, `SECURITY.md`, `README.md`, `MANUAL_USUARIO.md`, `index.html`, and `manual.html` with the accurate PIN + TLS threat model and `v3.4.0` security controls.
+
+---
+
 ## [3.3.0] - 2026-12-29
 
 ### Security

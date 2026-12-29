@@ -8,6 +8,7 @@ object AppConfig {
      */
     const val SERVER_IP = "127.0.0.1"
     const val SERVER_PORT = 8081
+    const val SERVER_TLS_PORT = 8443
     
     val SERVER_URL: String
         get() = "ws://$SERVER_IP:$SERVER_PORT/ws"

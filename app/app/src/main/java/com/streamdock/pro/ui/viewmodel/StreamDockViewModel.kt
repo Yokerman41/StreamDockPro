@@ -167,7 +167,14 @@ class StreamDockViewModel(
 
     fun connectToWifiServer(ip: String, port: Int) {
         settingsManager.setLastKnownServer(ip, port)
-        repository.connect(ip, port, _pairingPin.value)
+        val discovered = discoveredServers.value.firstOrNull { it.host == ip }
+        repository.connect(
+            ip = ip,
+            port = port,
+            pairingPin = _pairingPin.value,
+            tlsPort = discovered?.tlsPort,
+            tlsFingerprint = discovered?.tlsFingerprint,
+        )
     }
 
     fun connectToUsbServer() {

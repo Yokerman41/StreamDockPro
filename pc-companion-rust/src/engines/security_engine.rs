@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use crate::utils::secure_storage::{
@@ -43,6 +44,10 @@ struct SecurityConfigFile {
     require_approval: Option<bool>,
     #[serde(default)]
     approved_client_uuids: Vec<String>,
+    /// Mapa `client_uuid -> token secreto de 256 bits` (cifrado con DPAPI en Windows).
+    /// Sustituye la confianza por UUID desnudo por prueba HMAC-SHA256 challenge-response.
+    #[serde(default)]
+    approved_device_tokens: BTreeMap<String, String>,
     #[serde(default)]
     web_registered: bool,
     #[serde(default)]
@@ -74,15 +79,20 @@ impl SecurityEngine {
             .unwrap_or_else(|| PathBuf::from("local_session.token"))
     }
 
-    /// Genera un token criptográfico de 256 bits por arranque y lo guarda atómicamente en disco.
-    pub fn generate_and_save_local_session_token() -> std::io::Result<String> {
+    /// Genera un token criptográfico aleatorio de 256 bits (64 caracteres hex) usando CSPRNG del SO.
+    pub fn generate_random_token_256_hex() -> String {
         let mut hasher = Sha256::new();
+        hasher.update(uuid::Uuid::new_v4().as_bytes());
         hasher.update(uuid::Uuid::new_v4().as_bytes());
         hasher.update(uuid::Uuid::new_v4().as_bytes());
         hasher.update(std::process::id().to_le_bytes());
         hasher.update(chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0).to_le_bytes());
-        let digest = hasher.finalize();
-        let token = hex_encode(&digest);
+        hex_encode(&hasher.finalize())
+    }
+
+    /// Genera un token criptográfico de 256 bits por arranque y lo guarda atómicamente en disco.
+    pub fn generate_and_save_local_session_token() -> std::io::Result<String> {
+        let token = Self::generate_random_token_256_hex();
         write_atomic(&Self::local_session_token_path(), &token)?;
         Ok(token)
     }
@@ -143,7 +153,7 @@ impl SecurityEngine {
     }
 
     /// Verifica una prueba challenge-response `HMAC-SHA256(key = expected_pin, msg = "<nonce>:<client_id>")`
-    /// para que el PIN nunca viaje en texto plano por la red LAN.
+    /// para evitar transmisión en texto plano y ataques de replay del PIN.
     pub fn verify_pin_proof(proof: &str, expected_pin: &str, nonce: &str, client_id: &str) -> bool {
         let trimmed_proof = proof.trim().to_ascii_lowercase();
         if trimmed_proof.len() != 64 || nonce.trim().is_empty() {
@@ -151,6 +161,26 @@ impl SecurityEngine {
         }
         let msg = format!("{}:{}", nonce.trim(), client_id.trim());
         let expected_hex = Self::hmac_sha256_hex(expected_pin.trim(), &msg);
+        Self::verify_constant_time(&trimmed_proof, &expected_hex)
+    }
+
+    /// Verifica una prueba challenge-response de dispositivo aprobado:
+    /// `HMAC-SHA256(key = device_token, msg = "device:<nonce>:<client_id>")`.
+    /// Al usar un secreto de 256 bits con separación de dominio (`device:`), impide suplantar
+    /// un dispositivo copiando su UUID y resiste fuerza bruta offline.
+    pub fn verify_device_proof(
+        proof: &str,
+        device_token: &str,
+        nonce: &str,
+        client_id: &str,
+    ) -> bool {
+        let trimmed_proof = proof.trim().to_ascii_lowercase();
+        let trimmed_token = device_token.trim();
+        if trimmed_proof.len() != 64 || trimmed_token.is_empty() || nonce.trim().is_empty() {
+            return false;
+        }
+        let msg = format!("device:{}:{}", nonce.trim(), client_id.trim());
+        let expected_hex = Self::hmac_sha256_hex(trimmed_token, &msg);
         Self::verify_constant_time(&trimmed_proof, &expected_hex)
     }
 
@@ -306,6 +336,55 @@ impl SecurityEngine {
     ) -> std::io::Result<()> {
         let mut current = Self::read_config_file(path);
         current.approved_client_uuids = uuids.to_vec();
+        Self::write_config_file(path, &current)
+    }
+
+    /// Carga el mapa `client_uuid -> device_token` (descifrado vía DPAPI en Windows).
+    pub fn load_approved_device_tokens() -> BTreeMap<String, String> {
+        Self::load_approved_device_tokens_from_path(&Self::config_path())
+    }
+
+    pub fn load_approved_device_tokens_from_path(path: &Path) -> BTreeMap<String, String> {
+        let parsed = Self::read_config_file(path);
+        let mut out = BTreeMap::new();
+        for (uuid, protected_tok) in parsed.approved_device_tokens {
+            let clean_uuid = uuid.trim().to_string();
+            if clean_uuid.is_empty() {
+                continue;
+            }
+            if let Some(plain_tok) = unprotect_opt_secret(Some(protected_tok)) {
+                if !plain_tok.is_empty() {
+                    out.insert(clean_uuid, plain_tok);
+                }
+            }
+        }
+        out
+    }
+
+    /// Guarda atómicamente el mapa `client_uuid -> device_token`, cifrando cada secreto con DPAPI.
+    pub fn save_approved_device_tokens(tokens: &BTreeMap<String, String>) -> std::io::Result<()> {
+        Self::save_approved_device_tokens_to_path(&Self::config_path(), tokens)
+    }
+
+    pub fn save_approved_device_tokens_to_path(
+        path: &Path,
+        tokens: &BTreeMap<String, String>,
+    ) -> std::io::Result<()> {
+        let mut current = Self::read_config_file(path);
+        let mut protected_map = BTreeMap::new();
+        for (uuid, plain_tok) in tokens {
+            let clean_uuid = uuid.trim();
+            let clean_tok = plain_tok.trim();
+            if clean_uuid.is_empty() || clean_tok.is_empty() {
+                continue;
+            }
+            if let Some(enc) = protect_opt_secret(Some(clean_tok)) {
+                protected_map.insert(clean_uuid.to_string(), enc);
+            }
+        }
+        current.approved_device_tokens = protected_map;
+        // Limpiar lista legacy de UUIDs desnudos para que el archivo solo confíe en tokens criptográficos
+        current.approved_client_uuids.clear();
         Self::write_config_file(path, &current)
     }
 }
@@ -466,6 +545,61 @@ mod tests {
             SecurityEngine::load_approved_client_uuids_from_path(&tmp).len(),
             2
         );
+
+        let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn device_token_persists_protected_and_verifies_domain_separated_hmac_proof() {
+        let tmp = std::env::temp_dir().join(format!(
+            "streamdock_devtok_{}.json",
+            uuid::Uuid::new_v4()
+        ));
+        let token = SecurityEngine::generate_random_token_256_hex();
+        assert_eq!(token.len(), 64);
+        assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
+
+        let mut map = BTreeMap::new();
+        map.insert("pixel-9-uuid".to_string(), token.clone());
+        SecurityEngine::save_approved_device_tokens_to_path(&tmp, &map).unwrap();
+
+        let loaded = SecurityEngine::load_approved_device_tokens_from_path(&tmp);
+        assert_eq!(loaded.get("pixel-9-uuid").map(String::as_str), Some(token.as_str()));
+
+        let nonce = "aabbccddeeff00112233445566778899";
+        let client_id = "pixel-9-uuid";
+        let valid_proof =
+            SecurityEngine::hmac_sha256_hex(&token, &format!("device:{nonce}:{client_id}"));
+        assert!(SecurityEngine::verify_device_proof(
+            &valid_proof,
+            &token,
+            nonce,
+            client_id
+        ));
+
+        // Cross-domain PIN proof (without "device:" prefix) must be rejected
+        let pin_domain_proof =
+            SecurityEngine::hmac_sha256_hex(&token, &format!("{nonce}:{client_id}"));
+        assert!(!SecurityEngine::verify_device_proof(
+            &pin_domain_proof,
+            &token,
+            nonce,
+            client_id
+        ));
+
+        // Spoofed UUID without matching token -> rejected
+        assert!(!SecurityEngine::verify_device_proof(
+            &valid_proof,
+            &token,
+            nonce,
+            "spoofed-uuid"
+        ));
+        assert!(!SecurityEngine::verify_device_proof(
+            "",
+            &token,
+            nonce,
+            client_id
+        ));
 
         let _ = fs::remove_file(&tmp);
     }

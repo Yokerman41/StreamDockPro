@@ -6,6 +6,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.streamdock.pro.core.AppConfig
 import com.streamdock.pro.core.GsonProvider
+import com.streamdock.pro.data.local.ConnectionSettingsManager
 import com.streamdock.pro.data.local.db.AppDatabase
 import com.streamdock.pro.data.local.db.ButtonEntity
 import com.streamdock.pro.data.local.db.ProfileEntity
@@ -57,6 +58,7 @@ private fun <T> T.asNullable(): T? = this
 class StreamDockRepository(
     val clientUuid: String,
     database: AppDatabase,
+    private val settingsManager: ConnectionSettingsManager? = null,
 ) {
     private val _workspace = MutableStateFlow<Workspace?>(null)
     val workspace: StateFlow<Workspace?> = _workspace.asStateFlow()
@@ -117,7 +119,11 @@ class StreamDockRepository(
     @Volatile private var manualDisconnect = false
     @Volatile private var lastIp: String? = null
     @Volatile private var lastPort: Int = AppConfig.SERVER_PORT
+    @Volatile private var lastTlsPort: Int? = null
+    @Volatile private var lastAdvertisedFingerprint: String? = null
     @Volatile private var lastPairingPin: String = ""
+    @Volatile private var fallbackToPlainWs: Boolean = false
+    @Volatile private var tlsPinMismatchBlocked: Boolean = false
     @Volatile private var reconnectAttempt = 0
     private var reconnectJob: Job? = null
 
@@ -777,6 +783,15 @@ class StreamDockRepository(
         try {
             when (type) {
                 MessageTypes.REGISTER_ACK -> {
+                    val issuedDeviceToken = payload.get("device_token")
+                        ?.takeIf { it.isJsonPrimitive }
+                        ?.asString
+                        ?.trim()
+                        ?.takeIf { it.length == 64 }
+                    if (issuedDeviceToken != null) {
+                        settingsManager?.setDeviceToken(issuedDeviceToken)
+                        Log.i(TAG, "✓ Stored 256-bit approved device token in Android Keystore")
+                    }
                     val wsJson = if (payload.has("workspace")) payload.get("workspace") else payload
                     val current = _workspace.value
                     val incoming = parseWorkspace(wsJson, previous = current) ?: return
@@ -1461,15 +1476,30 @@ class StreamDockRepository(
     // Gestión de la conexión
     // ==========================================
     @Synchronized
-    fun connect(ip: String? = null, port: Int = AppConfig.SERVER_PORT, pairingPin: String = lastPairingPin) {
+    fun connect(
+        ip: String? = null,
+        port: Int = AppConfig.SERVER_PORT,
+        pairingPin: String = lastPairingPin,
+        tlsPort: Int? = null,
+        tlsFingerprint: String? = null,
+    ) {
         manualDisconnect = false
         reconnectAttempt = 0
         reconnectJob?.cancel()
         reconnectJob = null
         lastIp = ip
         lastPort = port
+        lastTlsPort = tlsPort
+        lastAdvertisedFingerprint = tlsFingerprint
         lastPairingPin = pairingPin.trim()
+        fallbackToPlainWs = false
+        tlsPinMismatchBlocked = false
         openConnection()
+    }
+
+    private fun isLoopbackTarget(ip: String): Boolean {
+        val clean = ip.trim().lowercase()
+        return clean == "127.0.0.1" || clean == "localhost" || clean == "::1"
     }
 
     @Synchronized
@@ -1478,11 +1508,45 @@ class StreamDockRepository(
 
         val generation = ++connectionGeneration
         val targetIp = lastIp ?: AppConfig.SERVER_IP
-        val serverUrl = "ws://$targetIp:$lastPort/ws"
+        val isLoopback = isLoopbackTarget(targetIp)
+        val pinnedFp = settingsManager?.getPinnedCertFingerprint(targetIp)
+        val effectiveExpectedFp = pinnedFp ?: lastAdvertisedFingerprint
+
+        // En Wi-Fi LAN preferimos siempre TLS (`wss://:<tlsPort>/ws`) para cifrar PIN,
+        // token de dispositivo y tráfico JSON. En USB loopback (127.0.0.1) usamos `ws://`.
+        val useTls = !isLoopback && !fallbackToPlainWs
+        val effectivePort = if (useTls) {
+            lastTlsPort ?: if (lastPort == AppConfig.SERVER_PORT) AppConfig.SERVER_TLS_PORT else lastPort
+        } else {
+            lastPort
+        }
+        val scheme = if (useTls) "wss" else "ws"
+        val serverUrl = "$scheme://$targetIp:$effectivePort/ws"
 
         val client = WebSocketClient(
             clientUuid = clientUuid,
             pairingPin = lastPairingPin,
+            deviceToken = settingsManager?.getDeviceToken().orEmpty(),
+            tlsPinnedFingerprint = effectiveExpectedFp,
+            onTlsFingerprintPinned = { fp ->
+                settingsManager?.setPinnedCertFingerprint(targetIp, fp)
+                Log.i(TAG, "✓ Pinned LAN TLS SHA-256 fingerprint for $targetIp (${fp.take(16)}...)")
+            },
+            onTlsFailure = { err ->
+                if (generation != connectionGeneration) return@WebSocketClient
+                val isCertOrSslFailure =
+                    com.streamdock.pro.network.websocket.LanTlsPinning.isTlsSecurityFailure(err)
+                if (isCertOrSslFailure || pinnedFp != null) {
+                    // Protección anti-downgrade: si el certificado ya estaba fijado o falló la
+                    // verificación criptográfica (posible MitM), NUNCA degradar a `ws://` sin cifrar.
+                    tlsPinMismatchBlocked = true
+                    Log.e(TAG, "TLS verification failed for $targetIp; blocking plaintext fallback: ${err.message}")
+                } else if (!fallbackToPlainWs && lastPort != effectivePort) {
+                    // Compatibilidad única con servidores antiguos sin listener TLS :8443
+                    Log.w(TAG, "TLS port $effectivePort unreachable on unpinned host $targetIp; falling back to ws://:$lastPort")
+                    fallbackToPlainWs = true
+                }
+            },
             onConnectionStateChanged = { state ->
                 if (generation == connectionGeneration) onClientStateChanged(state)
             },
@@ -1497,14 +1561,17 @@ class StreamDockRepository(
     private fun onClientStateChanged(state: ConnectionState) {
         _connectionState.value = state
         when (state) {
-            ConnectionState.CONNECTED -> reconnectAttempt = 0
+            ConnectionState.CONNECTED -> {
+                reconnectAttempt = 0
+                tlsPinMismatchBlocked = false
+            }
             ConnectionState.AUTH_REQUIRED -> {
                 // No reconectar en bucle si el PIN LAN es requerido o incorrecto
                 reconnectJob?.cancel()
                 reconnectJob = null
             }
             ConnectionState.ERROR, ConnectionState.DISCONNECTED -> {
-                if (!manualDisconnect) {
+                if (!manualDisconnect && !tlsPinMismatchBlocked) {
                     scheduleReconnect()
                 }
             }

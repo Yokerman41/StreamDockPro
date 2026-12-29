@@ -1,7 +1,7 @@
 mod handlers_admin;
 mod handlers_dial;
 mod handlers_media;
-mod router;
+pub(crate) mod router;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -294,10 +294,19 @@ async fn handle_socket(
                                 .unwrap_or("Android Client")
                                 .to_string();
 
-                            // Desktop Studio approval check for new LAN devices when enabled
+                            // Desktop Studio approval check for LAN devices:
+                            // Un dispositivo aprobado debe demostrar posesión de su secreto de 256 bits
+                            // mediante `device_proof = HMAC-SHA256(device_token, "device:<nonce>:<uuid>")`.
+                            let provided_device_proof = envelope
+                                .payload
+                                .as_ref()
+                                .and_then(|p| p.get("device_proof"))
+                                .and_then(|v| v.as_str());
+                            let is_verified_approved_device =
+                                state.verify_approved_device(&uuid, provided_device_proof, &auth_nonce);
                             if !is_loopback
                                 && state.require_approval.load(Ordering::Acquire)
-                                && !state.approved_uuids.contains_key(&uuid)
+                                && !is_verified_approved_device
                             {
                                 let code = generate_verification_code();
                                 state.insert_pending_pairing(PendingPairing {

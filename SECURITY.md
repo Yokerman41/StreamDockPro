@@ -6,8 +6,8 @@ Only the latest release line receives security fixes:
 
 | Version | Supported |
 | :--- | :---: |
-| `3.3.x` (current) | ✅ Yes |
-| `< 3.3.0` | ❌ No |
+| `3.4.x` (current) | ✅ Yes |
+| `< 3.4.0` | ❌ No |
 
 ---
 
@@ -35,12 +35,11 @@ Include as much detail as possible so we can reproduce and fix the issue quickly
 
 Stream Dock Pro is designed for **100% local operation** (loopback, USB ADB, and private Wi-Fi LAN) with zero cloud telemetry:
 
-- **Secure-by-default LAN access:** New LAN devices require host approval (`require_approval = true` by default) and/or a pairing PIN, persisted in `security.json`.
-- **Anti-CSWSH & local admin token:** `/ws` validates HTTP `Origin` headers (rejecting foreign/opaque origins with `403 Forbidden`). Desktop Studio admin privileges and `/internal/shutdown` require loopback access without `Origin` plus a per-boot 256-bit `X-StreamDock-Token`.
+- **Native LAN TLS 1.2/1.3 (`:8443`):** The Rust server generates and persists a self-signed ECDSA P-256 certificate (private key protected at rest with Windows DPAPI) serving `https://` and `wss://` on port `8443`. Android connects TLS-first on Wi-Fi with SHA-256 certificate pinning (TOFU + anti-downgrade protection). Set `STREAMDOCK_LAN_TLS_ONLY=1` to restrict plain HTTP/WS (`:8081`) exclusively to `127.0.0.1` loopback.
+- **Anti-CSWSH & Anti-DNS-Rebinding:** `/ws`, `/mcp`, and `/internal/shutdown` validate `Host` against a strict local/LAN allowlist (blocking attacker domains resolving to `127.0.0.1`) and enforce `Origin` restrictions (`403 Forbidden`).
+- **Per-boot local session token (`X-StreamDock-Token` / `Bearer`):** Required on loopback for Desktop Studio admin `/ws`, `/internal/shutdown`, and `/mcp` (which also rejects any browser `Origin` header).
+- **Per-device 256-bit cryptographic identity:** Host approval (`require_approval = true` by default) issues a random 256-bit `device_token` stored via Windows DPAPI on PC and Android Keystore (AES-256-GCM) on Android. Reconnections prove possession via `device_proof = HMAC-SHA256(device_token, "device:<nonce>:<client_id>")`; a copied UUID alone is never trusted.
 - **Strict server-side Web Deck enforcement:** Browser clients (`register_web_viewer`) are blocked from admin commands and `register_client`; every button action, macro, volume dock, and rotary dial event is validated strictly against the server's `WEB-DEVICE-MAIN` workspace.
-- **Challenge-response PIN authentication:** PIN verification uses a per-connection random `nonce` with `HMAC-SHA256(pin, "<nonce>:<client_id>")` and constant-time comparison, plus per-IP brute-force lockout (5 attempts / 45s).
-- **Secrets at rest:** Windows secrets use DPAPI with atomic writes (`MoveFileExW`); Android pairing PINs use AES-256-GCM backed by Android Keystore and are excluded from cloud backups.
-
-> **Known limitation:** LAN WebSocket traffic currently runs over `ws://` on private networks (PINs are protected via HMAC-SHA256 challenge-response rather than plaintext). Native `wss://` (TLS) support for LAN connections is planned for a future release.
+- **PIN authentication & honest threat model:** Pairing PINs use per-connection `HMAC-SHA256` challenge-response (`pin_proof`) with constant-time comparison and per-IP brute-force lockout (5 attempts / 45s). Because a 6-digit PIN has only 1,000,000 combinations, HMAC alone prevents plaintext transit and replay but does **not** prevent offline cracking if captured over unencrypted `ws://`; LAN confidentiality against eavesdropping is provided by **TLS (`wss://:8443` / `https://:8443`)**.
 
 For full technical details, see [`Docs/18_SECURITY.md`](./Docs/18_SECURITY.md) and [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md).

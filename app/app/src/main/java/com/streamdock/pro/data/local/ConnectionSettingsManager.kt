@@ -22,6 +22,8 @@ class ConnectionSettingsManager(context: Context) {
         private const val KEY_LAST_IP = "last_known_ip"
         private const val KEY_LAST_PORT = "last_known_port"
         private const val KEY_PAIRING_PIN = "pairing_pin"
+        private const val KEY_DEVICE_TOKEN = "approved_device_token"
+        private const val KEY_TLS_FP_PREFIX = "tls_pinned_fp_"
         private const val KEY_APP_LANGUAGE = "app_language"
         private const val KEY_UI_STYLE = "app_ui_style"
         private const val KEY_THEME_MODE = "app_theme_mode"
@@ -123,6 +125,47 @@ class ConnectionSettingsManager(context: Context) {
             setPairingPin(plain)
         }
         return plain
+    }
+
+    /** Guarda el token secreto de 256 bits emitido por el PC tras aprobar este dispositivo (AES-256-GCM en Keystore). */
+    fun setDeviceToken(token: String) {
+        val clean = token.trim()
+        prefs.edit {
+            if (clean.isEmpty()) remove(KEY_DEVICE_TOKEN)
+            else putString(KEY_DEVICE_TOKEN, encryptSecret(clean))
+        }
+    }
+
+    /** Lee el token secreto de 256 bits del dispositivo (descifrado con Android Keystore). */
+    fun getDeviceToken(): String {
+        val (plain, needsMigration) = decryptSecret(prefs.getString(KEY_DEVICE_TOKEN, ""))
+        if (needsMigration && plain.isNotEmpty()) {
+            setDeviceToken(plain)
+        }
+        return plain
+    }
+
+    /** Guarda la huella SHA-256 fijada (TOFU/pinning) para el certificado TLS del servidor LAN. */
+    fun setPinnedCertFingerprint(host: String, sha256Hex: String) {
+        val normalizedHost = host.trim().lowercase()
+        val normalizedFp = sha256Hex.trim().replace(":", "").lowercase()
+        if (normalizedHost.isEmpty() || normalizedFp.length != 64) return
+        prefs.edit { putString("$KEY_TLS_FP_PREFIX$normalizedHost", normalizedFp) }
+    }
+
+    fun getPinnedCertFingerprint(host: String): String? {
+        val normalizedHost = host.trim().lowercase()
+        if (normalizedHost.isEmpty()) return null
+        return prefs.getString("$KEY_TLS_FP_PREFIX$normalizedHost", null)
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.length == 64 }
+    }
+
+    fun clearPinnedCertFingerprint(host: String) {
+        val normalizedHost = host.trim().lowercase()
+        if (normalizedHost.isEmpty()) return
+        prefs.edit { remove("$KEY_TLS_FP_PREFIX$normalizedHost") }
     }
 
     fun setAppLanguageCode(code: String) {

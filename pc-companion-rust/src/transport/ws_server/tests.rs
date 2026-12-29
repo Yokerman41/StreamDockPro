@@ -308,6 +308,29 @@ use crate::transport::web_client;
                 "Expected Origin '{bad}' to be REJECTED"
             );
         }
+
+        // DNS rebinding attempt where Origin matches attacker Host -> strictly rejected
+        assert!(!is_allowed_ws_origin(
+            Some("http://evil.com:8081"),
+            Some("evil.com:8081"),
+            Some("192.168.1.50")
+        ));
+        assert!(!is_allowed_ws_origin(
+            None,
+            Some("evil.com:8081"),
+            Some("192.168.1.50")
+        ));
+        // Native client on secondary LAN IP or TLS port 8443 -> allowed
+        assert!(is_allowed_ws_origin(
+            None,
+            Some("192.168.1.99:8443"),
+            Some("192.168.1.50")
+        ));
+        assert!(is_allowed_ws_origin(
+            Some("https://192.168.1.50:8443"),
+            Some("192.168.1.50:8443"),
+            Some("192.168.1.50")
+        ));
     }
 
     #[tokio::test]
@@ -505,4 +528,31 @@ use crate::transport::web_client;
             })
         )
         .is_err());
+    }
+
+    #[test]
+    fn approved_device_requires_cryptographic_proof_not_just_uuid() {
+        let cm = ContextManager::new();
+        let state = ServerState::new(cm);
+        let uuid = "android-pixel-9-pro";
+        let nonce = "f0e1d2c3b4a5968778695a4b3c2d1e0f";
+
+        // Before approval, any attempt fails
+        assert!(!state.verify_approved_device(uuid, None, nonce));
+
+        // Host approves device and server issues a 256-bit secret token
+        let token = state.issue_approved_device_token(uuid);
+        assert_eq!(token.len(), 64);
+
+        // Copying the UUID alone (no proof or wrong proof) must FAIL
+        assert!(!state.verify_approved_device(uuid, None, nonce));
+        assert!(!state.verify_approved_device(uuid, Some(""), nonce));
+        assert!(!state.verify_approved_device(uuid, Some(&token), nonce)); // plaintext token is rejected!
+
+        // Valid HMAC-SHA256 challenge-response proof passes
+        let proof = SecurityEngine::hmac_sha256_hex(&token, &format!("device:{nonce}:{uuid}"));
+        assert!(state.verify_approved_device(uuid, Some(&proof), nonce));
+
+        // Replay against a different connection nonce fails
+        assert!(!state.verify_approved_device(uuid, Some(&proof), "other-nonce"));
     }

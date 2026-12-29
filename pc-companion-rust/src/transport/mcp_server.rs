@@ -1,6 +1,6 @@
 use axum::{
     extract::{ConnectInfo, State},
-    http::StatusCode,
+    http::{header, HeaderMap, StatusCode},
     response::IntoResponse,
     Json,
 };
@@ -15,6 +15,9 @@ use crate::engines::workspace_engine::Button;
 use crate::plugins::audio_mixer::AudioMixerPlugin;
 use crate::plugins::live_state::LiveStatePlugin;
 use crate::plugins::soundboard::SoundboardPlugin;
+use crate::transport::ws_server::router::{
+    detect_local_ipv4, extract_local_session_token, is_allowed_server_host,
+};
 use crate::transport::ws_server::ServerState;
 
 #[derive(Debug, Deserialize)]
@@ -36,24 +39,74 @@ pub struct JsonRpcResponse {
     pub error: Option<Value>,
 }
 
-fn is_mcp_peer_allowed(peer_addr: SocketAddr) -> bool {
-    if peer_addr.ip().is_loopback() {
-        return true;
-    }
+fn is_mcp_lan_override_enabled() -> bool {
     std::env::var("STREAMDOCK_MCP_ALLOW_LAN")
         .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
         .unwrap_or(false)
 }
 
-pub async fn mcp_info_handler(ConnectInfo(peer_addr): ConnectInfo<SocketAddr>) -> impl IntoResponse {
-    if !is_mcp_peer_allowed(peer_addr) {
-        warn!("Blocked remote LAN access to GET /mcp from {peer_addr}");
-        return (
+fn is_mcp_peer_allowed(peer_addr: SocketAddr) -> bool {
+    if peer_addr.ip().is_loopback() {
+        return true;
+    }
+    is_mcp_lan_override_enabled()
+}
+
+/// Valida peer loopback, ausencia de `Origin`, `Host` en lista blanca (anti-DNS-rebinding)
+/// y token local de sesión (`X-StreamDock-Token` o `Authorization: Bearer <token>`).
+pub(crate) fn authorize_mcp_request(
+    peer_addr: SocketAddr,
+    headers: &HeaderMap,
+    state: &ServerState,
+    local_ip: Option<&str>,
+    allow_lan: bool,
+) -> Result<(), (StatusCode, &'static str)> {
+    if !peer_addr.ip().is_loopback() && !allow_lan {
+        return Err((
             StatusCode::FORBIDDEN,
-            Json(json!({
-                "error": "MCP endpoint is restricted to localhost (127.0.0.1 / ::1)"
-            })),
-        );
+            "Forbidden: MCP endpoint is restricted to localhost (127.0.0.1 / ::1)",
+        ));
+    }
+
+    let has_origin = headers.contains_key(header::ORIGIN);
+    if has_origin {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Forbidden: browser Origin header is not allowed on /mcp",
+        ));
+    }
+
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    if !is_allowed_server_host(host, local_ip, allow_lan) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Forbidden: disallowed Host header on /mcp (anti-DNS-rebinding)",
+        ));
+    }
+
+    let provided_token = extract_local_session_token(headers);
+    if !state.verify_local_admin_token(provided_token.as_deref(), false) {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "Unauthorized: missing or invalid X-StreamDock-Token / Bearer token (read %LOCALAPPDATA%\\StreamDockPro\\local_session.token)",
+        ));
+    }
+
+    Ok(())
+}
+
+pub async fn mcp_info_handler(
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<Arc<ServerState>>,
+) -> impl IntoResponse {
+    let allow_lan = is_mcp_lan_override_enabled();
+    let local_ip = if allow_lan { detect_local_ipv4() } else { None };
+    if let Err((status, msg)) =
+        authorize_mcp_request(peer_addr, &headers, &state, local_ip.as_deref(), allow_lan)
+    {
+        warn!("Blocked GET /mcp from {peer_addr}: {msg}");
+        return (status, Json(json!({ "error": msg })));
     }
     (
         StatusCode::OK,
@@ -61,6 +114,7 @@ pub async fn mcp_info_handler(ConnectInfo(peer_addr): ConnectInfo<SocketAddr>) -
             "name": "Stream Dock Pro Local MCP Server",
             "protocol": "MCP JSON-RPC 2.0 (Streamable HTTP)",
             "endpoint": "/mcp",
+            "auth": "X-StreamDock-Token or Authorization: Bearer <local_session.token>",
             "version": env!("CARGO_PKG_VERSION"),
             "tools_count": mcp_tools_schema().len()
         })),
@@ -69,20 +123,25 @@ pub async fn mcp_info_handler(ConnectInfo(peer_addr): ConnectInfo<SocketAddr>) -
 
 pub async fn mcp_handler(
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     State(state): State<Arc<ServerState>>,
     Json(req): Json<JsonRpcRequest>,
 ) -> impl IntoResponse {
-    if !is_mcp_peer_allowed(peer_addr) {
-        warn!("Blocked remote LAN access to POST /mcp from {peer_addr}");
+    let allow_lan = is_mcp_lan_override_enabled();
+    let local_ip = if allow_lan { detect_local_ipv4() } else { None };
+    if let Err((status, msg)) =
+        authorize_mcp_request(peer_addr, &headers, &state, local_ip.as_deref(), allow_lan)
+    {
+        warn!("Blocked POST /mcp from {peer_addr}: {msg}");
         return (
-            StatusCode::FORBIDDEN,
+            status,
             Json(JsonRpcResponse {
                 jsonrpc: "2.0",
                 id: req.id.unwrap_or(Value::Null),
                 result: None,
                 error: Some(json!({
-                    "code": -32001,
-                    "message": "Forbidden: MCP endpoint is restricted to localhost"
+                    "code": if status == StatusCode::UNAUTHORIZED { -32002 } else { -32001 },
+                    "message": msg
                 })),
             }),
         );
@@ -418,5 +477,70 @@ mod tests {
         assert!(is_mcp_peer_allowed(local_v4));
         assert!(is_mcp_peer_allowed(local_v6));
         assert!(!is_mcp_peer_allowed(lan_ip));
+    }
+
+    #[test]
+    fn mcp_authorization_blocks_dns_rebinding_browser_origin_and_missing_token() {
+        use crate::core::context_manager::ContextManager;
+        use crate::engines::security_engine::WebDeviceConfig;
+
+        let state = ServerState::with_security_and_token(
+            ContextManager::new(),
+            None,
+            WebDeviceConfig::default(),
+            Some("mcp-secret-token-256bit".to_string()),
+            true,
+        );
+        let local_peer: SocketAddr = "127.0.0.1:54321".parse().unwrap();
+        let lan_peer: SocketAddr = "192.168.1.88:54321".parse().unwrap();
+
+        // 1. Valid loopback request with Host + X-StreamDock-Token -> allowed
+        let mut ok_headers = HeaderMap::new();
+        ok_headers.insert(header::HOST, "127.0.0.1:8081".parse().unwrap());
+        ok_headers.insert("x-streamdock-token", "mcp-secret-token-256bit".parse().unwrap());
+        assert!(authorize_mcp_request(local_peer, &ok_headers, &state, None, false).is_ok());
+
+        // 2. Valid loopback request with Authorization: Bearer -> allowed
+        let mut bearer_headers = HeaderMap::new();
+        bearer_headers.insert(header::HOST, "localhost:8081".parse().unwrap());
+        bearer_headers.insert(
+            header::AUTHORIZATION,
+            "Bearer mcp-secret-token-256bit".parse().unwrap(),
+        );
+        assert!(authorize_mcp_request(local_peer, &bearer_headers, &state, None, false).is_ok());
+
+        // 3. DNS rebinding attack: Host is attacker domain resolving to 127.0.0.1 -> 403
+        let mut rebind_headers = HeaderMap::new();
+        rebind_headers.insert(header::HOST, "evil.attacker.com:8081".parse().unwrap());
+        rebind_headers.insert("x-streamdock-token", "mcp-secret-token-256bit".parse().unwrap());
+        let err = authorize_mcp_request(local_peer, &rebind_headers, &state, None, false)
+            .expect_err("DNS rebinding Host must be rejected");
+        assert_eq!(err.0, StatusCode::FORBIDDEN);
+
+        // 4. Browser request with Origin header -> 403 even with valid Host & token
+        let mut origin_headers = ok_headers.clone();
+        origin_headers.insert(header::ORIGIN, "http://127.0.0.1:8081".parse().unwrap());
+        let err = authorize_mcp_request(local_peer, &origin_headers, &state, None, false)
+            .expect_err("Origin header must be rejected on /mcp");
+        assert_eq!(err.0, StatusCode::FORBIDDEN);
+
+        // 5. Missing token -> 401
+        let mut no_tok = HeaderMap::new();
+        no_tok.insert(header::HOST, "127.0.0.1:8081".parse().unwrap());
+        let err = authorize_mcp_request(local_peer, &no_tok, &state, None, false)
+            .expect_err("Missing token must be rejected");
+        assert_eq!(err.0, StatusCode::UNAUTHORIZED);
+
+        // 6. Wrong token -> 401
+        let mut bad_tok = no_tok.clone();
+        bad_tok.insert("x-streamdock-token", "wrong".parse().unwrap());
+        let err = authorize_mcp_request(local_peer, &bad_tok, &state, None, false)
+            .expect_err("Wrong token must be rejected");
+        assert_eq!(err.0, StatusCode::UNAUTHORIZED);
+
+        // 7. Remote LAN peer -> 403
+        let err = authorize_mcp_request(lan_peer, &ok_headers, &state, Some("192.168.1.50"), false)
+            .expect_err("Remote LAN peer must be rejected by default");
+        assert_eq!(err.0, StatusCode::FORBIDDEN);
     }
 }
