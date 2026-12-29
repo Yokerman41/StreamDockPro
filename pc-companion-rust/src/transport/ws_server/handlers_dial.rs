@@ -22,9 +22,12 @@ fn reply(msg_type: &str, uuid: Option<String>, payload: serde_json::Value) -> Ws
     }
 }
 
+use crate::core::context_manager::PERMANENT_WEB_DEVICE_UUID;
+
 /// Handles Interactive Rotary Dial (`dial_rotate`, `dial_press`) execution & cross-client state sync.
 pub(super) async fn try_handle_dial_message(
     state: &Arc<ServerState>,
+    is_web_viewer: bool,
     envelope: &WsEnvelope,
 ) -> bool {
     match envelope.r#type.as_str() {
@@ -37,22 +40,48 @@ pub(super) async fn try_handle_dial_message(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let delta = payload
+            let raw_delta = payload
                 .get("delta")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0) as i32;
-            let value = payload
+            let raw_value = payload
                 .get("value")
                 .and_then(|v| v.as_i64())
                 .unwrap_or(50) as i32;
-            let dial_target = payload
-                .get("dial_target")
-                .and_then(|v| v.as_str())
-                .unwrap_or("SCRUB")
-                .to_string();
+
+            let (dial_target, delta, value, target_uuid) = if is_web_viewer {
+                let Some(ctx_lock) = state.context_manager.get(PERMANENT_WEB_DEVICE_UUID) else {
+                    warn!("Blocked web viewer dial_rotate: missing web workspace");
+                    return true;
+                };
+                let ctx = ctx_lock.read().await;
+                let Some(btn) = ctx
+                    .workspace
+                    .buttons
+                    .iter()
+                    .find(|b| b.id == button_id && b.widget_kind.eq_ignore_ascii_case("dial"))
+                else {
+                    warn!("Blocked web viewer dial_rotate for unknown/non-dial button '{button_id}'");
+                    return true;
+                };
+                let min_v = btn.dial_min.min(btn.dial_max);
+                let max_v = btn.dial_min.max(btn.dial_max);
+                (
+                    btn.dial_target.clone(),
+                    raw_delta.clamp(-20, 20),
+                    raw_value.clamp(min_v, max_v),
+                    Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                )
+            } else {
+                let dt = payload
+                    .get("dial_target")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("SCRUB")
+                    .to_string();
+                (dt, raw_delta, raw_value, envelope.uuid.clone())
+            };
 
             let state_clone = state.clone();
-            let target_uuid = envelope.uuid.clone();
             tokio::spawn(async move {
                 let res = execute_dial_rotation(&dial_target, delta, value).await;
                 if let Err(ref e) = res {
@@ -76,21 +105,49 @@ pub(super) async fn try_handle_dial_message(
             let Some(ref payload) = envelope.payload else {
                 return true;
             };
-            let action_type = payload
-                .get("action_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let action_value = payload
-                .get("action_value")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let dial_target = payload
-                .get("dial_target")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
+            let (action_type, action_value, dial_target) = if is_web_viewer {
+                let button_id = payload
+                    .get("button_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                let Some(ctx_lock) = state.context_manager.get(PERMANENT_WEB_DEVICE_UUID) else {
+                    warn!("Blocked web viewer dial_press: missing web workspace");
+                    return true;
+                };
+                let ctx = ctx_lock.read().await;
+                let Some(btn) = ctx
+                    .workspace
+                    .buttons
+                    .iter()
+                    .find(|b| b.id == button_id && b.widget_kind.eq_ignore_ascii_case("dial"))
+                else {
+                    warn!("Blocked web viewer dial_press for unknown/non-dial button '{button_id}'");
+                    return true;
+                };
+                (
+                    btn.dial_press_action_type.clone().unwrap_or_default(),
+                    btn.dial_press_action_value.clone().unwrap_or_default(),
+                    btn.dial_target.clone(),
+                )
+            } else {
+                (
+                    payload
+                        .get("action_type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    payload
+                        .get("action_value")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    payload
+                        .get("dial_target")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                )
+            };
 
             tokio::spawn(async move {
                 let trimmed_type = action_type.trim();

@@ -211,10 +211,15 @@ namespace StreamDockWinUI
                     return;
                 }
 
-                // 1. Intentar cierre ordenado vía loopback para no interrumpir escrituras a disco
+                // 1. Intentar cierre ordenado vía loopback autenticado para no interrumpir escrituras a disco
                 try
                 {
                     using var req = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:8081/internal/shutdown");
+                    var localToken = Services.WebSocketService.ReadLocalSessionToken();
+                    if (!string.IsNullOrEmpty(localToken))
+                    {
+                        req.Headers.TryAddWithoutValidation("X-StreamDock-Token", localToken);
+                    }
                     using var resp = LocalControlHttp.Send(req);
                 }
                 catch

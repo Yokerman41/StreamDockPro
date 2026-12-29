@@ -862,4 +862,33 @@ class ProtocolCompatibilityTest {
         val decoded = gson.fromJson(json, Workspace::class.java)
         assertEquals(listOf("btn-home-0", "btn-home-3"), decoded.profiles[0].autoSwitchButtonIds)
     }
+
+    @Test
+    fun pinProof_hmacSha256_matchesRustAndWebServerFormat() {
+        // Verify MessageTypes.AUTH_CHALLENGE matches server protocol
+        assertEquals("auth_challenge", MessageTypes.AUTH_CHALLENGE)
+
+        // Verify deterministic HMAC-SHA256(key = pin.trim(), msg = "$nonce:$clientUuid")
+        val proof = com.streamdock.pro.network.websocket.WebSocketClient.computePinProof(
+            pin = "482915",
+            nonce = "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            clientUuid = "android-uuid-123",
+        )
+        assertEquals(64, proof.length)
+        // Trimmed PIN must produce identical proof
+        val proofWithSpaces = com.streamdock.pro.network.websocket.WebSocketClient.computePinProof(
+            pin = " 482915 ",
+            nonce = "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            clientUuid = "android-uuid-123",
+        )
+        assertEquals(proof, proofWithSpaces)
+
+        // Different PIN, nonce, or client UUID must produce a different digest
+        val wrongPinProof = com.streamdock.pro.network.websocket.WebSocketClient.computePinProof(
+            pin = "000000",
+            nonce = "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            clientUuid = "android-uuid-123",
+        )
+        assertNotEquals(proof, wrongPinProof)
+    }
 }

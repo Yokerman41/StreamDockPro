@@ -23,7 +23,8 @@ use crate::engines::security_engine::SecurityEngine;
 use crate::engines::workspace_engine::Button;
 
 pub use router::{
-    create_router, detect_local_ipv4, generate_verification_code, is_web_viewer_command_allowed,
+    create_router, detect_local_ipv4, generate_verification_code, is_allowed_ws_origin,
+    is_web_viewer_command_allowed,
 };
 pub use state::{ServerState, WebSessionInfo};
 use state::PendingPairing;
@@ -42,18 +43,42 @@ pub struct WsEnvelope {
     pub payload: Option<serde_json::Value>,
 }
 
-async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: SocketAddr) {
+async fn handle_socket(
+    socket: WebSocket,
+    state: Arc<ServerState>,
+    peer_addr: SocketAddr,
+    is_admin_loopback: bool,
+    has_origin: bool,
+) {
     let is_loopback = peer_addr.ip().is_loopback();
-    // Solo conexiones locales (Desktop Studio en el mismo PC) arrancan autenticadas.
-    // Los clientes LAN deben autenticarse mediante `register_client` o `register_web_viewer`.
-    let initially_auth = is_loopback;
+    // Solo Desktop Studio autenticado con el token local de sesión arranca autenticado.
+    // Navegadores locales (`Origin` presente), USB ADB y clientes LAN deben autenticarse explícitamente.
+    let initially_auth = is_admin_loopback;
+    let auth_nonce = uuid::Uuid::new_v4().simple().to_string();
 
     let (mut sender, mut receiver) = socket.split();
     let (conn_id, mut rx, authenticated_flag, is_web_viewer_flag) =
-        state.register_connection(initially_auth, is_loopback);
+        state.register_connection(initially_auth, is_admin_loopback);
     let mut registered_uuid: Option<String> = None;
     let mut client_lang = crate::utils::i18n::detect_system_lang();
-    info!("New WebSocket connection #{conn_id} from {peer_addr} (loopback={is_loopback}, lang={})", client_lang.code());
+    info!(
+        "New WebSocket connection #{conn_id} from {peer_addr} (loopback={is_loopback}, admin={is_admin_loopback}, origin={has_origin}, lang={})",
+        client_lang.code()
+    );
+
+    // Enviar reto criptográfico (nonce por conexión) para autenticación PIN sin texto plano
+    if !initially_auth {
+        let challenge = WsEnvelope {
+            r#type: "auth_challenge".to_string(),
+            uuid: None,
+            timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+            payload: Some(serde_json::json!({
+                "nonce": auth_nonce,
+                "algorithm": "HMAC-SHA256"
+            })),
+        };
+        state.send_to(conn_id, &challenge);
+    }
 
     let last_activity = Arc::new(AtomicU64::new(
         chrono::Utc::now().timestamp_millis() as u64,
@@ -116,7 +141,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     "approval_required"
                                 } else {
                                     "pin_required"
-                                }
+                                },
+                                "nonce": auth_nonce
                             })),
                         };
                         state.send_to(conn_id, &reply);
@@ -163,7 +189,23 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             }
                         }
                         "register_client" => {
+                            // Un navegador web nunca puede registrarse como cliente nativo para eludir el PIN Web.
+                            if has_origin {
+                                warn!("Blocked register_client from browser connection #{conn_id} ({peer_addr})");
+                                let reply = WsEnvelope {
+                                    r#type: "auth_required".to_string(),
+                                    uuid: envelope.uuid.clone(),
+                                    timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                    payload: Some(serde_json::json!({
+                                        "reason": "web_viewer_required",
+                                        "nonce": auth_nonce
+                                    })),
+                                };
+                                state.send_to(conn_id, &reply);
+                                continue;
+                            }
                             let peer_ip = peer_addr.ip().to_string();
+                            let raw_client_id = envelope.uuid.as_deref().unwrap_or("").trim().to_string();
                             if !is_loopback {
                                 if let Some(retry_after) = state.check_pin_rate_limit(&peer_ip) {
                                     warn!("Rate-limited register_client from #{conn_id} ({peer_addr})");
@@ -173,7 +215,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                         timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                         payload: Some(serde_json::json!({
                                             "reason": "rate_limited",
-                                            "retry_after_sec": retry_after
+                                            "retry_after_sec": retry_after,
+                                            "nonce": auth_nonce
                                         })),
                                     };
                                     state.send_to(conn_id, &reply);
@@ -181,14 +224,35 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 }
                                 let expected_pin = state.pairing_pin.read().await.clone();
                                 if let Some(expected) = expected_pin {
-                                    let provided = envelope
+                                    let provided_proof = envelope
+                                        .payload
+                                        .as_ref()
+                                        .and_then(|p| p.get("pin_proof"))
+                                        .and_then(|v| v.as_str())
+                                        .map(str::trim)
+                                        .unwrap_or("");
+                                    let provided_plain = envelope
                                         .payload
                                         .as_ref()
                                         .and_then(|p| p.get("pin"))
                                         .and_then(|v| v.as_str())
+                                        .map(str::trim)
                                         .unwrap_or("");
-                                    if !SecurityEngine::verify_pairing_pin(provided, &expected) {
-                                        let locked_for = if provided.trim().is_empty() {
+                                    let pin_ok = if !provided_proof.is_empty() {
+                                        SecurityEngine::verify_pin_proof(
+                                            provided_proof,
+                                            &expected,
+                                            &auth_nonce,
+                                            &raw_client_id,
+                                        )
+                                    } else if !provided_plain.is_empty() {
+                                        SecurityEngine::verify_pairing_pin(provided_plain, &expected)
+                                    } else {
+                                        false
+                                    };
+                                    if !pin_ok {
+                                        let supplied_any = !provided_proof.is_empty() || !provided_plain.is_empty();
+                                        let locked_for = if !supplied_any {
                                             None
                                         } else {
                                             state.record_pin_failure(&peer_ip)
@@ -196,7 +260,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                         warn!("Rejected register_client from #{conn_id} ({peer_addr}): invalid or missing PIN");
                                         let reason = if locked_for.is_some() {
                                             "rate_limited"
-                                        } else if provided.trim().is_empty() {
+                                        } else if !supplied_any {
                                             "pin_required"
                                         } else {
                                             "invalid_pin"
@@ -207,7 +271,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                             timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                             payload: Some(serde_json::json!({
                                                 "reason": reason,
-                                                "retry_after_sec": locked_for
+                                                "retry_after_sec": locked_for,
+                                                "nonce": auth_nonce
                                             })),
                                         };
                                         state.send_to(conn_id, &reply);
@@ -382,7 +447,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                             if !state.approved_web_sessions.contains_key(&session_key) {
                                 authenticated_flag.store(false, Ordering::Release);
 
-                                if !is_loopback {
+                                if !is_admin_loopback {
                                     if let Some(retry_after) = state.check_pin_rate_limit(&peer_ip) {
                                         warn!("Rate-limited web viewer #{conn_id} ({peer_addr})");
                                         let reply = WsEnvelope {
@@ -391,7 +456,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                             timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                             payload: Some(serde_json::json!({
                                                 "reason": "rate_limited",
-                                                "retry_after_sec": retry_after
+                                                "retry_after_sec": retry_after,
+                                                "nonce": auth_nonce
                                             })),
                                         };
                                         state.send_to(conn_id, &reply);
@@ -399,6 +465,13 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     }
                                 }
 
+                                let provided_proof = envelope
+                                    .payload
+                                    .as_ref()
+                                    .and_then(|p| p.get("pin_proof"))
+                                    .and_then(|v| v.as_str())
+                                    .map(str::trim)
+                                    .unwrap_or("");
                                 let provided_raw = envelope
                                     .payload
                                     .as_ref()
@@ -410,8 +483,22 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     .filter(|c| !c.is_whitespace() && *c != '·' && *c != '-')
                                     .collect();
 
-                                if !SecurityEngine::verify_pairing_pin(&provided_clean, expected_pin) {
-                                    let locked_for = if !is_loopback && !provided_clean.is_empty() {
+                                let pin_ok = if !provided_proof.is_empty() {
+                                    SecurityEngine::verify_pin_proof(
+                                        provided_proof,
+                                        expected_pin,
+                                        &auth_nonce,
+                                        &web_client_id,
+                                    )
+                                } else if !provided_clean.is_empty() {
+                                    SecurityEngine::verify_pairing_pin(&provided_clean, expected_pin)
+                                } else {
+                                    false
+                                };
+
+                                if !pin_ok {
+                                    let supplied_any = !provided_proof.is_empty() || !provided_clean.is_empty();
+                                    let locked_for = if !is_admin_loopback && supplied_any {
                                         state.record_pin_failure(&peer_ip)
                                     } else {
                                         None
@@ -419,7 +506,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                     warn!("Web viewer #{conn_id} ({peer_addr}) requires valid 6-digit Web PIN");
                                     let reason = if locked_for.is_some() {
                                         "rate_limited"
-                                    } else if provided_clean.is_empty() {
+                                    } else if !supplied_any {
                                         "pin_required"
                                     } else {
                                         "invalid_pin"
@@ -430,7 +517,8 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                         timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                         payload: Some(serde_json::json!({
                                             "reason": reason,
-                                            "retry_after_sec": locked_for
+                                            "retry_after_sec": locked_for,
+                                            "nonce": auth_nonce
                                         })),
                                     };
                                     state.send_to(conn_id, &reply);
@@ -737,25 +825,66 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                         }
                         "action" => {
                             if let Some(payload) = envelope.payload {
-                                let action_type = payload["action_type"].as_str().unwrap_or_default().to_string();
-                                let action_value = payload["action_value"].as_str().unwrap_or_default().to_string();
                                 let event = payload
                                     .get("event")
                                     .and_then(|v| v.as_str())
                                     .unwrap_or("press")
                                     .to_string();
-                                let position = payload.get("position").and_then(|v| v.as_u64());
+                                let position_i64 = payload.get("position").and_then(|v| v.as_i64());
+                                let position = position_i64.filter(|&p| p >= 0).map(|p| p as u64);
                                 let profile_id = payload
                                     .get("profile_id")
                                     .and_then(|v| v.as_str())
                                     .map(|s| s.to_string());
-                                let payload_macro_steps: Option<Vec<crate::engines::workspace_engine::MacroStep>> =
-                                    payload
-                                        .get("macro_steps")
-                                        .and_then(|v| serde_json::from_value(v.clone()).ok());
+
+                                let is_web = is_web_viewer_flag.load(Ordering::Acquire);
+                                let (action_type, action_value, payload_macro_steps, target_uuid) = if is_web {
+                                    let resolved = match state.context_manager.get(PERMANENT_WEB_DEVICE_UUID) {
+                                        Some(ctx_lock) => {
+                                            let ws = ctx_lock.read().await.workspace.clone();
+                                            resolve_web_viewer_action(&ws, &payload)
+                                        }
+                                        None => Err("Workspace Web no disponible en el servidor."),
+                                    };
+                                    match resolved {
+                                        Ok((t, v, steps)) => (
+                                            t,
+                                            v,
+                                            steps,
+                                            Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                        ),
+                                        Err(reason) => {
+                                            warn!(
+                                                "Blocked unauthorized web viewer action from #{conn_id} ({peer_addr}): {reason}"
+                                            );
+                                            let err_msg = WsEnvelope {
+                                                r#type: "action_result".to_string(),
+                                                uuid: Some(PERMANENT_WEB_DEVICE_UUID.to_string()),
+                                                timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
+                                                payload: Some(serde_json::json!({
+                                                    "ok": false,
+                                                    "position": position,
+                                                    "profile_id": profile_id,
+                                                    "action_type": payload["action_type"].as_str().unwrap_or_default(),
+                                                    "action_value": payload["action_value"].as_str().unwrap_or_default(),
+                                                    "message": reason
+                                                })),
+                                            };
+                                            state.send_to(conn_id, &err_msg);
+                                            continue;
+                                        }
+                                    }
+                                } else {
+                                    let t = payload["action_type"].as_str().unwrap_or_default().to_string();
+                                    let v = payload["action_value"].as_str().unwrap_or_default().to_string();
+                                    let steps: Option<Vec<crate::engines::workspace_engine::MacroStep>> =
+                                        payload
+                                            .get("macro_steps")
+                                            .and_then(|v| serde_json::from_value(v.clone()).ok());
+                                    (t, v, steps, envelope.uuid.clone())
+                                };
 
                                 let state_clone = state.clone();
-                                let target_uuid = envelope.uuid.clone();
                                 tokio::spawn(async move {
                                     let exec_result = if event.eq_ignore_ascii_case("up") {
                                         ActionEngine::execute_release_action(&action_type, &action_value).await
@@ -1050,12 +1179,17 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
                                 &envelope,
                             )
                             .await
-                                || handlers_dial::try_handle_dial_message(&state, &envelope).await
+                                || handlers_dial::try_handle_dial_message(
+                                    &state,
+                                    is_web_viewer_flag.load(Ordering::Acquire),
+                                    &envelope,
+                                )
+                                .await
                                 || handlers_admin::try_handle_admin_message(
                                     &state,
                                     conn_id,
                                     peer_addr,
-                                    is_loopback,
+                                    is_admin_loopback,
                                     &envelope,
                                 )
                                 .await;
@@ -1096,6 +1230,270 @@ async fn handle_socket(socket: WebSocket, state: Arc<ServerState>, peer_addr: So
     }
     info!("WebSocket connection #{conn_id} closed");
     send_task.abort();
+}
+
+fn is_valid_percent_suffix(val: &str, prefix: &str) -> bool {
+    val.strip_prefix(prefix)
+        .and_then(|n| n.parse::<u8>().ok())
+        .map(|pct| pct <= 100)
+        .unwrap_or(false)
+}
+
+fn is_valid_voicemeeter_dock_action(action_type: &str, action_value: &str) -> bool {
+    if !action_type.eq_ignore_ascii_case("VOICEMEETER")
+        && !action_type.eq_ignore_ascii_case("VOICEMEETER_CONTROL")
+    {
+        return false;
+    }
+    let val = action_value.trim();
+    if matches!(
+        val,
+        "VOICEMEETER_TOGGLE:Strip[0].Mute"
+            | "VOICEMEETER_TOGGLE:Strip[3].Mute"
+            | "VOICEMEETER_TOGGLE:Strip[4].Mute"
+            | "VOICEMEETER_OUTPUT_A1"
+            | "VOICEMEETER_OUTPUT_A2"
+            | "VOICEMEETER_OUTPUT_B1"
+    ) {
+        return true;
+    }
+    for prefix in [
+        "VOLUME_SLIDER_VM_STRIP0:",
+        "VOLUME_SLIDER_VM_STRIP3:",
+        "VOLUME_SLIDER_VM_STRIP4:",
+        "VOLUME_SLIDER_VM_BUSA1:",
+        "VOLUME_SLIDER_VM_BUSA2:",
+        "VOLUME_SLIDER_VM_BUSB1:",
+    ] {
+        if is_valid_percent_suffix(val, prefix) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Resuelve y valida una acción enviada por un cliente Web Viewer buscando estrictamente el
+/// botón o barra de volumen configurada en el workspace del servidor (`WEB-DEVICE-MAIN`).
+/// Impide que el navegador ejecute acciones arbitrarias (`LAUNCH_APP`, `SYSTEM_COMMAND`, macros, etc.).
+pub(super) fn resolve_web_viewer_action(
+    workspace: &crate::engines::workspace_engine::Workspace,
+    payload: &serde_json::Value,
+) -> Result<(String, String, Option<Vec<crate::engines::workspace_engine::MacroStep>>), &'static str>
+{
+    let profile_id = payload
+        .get("profile_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or("Falta profile_id en la acción del navegador.")?;
+    let position = payload
+        .get("position")
+        .and_then(|v| v.as_i64())
+        .ok_or("Falta position en la acción del navegador.")?;
+    let event = payload
+        .get("event")
+        .and_then(|v| v.as_str())
+        .unwrap_or("press")
+        .trim();
+    let req_type = payload
+        .get("action_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let req_value = payload
+        .get("action_value")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let trigger = payload
+        .get("trigger")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+
+    // Caso 1: Barras de volumen verticales del perfil (`position == -1`)
+    if position == -1 {
+        let prof = workspace
+            .profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .ok_or("Perfil no encontrado en el workspace Web.")?;
+        let has_pc_dock = prof.show_pc_volume_dock
+            || workspace.buttons.iter().any(|b| {
+                b.profile_id == profile_id
+                    && b.action_value.eq_ignore_ascii_case("VOLUME_SLIDER_PC")
+            });
+        let has_spotify_dock = prof.show_spotify_volume_dock
+            || workspace.buttons.iter().any(|b| {
+                b.profile_id == profile_id
+                    && b.action_value.eq_ignore_ascii_case("VOLUME_SLIDER_SPOTIFY")
+            });
+        if has_pc_dock
+            && req_type.eq_ignore_ascii_case("MEDIA_CONTROL")
+            && (req_value == "VOLUME_MUTE" || is_valid_percent_suffix(req_value, "PC_SET_VOL:"))
+        {
+            return Ok(("MEDIA_CONTROL".to_string(), req_value.to_string(), None));
+        }
+        if has_spotify_dock
+            && req_type.eq_ignore_ascii_case("MEDIA_CONTROL")
+            && (req_value == "SPOTIFY_MUTE"
+                || is_valid_percent_suffix(req_value, "SPOTIFY_SET_VOL:"))
+        {
+            return Ok(("MEDIA_CONTROL".to_string(), req_value.to_string(), None));
+        }
+        if prof.show_voicemeeter_volume_dock
+            && is_valid_voicemeeter_dock_action(req_type, req_value)
+        {
+            return Ok(("VOICEMEETER".to_string(), req_value.to_string(), None));
+        }
+        return Err("Acción de barra de volumen no autorizada para este perfil Web.");
+    }
+
+    if position < 0 || position > u8::MAX as i64 {
+        return Err("Posición de botón inválida.");
+    }
+    let pos_u8 = position as u8;
+    let btn = workspace
+        .buttons
+        .iter()
+        .find(|b| b.profile_id == profile_id && b.position == pos_u8)
+        .ok_or("Botón no encontrado en el workspace Web del servidor.")?;
+
+    // Evento release (Push-to-Talk)
+    if event.eq_ignore_ascii_case("up") {
+        if !btn.is_push_to_talk {
+            return Err("El botón no tiene Push-to-Talk habilitado.");
+        }
+        return Ok((btn.action_type.clone(), btn.action_value.clone(), None));
+    }
+
+    // Selección explícita por trigger (`tap` / `toggle_off` / `long_press` / `double_tap`)
+    let explicit_pair: Option<(String, String)> = match trigger.as_str() {
+        "long_press" => btn
+            .long_press_action_type
+            .as_deref()
+            .filter(|t| !t.trim().is_empty() && !t.eq_ignore_ascii_case("NONE"))
+            .map(|t| {
+                (
+                    t.trim().to_string(),
+                    btn.long_press_action_value.clone().unwrap_or_default(),
+                )
+            }),
+        "double_tap" => btn
+            .double_tap_action_type
+            .as_deref()
+            .filter(|t| !t.trim().is_empty() && !t.eq_ignore_ascii_case("NONE"))
+            .map(|t| {
+                (
+                    t.trim().to_string(),
+                    btn.double_tap_action_value.clone().unwrap_or_default(),
+                )
+            }),
+        "toggle_off" => {
+            if btn.toggle_state_enabled {
+                let tv = btn
+                    .toggle_action_value
+                    .as_deref()
+                    .filter(|v| !v.trim().is_empty())
+                    .unwrap_or(&btn.action_value);
+                Some((btn.action_type.clone(), tv.to_string()))
+            } else {
+                None
+            }
+        }
+        "tap" => Some((btn.action_type.clone(), btn.action_value.clone())),
+        _ => None,
+    };
+
+    if let Some((t, v)) = explicit_pair {
+        if t.trim().is_empty() || t.eq_ignore_ascii_case("NONE") {
+            return Err("El botón no tiene acción configurada.");
+        }
+        let steps = if t.eq_ignore_ascii_case("MULTI_ACTION") {
+            Some(btn.macro_steps.clone())
+        } else {
+            None
+        };
+        return Ok((t, v, steps));
+    }
+
+    // Construir lista de acciones autorizadas declaradas en este botón del servidor
+    let mut allowed: Vec<(String, String)> = Vec::new();
+    if !btn.action_type.trim().is_empty() && !btn.action_type.eq_ignore_ascii_case("NONE") {
+        allowed.push((btn.action_type.clone(), btn.action_value.clone()));
+        if btn.toggle_state_enabled {
+            if let Some(ref tv) = btn.toggle_action_value {
+                if !tv.trim().is_empty() {
+                    allowed.push((btn.action_type.clone(), tv.clone()));
+                }
+            }
+        }
+    }
+    if let Some(ref lp_t) = btn.long_press_action_type {
+        if !lp_t.trim().is_empty() && !lp_t.eq_ignore_ascii_case("NONE") {
+            allowed.push((
+                lp_t.clone(),
+                btn.long_press_action_value.clone().unwrap_or_default(),
+            ));
+        }
+    }
+    if let Some(ref dt_t) = btn.double_tap_action_type {
+        if !dt_t.trim().is_empty() && !dt_t.eq_ignore_ascii_case("NONE") {
+            allowed.push((
+                dt_t.clone(),
+                btn.double_tap_action_value.clone().unwrap_or_default(),
+            ));
+        }
+    }
+
+    // Si el cliente solo envió (profile_id, position), ejecutar la acción primaria del servidor
+    if req_type.is_empty() {
+        let Some((t, v)) = allowed.into_iter().next() else {
+            return Err("El botón no tiene acción configurada.");
+        };
+        let steps = if t.eq_ignore_ascii_case("MULTI_ACTION") {
+            Some(btn.macro_steps.clone())
+        } else {
+            None
+        };
+        return Ok((t, v, steps));
+    }
+
+    // Validar que el par solicitado coincida exactamente con alguna acción configurada en este botón
+    if let Some((t, v)) = allowed
+        .into_iter()
+        .find(|(at, av)| at.eq_ignore_ascii_case(req_type) && av.trim() == req_value)
+    {
+        let steps = if t.eq_ignore_ascii_case("MULTI_ACTION") {
+            Some(btn.macro_steps.clone())
+        } else {
+            None
+        };
+        return Ok((t, v, steps));
+    }
+
+    // Permitir cambios de volumen acotados SOLO si el botón es explícitamente un slider inline
+    let btn_val_upper = btn.action_value.trim().to_ascii_uppercase();
+    if btn_val_upper == "VOLUME_SLIDER_PC"
+        && req_type.eq_ignore_ascii_case("MEDIA_CONTROL")
+        && (req_value == "VOLUME_MUTE" || is_valid_percent_suffix(req_value, "PC_SET_VOL:"))
+    {
+        return Ok(("MEDIA_CONTROL".to_string(), req_value.to_string(), None));
+    }
+    if btn_val_upper == "VOLUME_SLIDER_SPOTIFY"
+        && req_type.eq_ignore_ascii_case("MEDIA_CONTROL")
+        && (req_value == "SPOTIFY_MUTE" || is_valid_percent_suffix(req_value, "SPOTIFY_SET_VOL:"))
+    {
+        return Ok(("MEDIA_CONTROL".to_string(), req_value.to_string(), None));
+    }
+    if btn_val_upper.starts_with("VOLUME_SLIDER_VM_")
+        && is_valid_voicemeeter_dock_action(req_type, req_value)
+    {
+        return Ok(("VOICEMEETER".to_string(), req_value.to_string(), None));
+    }
+
+    Err("Acción rechazada: no coincide con el botón configurado en el servidor.")
 }
 
 /// Returns `true` when an incoming `db_sync` single-button update should clear/delete the slot.

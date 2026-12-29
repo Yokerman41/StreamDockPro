@@ -6,8 +6,9 @@
   let reconnectTimer = null;
   let authenticated = false;
   let authBlocked = false; // true when denied/revoked so we wait for explicit user retry
+  let authNonce = '';
   const PERMANENT_WEB_UUID = 'WEB-DEVICE-MAIN';
-  const CLIENT_UI_VERSION = '8';
+  const CLIENT_UI_VERSION = '9';
   let serverName = 'Stream Dock Pro PC';
   let workspaces = []; // [{ uuid, display_name, status, workspace }]
   let activeWorkspaceUuid = PERMANENT_WEB_UUID;
@@ -319,17 +320,101 @@
     return true;
   }
 
+  // Pure-JS SHA-256 & HMAC-SHA256 (funciona sobre http:// en LAN donde crypto.subtle no está disponible)
+  function sha256Bytes(bytes) {
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const bitLenHi = Math.floor((bytes.length * 8) / 0x100000000);
+    const bitLenLo = (bytes.length * 8) >>> 0;
+    const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    const padded = new Uint8Array(paddedLen);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(paddedLen - 8, bitLenHi, false);
+    dv.setUint32(paddedLen - 4, bitLenLo, false);
+
+    const w = new Uint32Array(64);
+    for (let off = 0; off < paddedLen; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+        const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ (~e & g);
+        const temp1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    const out = new Uint8Array(32);
+    const outDv = new DataView(out.buffer);
+    [h0, h1, h2, h3, h4, h5, h6, h7].forEach((v, idx) => outDv.setUint32(idx * 4, v, false));
+    return out;
+  }
+
+  function computePinProof(pin, nonce, clientId) {
+    const enc = new TextEncoder();
+    let keyBytes = enc.encode(String(pin || '').trim());
+    if (keyBytes.length > 64) keyBytes = sha256Bytes(keyBytes);
+    const keyBlock = new Uint8Array(64);
+    keyBlock.set(keyBytes);
+    const iPad = new Uint8Array(64);
+    const oPad = new Uint8Array(64);
+    for (let i = 0; i < 64; i++) {
+      iPad[i] = keyBlock[i] ^ 0x36;
+      oPad[i] = keyBlock[i] ^ 0x5c;
+    }
+    const msgBytes = enc.encode(`${String(nonce || '').trim()}:${String(clientId || '').trim()}`);
+    const innerInput = new Uint8Array(64 + msgBytes.length);
+    innerInput.set(iPad, 0);
+    innerInput.set(msgBytes, 64);
+    const innerHash = sha256Bytes(innerInput);
+    const outerInput = new Uint8Array(96);
+    outerInput.set(oPad, 0);
+    outerInput.set(innerHash, 64);
+    const digest = sha256Bytes(outerInput);
+    return Array.from(digest).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
   function sendRegisterWebViewer() {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const cleanPin = String(enteredPin || '').replace(/[\s·-]/g, '');
+    const payload = {
+      display_name: detectBrowserDisplayName(),
+      lang: (navigator.language || 'es').slice(0, 2)
+    };
+    if (cleanPin) {
+      if (authNonce) {
+        payload.pin_proof = computePinProof(cleanPin, authNonce, webClientId);
+      } else {
+        payload.pin = cleanPin;
+      }
+    }
     ws.send(JSON.stringify({
       type: 'register_web_viewer',
       uuid: webClientId,
       timestamp: Date.now(),
-      payload: {
-        display_name: detectBrowserDisplayName(),
-        pin: enteredPin || undefined,
-        lang: (navigator.language || 'es').slice(0, 2)
-      }
+      payload
     }));
   }
 
@@ -339,6 +424,7 @@
       try { ws.onclose = null; ws.close(); } catch (_) {}
     }
 
+    authNonce = '';
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     setConnStatus('', 'Conectando...');
     if (!authenticated && !authBlocked) {
@@ -348,7 +434,9 @@
     ws = new WebSocket(`${proto}//${location.host}/ws`);
 
     ws.onopen = () => {
-      if (!authBlocked) {
+      // Si el usuario aún no ingresó PIN, registrar inmediatamente (para sesiones ya aprobadas o pedir PIN).
+      // Si ya hay PIN ingresado, esperar `auth_challenge` para enviar `pin_proof` sin texto plano.
+      if (!authBlocked && !enteredPin) {
         sendRegisterWebViewer();
       }
     };
@@ -361,6 +449,7 @@
 
     ws.onclose = () => {
       authenticated = false;
+      authNonce = '';
       stopPolling();
       setConnStatus('error', 'Desconectado');
       if (!authBlocked) {
@@ -380,7 +469,20 @@
     const payload = msg.payload || {};
 
     switch (type) {
+      case 'auth_challenge': {
+        if (payload.nonce) {
+          authNonce = String(payload.nonce);
+        }
+        if (!authenticated && !authBlocked && enteredPin) {
+          sendRegisterWebViewer();
+        }
+        break;
+      }
+
       case 'auth_required': {
+        if (payload.nonce) {
+          authNonce = String(payload.nonce);
+        }
         authenticated = false;
         stopPolling();
         const reason = payload.reason || 'approval_required';
@@ -817,34 +919,21 @@
       }
     }
 
-    // Track occupied cells from col_span / row_span
-    const occupied = new Set();
+    // Multi-directional span placement (expands into nearest free cells without altering btn.position)
+    const placements = computeDeckGridPlacements(rows, cols, byPos);
     deckGrid.innerHTML = '';
 
-    for (let pos = 0; pos < totalSlots; pos++) {
-      if (occupied.has(pos)) continue;
+    for (const p of placements) {
+      const pos = p.position;
+      const btn = p.btn;
 
-      const btn = byPos.get(pos);
-      const r = Math.floor(pos / cols);
-      const c = pos % cols;
-
-      if (!btn || !btn.action_type || btn.action_type === 'NONE') {
+      if (!btn) {
         const empty = document.createElement('div');
         empty.className = 'deck-tile empty';
-        empty.style.gridColumn = `${c + 1}`;
-        empty.style.gridRow = `${r + 1}`;
+        empty.style.gridColumn = `${p.col + 1}`;
+        empty.style.gridRow = `${p.row + 1}`;
         deckGrid.appendChild(empty);
         continue;
-      }
-
-      const colSpan = Math.min(Math.max(1, Number(btn.col_span || 1)), cols - c);
-      const rowSpan = Math.min(Math.max(1, Number(btn.row_span || 1)), rows - r);
-      for (let dr = 0; dr < rowSpan; dr++) {
-        for (let dc = 0; dc < colSpan; dc++) {
-          if (dr !== 0 || dc !== 0) {
-            occupied.add((r + dr) * cols + (c + dc));
-          }
-        }
       }
 
       const key = `${prof.id}:${pos}`;
@@ -857,8 +946,8 @@
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'deck-tile' + (tally.cls ? ' ' + tally.cls : '');
-      tile.style.gridColumn = `${c + 1} / span ${colSpan}`;
-      tile.style.gridRow = `${r + 1} / span ${rowSpan}`;
+      tile.style.gridColumn = `${p.col + 1} / span ${p.colSpan}`;
+      tile.style.gridRow = `${p.row + 1} / span ${p.rowSpan}`;
       tile.style.background = normalizeColor(bgColor);
 
       let badgeHtml = '';
@@ -901,6 +990,139 @@
     }
 
     renderVolumeDocks();
+  }
+
+  function isDeckTileActive(btn) {
+    if (!btn) return false;
+    const hasAction = Boolean(btn.action_type && btn.action_type !== 'NONE');
+    const isDial = String(btn.widget_kind || '').toLowerCase() === 'dial';
+    const hasLabel = Boolean(btn.label && String(btn.label).trim() !== '');
+    const icon = String(btn.icon_name || '').trim().toLowerCase();
+    const hasIcon = Boolean(icon && icon !== 'none' && icon !== 'default');
+    return hasAction || isDial || hasLabel || hasIcon || Number(btn.col_span || 1) > 1 || Number(btn.row_span || 1) > 1;
+  }
+
+  function findBestSpanRect(anchorRow, anchorCol, requestedColSpan, requestedRowSpan, rows, cols, occupied, btn) {
+    const maxW = Math.min(Math.max(1, requestedColSpan), cols);
+    const maxH = Math.min(Math.max(1, requestedRowSpan), rows);
+
+    let bestRow = anchorRow;
+    let bestCol = anchorCol;
+    let bestW = 1;
+    let bestH = 1;
+    let bestArea = 1;
+    let bestDimDiff = (maxW - 1) + (maxH - 1);
+    let bestShiftScore = 0;
+
+    for (let h = maxH; h >= 1; h--) {
+      const minStartRow = Math.max(0, anchorRow - h + 1);
+      const maxStartRow = Math.min(anchorRow, rows - h);
+      if (minStartRow > maxStartRow) continue;
+
+      for (let w = maxW; w >= 1; w--) {
+        const area = w * h;
+        if (area < bestArea) continue;
+
+        const minStartCol = Math.max(0, anchorCol - w + 1);
+        const maxStartCol = Math.min(anchorCol, cols - w);
+        if (minStartCol > maxStartCol) continue;
+
+        const dimDiff = (maxW - w) + (maxH - h);
+
+        for (let sr = maxStartRow; sr >= minStartRow; sr--) {
+          for (let sc = maxStartCol; sc >= minStartCol; sc--) {
+            const shiftScore = (anchorCol - sc) + (anchorRow - sr);
+            const isBetter = area > bestArea
+              || (area === bestArea && dimDiff < bestDimDiff)
+              || (area === bestArea && dimDiff === bestDimDiff && shiftScore < bestShiftScore);
+            if (!isBetter) continue;
+
+            let fits = true;
+            for (let rr = sr; rr < sr + h && fits; rr++) {
+              for (let cc = sc; cc < sc + w; cc++) {
+                if (rr === anchorRow && cc === anchorCol) continue;
+                if (occupied.has(rr * cols + cc)) {
+                  fits = false;
+                  break;
+                }
+              }
+            }
+
+            if (fits) {
+              bestRow = sr;
+              bestCol = sc;
+              bestW = w;
+              bestH = h;
+              bestArea = area;
+              bestDimDiff = dimDiff;
+              bestShiftScore = shiftScore;
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      position: anchorRow * cols + anchorCol,
+      row: bestRow,
+      col: bestCol,
+      colSpan: bestW,
+      rowSpan: bestH,
+      btn
+    };
+  }
+
+  function computeDeckGridPlacements(rows, cols, byPos) {
+    const safeRows = Math.max(1, rows);
+    const safeCols = Math.max(1, cols);
+    const totalSlots = safeRows * safeCols;
+    const occupied = new Set();
+    const activePositions = [];
+
+    for (let pos = 0; pos < totalSlots; pos++) {
+      const btn = byPos.get(pos);
+      if (isDeckTileActive(btn)) {
+        occupied.add(pos);
+        activePositions.push(pos);
+      }
+    }
+
+    const placements = [];
+
+    for (const pos of activePositions) {
+      const btn = byPos.get(pos);
+      const anchorRow = Math.floor(pos / safeCols);
+      const anchorCol = pos % safeCols;
+      const reqColSpan = Math.min(Math.max(1, Number(btn.col_span || 1)), 4);
+      const reqRowSpan = Math.min(Math.max(1, Number(btn.row_span || 1)), 4);
+
+      const placement = (reqColSpan === 1 && reqRowSpan === 1)
+        ? { position: pos, row: anchorRow, col: anchorCol, colSpan: 1, rowSpan: 1, btn }
+        : findBestSpanRect(anchorRow, anchorCol, reqColSpan, reqRowSpan, safeRows, safeCols, occupied, btn);
+
+      for (let rr = placement.row; rr < placement.row + placement.rowSpan; rr++) {
+        for (let cc = placement.col; cc < placement.col + placement.colSpan; cc++) {
+          occupied.add(rr * safeCols + cc);
+        }
+      }
+      placements.push(placement);
+    }
+
+    for (let pos = 0; pos < totalSlots; pos++) {
+      if (!occupied.has(pos)) {
+        placements.push({
+          position: pos,
+          row: Math.floor(pos / safeCols),
+          col: pos % safeCols,
+          colSpan: 1,
+          rowSpan: 1,
+          btn: null
+        });
+      }
+    }
+
+    placements.sort((a, b) => a.position - b.position);
+    return placements;
   }
 
   function resolveAudioMixerTarget(kind, target) {
@@ -1169,7 +1391,7 @@
     if (fn) fn();
   });
 
-  function dispatchAction(btn, actionType, actionValue, eventKind = 'press') {
+  function dispatchAction(btn, actionType, actionValue, eventKind = 'press', trigger = 'tap') {
     const type = String(actionType || '');
     const val = String(actionValue || '');
 
@@ -1182,32 +1404,33 @@
       return;
     }
 
+    // El servidor resuelve y autoriza la acción/macro directamente desde su workspace Web.
     const payload = {
       profile_id: btn.profile_id,
       position: btn.position,
+      trigger,
       action_type: type,
       action_value: val,
       event: eventKind
     };
-    if (type === 'MULTI_ACTION' && Array.isArray(btn.macro_steps) && btn.macro_steps.length > 0) {
-      payload.macro_steps = btn.macro_steps;
-    }
     sendWs('action', payload, activeWorkspaceUuid);
   }
 
-  function executeButtonAction(btn, key, actionType, actionValue) {
+  function executeButtonAction(btn, key, actionType, actionValue, trigger = 'tap') {
     const run = () => {
       vibrate(14);
       let finalValue = actionValue;
-      if (btn.toggle_state_enabled && actionType === btn.action_type) {
+      let finalTrigger = trigger;
+      if (btn.toggle_state_enabled && trigger === 'tap' && actionType === btn.action_type) {
         const nextState = !toggleStates[key];
         toggleStates[key] = nextState;
         if (!nextState && btn.toggle_action_value) {
           finalValue = btn.toggle_action_value;
+          finalTrigger = 'toggle_off';
         }
         renderDeck();
       }
-      dispatchAction(btn, actionType, finalValue, 'press');
+      dispatchAction(btn, actionType, finalValue, 'press', finalTrigger);
     };
 
     if (isDestructiveAction(btn, actionType, actionValue)) {
@@ -1230,7 +1453,7 @@
       if (btn.is_push_to_talk) {
         pttActive = true;
         vibrate(12);
-        dispatchAction(btn, btn.action_type, btn.action_value, 'press');
+        dispatchAction(btn, btn.action_type, btn.action_value, 'press', 'tap');
         return;
       }
 
@@ -1238,7 +1461,7 @@
         longPressTimer = setTimeout(() => {
           longPressed = true;
           tile.classList.remove('pressed');
-          executeButtonAction(btn, key, btn.long_press_action_type, btn.long_press_action_value || '');
+          executeButtonAction(btn, key, btn.long_press_action_type, btn.long_press_action_value || '', 'long_press');
         }, 520);
       }
     });
@@ -1248,7 +1471,7 @@
       clearTimeout(longPressTimer);
       if (pttActive) {
         pttActive = false;
-        dispatchAction(btn, btn.action_type, btn.action_value, 'up');
+        dispatchAction(btn, btn.action_type, btn.action_value, 'up', 'tap');
       }
     };
 
@@ -1266,16 +1489,16 @@
         if (now - prev < 290) {
           clearTimeout(pendingTapTimers[key]);
           lastTapTimes[key] = 0;
-          executeButtonAction(btn, key, btn.double_tap_action_type, btn.double_tap_action_value || '');
+          executeButtonAction(btn, key, btn.double_tap_action_type, btn.double_tap_action_value || '', 'double_tap');
           return;
         }
         lastTapTimes[key] = now;
         clearTimeout(pendingTapTimers[key]);
         pendingTapTimers[key] = setTimeout(() => {
-          executeButtonAction(btn, key, btn.action_type, btn.action_value);
+          executeButtonAction(btn, key, btn.action_type, btn.action_value, 'tap');
         }, 295);
       } else {
-        executeButtonAction(btn, key, btn.action_type, btn.action_value);
+        executeButtonAction(btn, key, btn.action_type, btn.action_value, 'tap');
       }
     });
   }

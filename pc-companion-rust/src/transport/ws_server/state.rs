@@ -20,7 +20,7 @@ pub(super) const PENDING_PAIRING_TTL_SECS: u64 = 90;
 pub(super) struct ClientConn {
     pub(super) tx: mpsc::Sender<String>,
     pub(super) authenticated: Arc<AtomicBool>,
-    pub(super) is_loopback: bool,
+    pub(super) is_admin_loopback: bool,
     pub(super) is_web_viewer: Arc<AtomicBool>,
 }
 
@@ -66,6 +66,7 @@ pub fn normalize_web_device_name(raw_display_name: Option<&str>) -> String {
 pub struct ServerState {
     pub context_manager: ContextManager,
     pub(super) pairing_pin: RwLock<Option<String>>,
+    pub(super) local_admin_token: Option<String>,
     pub(super) web_device_config: RwLock<WebDeviceConfig>,
     pub(super) require_approval: AtomicBool,
     pub(super) pending_pairings: DashMap<u64, PendingPairing>,
@@ -96,14 +97,28 @@ impl ServerState {
         pairing_pin: Option<String>,
         web_device_config: WebDeviceConfig,
     ) -> Self {
+        Self::with_security_and_token(context_manager, pairing_pin, web_device_config, None, true)
+    }
+
+    pub fn with_security_and_token(
+        context_manager: ContextManager,
+        pairing_pin: Option<String>,
+        web_device_config: WebDeviceConfig,
+        local_admin_token: Option<String>,
+        require_approval_default: bool,
+    ) -> Self {
         let normalized = pairing_pin
             .map(|p| p.trim().to_string())
             .filter(|p| !p.is_empty());
+        let normalized_token = local_admin_token
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
         Self {
             context_manager,
             pairing_pin: RwLock::new(normalized),
+            local_admin_token: normalized_token,
             web_device_config: RwLock::new(web_device_config),
-            require_approval: AtomicBool::new(false),
+            require_approval: AtomicBool::new(require_approval_default),
             pending_pairings: DashMap::new(),
             pin_attempts: DashMap::new(),
             approved_uuids: DashMap::new(),
@@ -117,7 +132,21 @@ impl ServerState {
         }
     }
 
-    /// Habilita y carga las sesiones Web Deck aprobadas previamente desde `security.json`.
+    /// Verifica si una conexión loopback está autorizada como Desktop Studio administrador.
+    /// Rechaza siempre cualquier conexión que traiga `Origin` (navegadores web locales).
+    pub fn verify_local_admin_token(&self, provided_token: Option<&str>, has_origin: bool) -> bool {
+        if has_origin {
+            return false;
+        }
+        match &self.local_admin_token {
+            Some(expected) => provided_token
+                .map(|t| SecurityEngine::verify_constant_time(t, expected))
+                .unwrap_or(false),
+            None => true,
+        }
+    }
+
+    /// Habilita y carga sesiones Web Deck, modo de aprobación LAN y UUIDs aprobados desde `security.json`.
     pub fn enable_persisted_web_sessions(&self) {
         self.persist_web_sessions_to_disk
             .store(true, Ordering::Release);
@@ -132,6 +161,32 @@ impl ServerState {
                     approved_at_ms: s.approved_at_ms,
                 },
             );
+        }
+        for uuid in SecurityEngine::load_approved_client_uuids() {
+            let trimmed = uuid.trim().to_string();
+            if !trimmed.is_empty() {
+                self.approved_uuids.insert(trimmed, ());
+            }
+        }
+    }
+
+    pub(super) fn persist_approved_uuids(&self) {
+        if !self.persist_web_sessions_to_disk.load(Ordering::Acquire) {
+            return;
+        }
+        let mut uuids: Vec<String> = self.approved_uuids.iter().map(|e| e.key().clone()).collect();
+        uuids.sort();
+        if let Err(e) = SecurityEngine::save_approved_client_uuids(&uuids) {
+            warn!("No se pudieron persistir UUIDs LAN aprobados: {e}");
+        }
+    }
+
+    pub(super) fn persist_require_approval(&self, enabled: bool) {
+        if !self.persist_web_sessions_to_disk.load(Ordering::Acquire) {
+            return;
+        }
+        if let Err(e) = SecurityEngine::save_require_approval(enabled) {
+            warn!("No se pudo persistir require_approval: {e}");
         }
     }
 
@@ -398,7 +453,7 @@ impl ServerState {
             return;
         };
         for entry in self.connections.iter() {
-            if entry.value().is_loopback {
+            if entry.value().is_admin_loopback {
                 let _ = entry.value().tx.try_send(json_str.clone());
             }
         }
@@ -407,7 +462,7 @@ impl ServerState {
     pub(super) fn register_connection(
         &self,
         initially_authenticated: bool,
-        is_loopback: bool,
+        is_admin_loopback: bool,
     ) -> (u64, mpsc::Receiver<String>, Arc<AtomicBool>, Arc<AtomicBool>) {
         let conn_id = self.next_conn_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel(CLIENT_CHANNEL_CAPACITY);
@@ -418,7 +473,7 @@ impl ServerState {
             ClientConn {
                 tx,
                 authenticated: authenticated.clone(),
-                is_loopback,
+                is_admin_loopback,
                 is_web_viewer: is_web_viewer.clone(),
             },
         );

@@ -110,11 +110,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     let context_manager = ContextManager::with_storage(storage);
     let pairing_pin = SecurityEngine::load_pairing_pin();
-    if pairing_pin.is_some() {
-        info!("LAN Pairing PIN protection: ENABLED (loopback/USB trusted)");
-    } else {
-        info!("LAN Pairing PIN protection: DISABLED (set STREAMDOCK_PAIRING_PIN or security.json to enable)");
-    }
+    let require_approval = SecurityEngine::load_require_approval();
+    let local_admin_token = match SecurityEngine::generate_and_save_local_session_token() {
+        Ok(tok) => {
+            info!("Local loopback admin session token generated");
+            Some(tok)
+        }
+        Err(err) => {
+            error!("Failed to persist local_session.token: {err}");
+            None
+        }
+    };
+    info!(
+        "LAN security: pairing_pin={}, require_approval={}",
+        if pairing_pin.is_some() { "ENABLED" } else { "DISABLED" },
+        if require_approval { "ENABLED" } else { "DISABLED" }
+    );
 
     let web_device_config = SecurityEngine::load_web_device_config();
     if web_device_config.registered {
@@ -130,10 +141,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         info!("Permanent Web Device: not registered yet (configure PIN in 'Web' dialog)");
     }
 
-    let state = Arc::new(ServerState::with_security(
+    let state = Arc::new(ServerState::with_security_and_token(
         context_manager,
         pairing_pin,
         web_device_config,
+        local_admin_token,
+        require_approval,
     ));
     state.enable_persisted_web_sessions();
 

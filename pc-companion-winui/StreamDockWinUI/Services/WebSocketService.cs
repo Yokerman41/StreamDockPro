@@ -91,6 +91,11 @@ namespace StreamDockWinUI.Services
 
                 var newSocket = new ClientWebSocket();
                 newSocket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                var localToken = ReadLocalSessionToken();
+                if (!string.IsNullOrEmpty(localToken))
+                {
+                    newSocket.Options.SetRequestHeader("X-StreamDock-Token", localToken);
+                }
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifecycleCts.Token);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
 
@@ -107,6 +112,25 @@ namespace StreamDockWinUI.Services
             finally
             {
                 _connectLock.Release();
+            }
+        }
+
+        public static string? ReadLocalSessionToken()
+        {
+            try
+            {
+                var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (string.IsNullOrWhiteSpace(localAppData))
+                    return null;
+                var tokenPath = Path.Combine(localAppData, "StreamDockPro", "local_session.token");
+                if (!File.Exists(tokenPath))
+                    return null;
+                var raw = File.ReadAllText(tokenPath).Trim();
+                return string.IsNullOrEmpty(raw) ? null : raw;
+            }
+            catch
+            {
+                return null;
             }
         }
 

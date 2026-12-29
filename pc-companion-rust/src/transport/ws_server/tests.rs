@@ -266,3 +266,243 @@ use crate::transport::web_client;
         assert!(is_web_viewer_command_allowed("dial_press"));
         assert!(!is_web_viewer_command_allowed("studio_get_license"));
     }
+
+    #[test]
+    fn ws_origin_validation_blocks_foreign_and_malformed_origins() {
+        // Native clients (Desktop Studio, Android OkHttp) omit Origin -> allowed
+        assert!(is_allowed_ws_origin(None, Some("127.0.0.1:8081"), Some("192.168.1.50")));
+
+        // Same-origin local & LAN origins -> allowed
+        assert!(is_allowed_ws_origin(
+            Some("http://127.0.0.1:8081"),
+            Some("127.0.0.1:8081"),
+            Some("192.168.1.50")
+        ));
+        assert!(is_allowed_ws_origin(
+            Some("http://localhost:8081"),
+            Some("localhost:8081"),
+            Some("192.168.1.50")
+        ));
+        assert!(is_allowed_ws_origin(
+            Some("http://192.168.1.50:8081"),
+            Some("192.168.1.50:8081"),
+            Some("192.168.1.50")
+        ));
+
+        // Cross-site / malicious / opaque origins -> strictly rejected (Anti-CSWSH)
+        for bad in [
+            "",
+            "null",
+            "NULL",
+            "file://",
+            "https://evil.com",
+            "http://evil.com:8081",
+            "http://192.168.1.99:8081",
+            "http://localhost:3000",
+            "http://user@127.0.0.1:8081",
+            "http://127.0.0.1:8081/evil",
+            "javascript://127.0.0.1:8081",
+        ] {
+            assert!(
+                !is_allowed_ws_origin(Some(bad), Some("127.0.0.1:8081"), Some("192.168.1.50")),
+                "Expected Origin '{bad}' to be REJECTED"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn local_admin_token_and_secure_by_default_approval_enforced() {
+        use crate::engines::security_engine::WebDeviceConfig;
+
+        let cm = ContextManager::new();
+        let default_state = ServerState::new(cm);
+        assert!(
+            default_state.require_approval.load(Ordering::Acquire),
+            "LAN pairing approval must be enabled by default"
+        );
+
+        let cm2 = ContextManager::new();
+        let state = ServerState::with_security_and_token(
+            cm2,
+            None,
+            WebDeviceConfig::default(),
+            Some("secret-token-256bit".to_string()),
+            true,
+        );
+        // Valid token + native client (no Origin) -> admin loopback
+        assert!(state.verify_local_admin_token(Some("secret-token-256bit"), false));
+        // Browser tab (Origin present) -> NEVER admin, even if token were known
+        assert!(!state.verify_local_admin_token(Some("secret-token-256bit"), true));
+        // Wrong or missing token -> rejected
+        assert!(!state.verify_local_admin_token(Some("wrong-token"), false));
+        assert!(!state.verify_local_admin_token(None, false));
+    }
+
+    #[test]
+    fn resolve_web_viewer_action_enforces_server_workspace_and_blocks_forged_actions() {
+        use crate::engines::workspace_engine::{MacroStep, Workspace};
+
+        let mut ws = Workspace::new_default("WEB-DEVICE-MAIN".to_string());
+        ws.profiles[0].id = "default".to_string();
+        ws.profiles[0].show_pc_volume_dock = true;
+        ws.profiles[0].show_spotify_volume_dock = false;
+
+        let mut btn_obs: Button = serde_json::from_value(serde_json::json!({
+            "id": "btn-obs",
+            "profile_id": "default",
+            "position": 0,
+            "label": "Escena 1",
+            "action_type": "OBS_SCENE_SWITCH",
+            "action_value": "Main",
+            "toggle_state_enabled": true,
+            "toggle_action_value": "BRB",
+            "long_press_action_type": "MEDIA_CONTROL",
+            "long_press_action_value": "PLAY_PAUSE",
+            "double_tap_action_type": "SOUNDBOARD",
+            "double_tap_action_value": "horn.mp3"
+        }))
+        .unwrap();
+        btn_obs.is_push_to_talk = false;
+
+        let mut btn_macro: Button = serde_json::from_value(serde_json::json!({
+            "id": "btn-macro",
+            "profile_id": "default",
+            "position": 1,
+            "label": "Go Live",
+            "action_type": "MULTI_ACTION",
+            "action_value": "macro"
+        }))
+        .unwrap();
+        btn_macro.macro_steps = vec![MacroStep {
+            action_type: "OBS_SCENE_SWITCH".to_string(),
+            action_value: "Starting".to_string(),
+            delay_ms: 100,
+        }];
+
+        ws.buttons = vec![btn_obs, btn_macro];
+
+        // 1. Valid tap resolves to server action (and ignores any forged client action_type!)
+        let (t, v, steps) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": 0,
+                "trigger": "tap",
+                "action_type": "SYSTEM_COMMAND",
+                "action_value": "SHUTDOWN"
+            }),
+        )
+        .expect("tap on configured button should resolve to server action");
+        assert_eq!(t, "OBS_SCENE_SWITCH");
+        assert_eq!(v, "Main");
+        assert!(steps.is_none());
+
+        // 2. Forged action without trigger on existing slot is REJECTED
+        assert!(resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": 0,
+                "action_type": "LAUNCH_APP",
+                "action_value": "cmd.exe"
+            })
+        )
+        .is_err());
+
+        // 3. Action on unconfigured slot is REJECTED
+        assert!(resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": 9,
+                "action_type": "LAUNCH_APP",
+                "action_value": "calc.exe"
+            })
+        )
+        .is_err());
+
+        // 4. Toggle OFF, long_press, and double_tap resolve strictly from server button
+        let (t_off, v_off, _) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({ "profile_id": "default", "position": 0, "trigger": "toggle_off" }),
+        )
+        .unwrap();
+        assert_eq!((t_off.as_str(), v_off.as_str()), ("OBS_SCENE_SWITCH", "BRB"));
+
+        let (t_lp, v_lp, _) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({ "profile_id": "default", "position": 0, "trigger": "long_press" }),
+        )
+        .unwrap();
+        assert_eq!((t_lp.as_str(), v_lp.as_str()), ("MEDIA_CONTROL", "PLAY_PAUSE"));
+
+        let (t_dt, v_dt, _) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({ "profile_id": "default", "position": 0, "trigger": "double_tap" }),
+        )
+        .unwrap();
+        assert_eq!((t_dt.as_str(), v_dt.as_str()), ("SOUNDBOARD", "horn.mp3"));
+
+        // 5. MULTI_ACTION always loads macro_steps from server, never forged client steps
+        let (mt, _, msteps) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": 1,
+                "trigger": "tap",
+                "macro_steps": [{ "action_type": "LAUNCH_APP", "action_value": "powershell.exe", "delay_ms": 0 }]
+            }),
+        )
+        .unwrap();
+        assert_eq!(mt, "MULTI_ACTION");
+        let msteps = msteps.expect("server macro steps must be returned");
+        assert_eq!(msteps.len(), 1);
+        assert_eq!(msteps[0].action_type, "OBS_SCENE_SWITCH");
+        assert_eq!(msteps[0].action_value, "Starting");
+
+        // 6. Enabled PC volume dock (position = -1) allows bounded 0..=100; rejects >100, disabled Spotify dock, and arbitrary commands
+        let (dt, dv, _) = resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": -1,
+                "action_type": "MEDIA_CONTROL",
+                "action_value": "PC_SET_VOL:65"
+            }),
+        )
+        .unwrap();
+        assert_eq!((dt.as_str(), dv.as_str()), ("MEDIA_CONTROL", "PC_SET_VOL:65"));
+
+        assert!(resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": -1,
+                "action_type": "MEDIA_CONTROL",
+                "action_value": "PC_SET_VOL:150"
+            })
+        )
+        .is_err());
+
+        assert!(resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": -1,
+                "action_type": "MEDIA_CONTROL",
+                "action_value": "SPOTIFY_SET_VOL:50"
+            })
+        )
+        .is_err());
+
+        assert!(resolve_web_viewer_action(
+            &ws,
+            &serde_json::json!({
+                "profile_id": "default",
+                "position": -1,
+                "action_type": "SYSTEM_COMMAND",
+                "action_value": "LOCK_PC"
+            })
+        )
+        .is_err());
+    }

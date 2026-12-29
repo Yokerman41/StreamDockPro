@@ -1,6 +1,6 @@
 use axum::{
     extract::{ws::WebSocketUpgrade, ConnectInfo},
-    http::StatusCode,
+    http::{header, HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post},
     Json, Router,
@@ -10,6 +10,8 @@ use std::sync::Arc;
 use tracing::warn;
 
 use super::{handle_socket, ServerState};
+
+pub const LOCAL_SESSION_TOKEN_HEADER: &str = "x-streamdock-token";
 
 pub fn create_router(state: Arc<ServerState>) -> Router {
     Router::new()
@@ -33,13 +35,21 @@ pub fn create_router(state: Arc<ServerState>) -> Router {
 
 async fn internal_shutdown_handler(
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     axum::extract::State(state): axum::extract::State<Arc<ServerState>>,
 ) -> impl IntoResponse {
-    if !peer_addr.ip().is_loopback() {
-        warn!("Rejected remote shutdown request from {peer_addr}");
+    let has_origin = headers.contains_key(header::ORIGIN);
+    let provided_token = headers
+        .get(LOCAL_SESSION_TOKEN_HEADER)
+        .and_then(|v| v.to_str().ok());
+    if !peer_addr.ip().is_loopback()
+        || has_origin
+        || !state.verify_local_admin_token(provided_token, has_origin)
+    {
+        warn!("Rejected unauthorized shutdown request from {peer_addr} (origin={has_origin})");
         return (
             StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "ok": false, "error": "Loopback only" })),
+            Json(serde_json::json!({ "ok": false, "error": "Unauthorized loopback control" })),
         );
     }
     state.request_graceful_shutdown();
@@ -52,6 +62,63 @@ pub fn generate_verification_code() -> String {
     let b = bytes.as_bytes();
     let num = u32::from_be_bytes([b[0], b[1], b[2], b[3]]) % 1_000_000;
     format!("{:06}", num)
+}
+
+/// Valida el header HTTP `Origin` en el handshake WebSocket para impedir ataques CSWSH
+/// desde páginas web externas abiertas en el navegador del usuario.
+///
+/// - Clientes nativos (Desktop Studio WPF, Android OkHttp) no envían `Origin` -> permitido.
+/// - Navegadores web siempre envían `Origin` -> solo se permite si coincide con el propio
+///   servidor (`Host` header o `localhost` / `127.0.0.1` / `[::1]` / IP LAN en puerto `8081`).
+pub fn is_allowed_ws_origin(
+    origin_header: Option<&str>,
+    host_header: Option<&str>,
+    local_ip: Option<&str>,
+) -> bool {
+    let Some(raw_origin) = origin_header else {
+        return true;
+    };
+    let trimmed = raw_origin.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
+        return false;
+    }
+    let rest = trimmed
+        .strip_prefix("http://")
+        .or_else(|| trimmed.strip_prefix("https://"));
+    let Some(authority) = rest else {
+        return false;
+    };
+    // Reject paths, queries, fragments, or userinfo (`user@host`) inside Origin
+    if authority.is_empty()
+        || authority.contains('/')
+        || authority.contains('?')
+        || authority.contains('#')
+        || authority.contains('@')
+    {
+        return false;
+    }
+
+    let authority_lower = authority.to_ascii_lowercase();
+    if let Some(host) = host_header.map(|h| h.trim().to_ascii_lowercase()) {
+        if !host.is_empty() && authority_lower == host {
+            return true;
+        }
+    }
+
+    if matches!(
+        authority_lower.as_str(),
+        "localhost:8081" | "127.0.0.1:8081" | "[::1]:8081"
+    ) {
+        return true;
+    }
+
+    if let Some(ip) = local_ip.map(str::trim).filter(|s| !s.is_empty()) {
+        if authority_lower == format!("{}:8081", ip.to_ascii_lowercase()) {
+            return true;
+        }
+    }
+
+    false
 }
 
 /// Lista blanca estricta de comandos permitidos desde el navegador web (solo visualización y ejecución, sin edición).
@@ -88,9 +155,36 @@ pub fn is_web_viewer_command_allowed(msg_type: &str) -> bool {
 async fn ws_handler(
     ws: WebSocketUpgrade,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     axum::extract::State(state): axum::extract::State<Arc<ServerState>>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_socket(socket, state, peer_addr))
+    let origin = headers
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok());
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok());
+    let local_ip = detect_local_ipv4();
+
+    if !is_allowed_ws_origin(origin, host, local_ip.as_deref()) {
+        warn!(
+            "Rejected WebSocket upgrade from {peer_addr} due to disallowed Origin: {:?}",
+            origin
+        );
+        return (StatusCode::FORBIDDEN, "Forbidden WebSocket Origin").into_response();
+    }
+
+    let has_origin = origin.is_some();
+    let provided_token = headers
+        .get(LOCAL_SESSION_TOKEN_HEADER)
+        .and_then(|v| v.to_str().ok());
+    let is_admin_loopback =
+        peer_addr.ip().is_loopback() && state.verify_local_admin_token(provided_token, has_origin);
+
+    ws.on_upgrade(move |socket| {
+        handle_socket(socket, state, peer_addr, is_admin_loopback, has_origin)
+    })
+    .into_response()
 }
 
 /// Resolves the primary local LAN IPv4 address using the unified network adapter selector.

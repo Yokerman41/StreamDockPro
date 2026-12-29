@@ -99,12 +99,14 @@ pub(super) async fn try_handle_admin_message(
                                 return true;
                             }
                             let pin_enabled = state.pairing_pin.read().await.is_some();
+                            let require_approval = state.require_approval.load(Ordering::Acquire);
                             let reply = WsEnvelope {
                                 r#type: "security_config".to_string(),
                                 uuid: envelope.uuid.clone(),
                                 timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                 payload: Some(serde_json::json!({
-                                    "pin_enabled": pin_enabled
+                                    "pin_enabled": pin_enabled,
+                                    "require_approval": require_approval
                                 })),
                             };
                             state.send_to(conn_id, &reply);
@@ -138,7 +140,8 @@ pub(super) async fn try_handle_admin_message(
                                 uuid: envelope.uuid.clone(),
                                 timestamp: Some(chrono::Utc::now().timestamp_millis() as u64),
                                 payload: Some(serde_json::json!({
-                                    "pin_enabled": pin_enabled
+                                    "pin_enabled": pin_enabled,
+                                    "require_approval": state.require_approval.load(Ordering::Acquire)
                                 })),
                             };
                             state.send_to(conn_id, &reply);
@@ -203,8 +206,9 @@ pub(super) async fn try_handle_admin_message(
                                 .as_ref()
                                 .and_then(|p| p.get("require_approval"))
                                 .and_then(|v| v.as_bool())
-                                .unwrap_or(false);
+                                .unwrap_or(true);
                             state.require_approval.store(enabled, Ordering::Release);
+                            state.persist_require_approval(enabled);
                             let reply = WsEnvelope {
                                 r#type: "security_config".to_string(),
                                 uuid: envelope.uuid.clone(),
@@ -263,6 +267,7 @@ pub(super) async fn try_handle_admin_message(
                                         state.send_to(pending.conn_id, &ack);
                                     } else {
                                         state.approved_uuids.insert(pending.uuid.clone(), ());
+                                        state.persist_approved_uuids();
                                         pending.authenticated_flag.store(true, Ordering::Release);
                                         state.mark_client_connected(&pending.uuid);
                                         let ctx_lock = state

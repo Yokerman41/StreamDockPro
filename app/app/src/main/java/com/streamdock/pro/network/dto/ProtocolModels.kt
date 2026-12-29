@@ -16,6 +16,7 @@ data class WsEnvelope(
 object MessageTypes {
     const val REGISTER_CLIENT = "register_client"
     const val REGISTER_ACK = "register_ack"
+    const val AUTH_CHALLENGE = "auth_challenge"
     const val AUTH_REQUIRED = "auth_required"
     const val ACTION = "action"
     const val DB_SYNC = "db_sync"

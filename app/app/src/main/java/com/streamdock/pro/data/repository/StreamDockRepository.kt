@@ -989,10 +989,45 @@ class StreamDockRepository(
                 MessageTypes.LIVE_STATE -> {
                     val parsed = gson.fromJson(payload, LiveStateSnapshot::class.java)
                     if (parsed != null) {
-                        _liveState.value = parsed.copy(
+                        val rawObs = parsed.obs.asNullable()
+                        val safeObs = if (rawObs != null) {
+                            ObsLiveStatus(
+                                connected = rawObs.connected,
+                                streaming = rawObs.streaming,
+                                recording = rawObs.recording,
+                                recordPaused = rawObs.recordPaused,
+                                streamDurationSec = rawObs.streamDurationSec,
+                                recordDurationSec = rawObs.recordDurationSec,
+                                currentScene = rawObs.currentScene.asNullable().orEmpty(),
+                                fps = rawObs.fps,
+                                droppedFrames = rawObs.droppedFrames,
+                                seLiveDetected = rawObs.seLiveDetected,
+                                canvasScenes = rawObs.canvasScenes.asNullable().orEmpty(),
+                                sourceVisibility = rawObs.sourceVisibility.asNullable().orEmpty(),
+                                multistreamTargets = rawObs.multistreamTargets.asNullable().orEmpty(),
+                            )
+                        } else {
+                            ObsLiveStatus()
+                        }
+                        val rawNp = parsed.nowPlaying.asNullable()
+                        val safeNp = if (rawNp != null) {
+                            NowPlayingInfo(
+                                title = rawNp.title.asNullable().orEmpty(),
+                                artist = rawNp.artist.asNullable().orEmpty(),
+                                sourceApp = rawNp.sourceApp.asNullable().orEmpty(),
+                                isPlaying = rawNp.isPlaying,
+                            )
+                        } else {
+                            NowPlayingInfo()
+                        }
+                        _liveState.value = LiveStateSnapshot(
                             localTime = parsed.localTime.asNullable().orEmpty(),
-                            obs = parsed.obs.asNullable() ?: ObsLiveStatus(),
-                            nowPlaying = parsed.nowPlaying.asNullable() ?: NowPlayingInfo(),
+                            obs = safeObs,
+                            nowPlaying = safeNp,
+                            masterVolumePercent = parsed.masterVolumePercent,
+                            masterMuted = parsed.masterMuted,
+                            micVolumePercent = parsed.micVolumePercent,
+                            micMuted = parsed.micMuted,
                             defaultOutputName = parsed.defaultOutputName.asNullable().orEmpty(),
                         )
                     }
@@ -1044,34 +1079,8 @@ class StreamDockRepository(
         return incoming
     }
 
-    private fun parseWorkspace(json: JsonElement?, previous: Workspace? = null): Workspace? {
-        if (json == null || !json.isJsonObject) return null
-        val obj = json.asJsonObject
-        val raw = gson.fromJson(obj, Workspace::class.java) ?: return null
-
-        // Cada perfil puede incluir sus propias dimensiones `grid_rows`/`grid_cols` desde el servidor
-        // (Rust / WPF / Web). Si un servidor antiguo los omite, preservamos los valores previos de Room
-        // (si el perfil ya existía) o heredamos las dimensiones del Workspace.
-        val wsRows = raw.gridRows.takeIf { it > 0 } ?: DEFAULT_ROWS
-        val wsCols = raw.gridCols.takeIf { it > 0 } ?: DEFAULT_COLS
-        val profilesJson = obj.getAsJsonArray("profiles")
-        val previousById = previous?.profiles?.associateBy { it.id }.orEmpty()
-
-        val fixedProfiles = raw.profiles.asNullable().orEmpty().mapIndexedNotNull { index, p ->
-            val pObj = profilesJson?.getOrNull(index)?.takeIf { it.isJsonObject }?.asJsonObject
-            val hasRows = pObj?.has("grid_rows") == true && p.gridRows > 0
-            val hasCols = pObj?.has("grid_cols") == true && p.gridCols > 0
-            val prev = p.asNullable()?.id?.let { previousById[it] }
-            p.asNullable()?.copy(
-                gridRows = if (hasRows) p.gridRows else (prev?.gridRows ?: wsRows),
-                gridCols = if (hasCols) p.gridCols else (prev?.gridCols ?: wsCols),
-            )
-        }
-        return sanitize(raw.copy(gridRows = wsRows, gridCols = wsCols, profiles = fixedProfiles))
-    }
-
-    private fun com.google.gson.JsonArray.getOrNull(index: Int): JsonElement? =
-        if (index in 0 until size()) get(index) else null
+    private fun parseWorkspace(json: JsonElement?, previous: Workspace? = null): Workspace? =
+        parseWorkspaceJson(clientUuid = clientUuid, json = json, previous = previous, gson = gson)
 
     private fun parseButton(json: JsonElement?): ButtonModel? {
         if (json == null || !json.isJsonObject) return null
@@ -1080,129 +1089,8 @@ class StreamDockRepository(
     }
 
     /** Normaliza un workspace: rellena nulos, corrige dimensiones inválidas y vincula botones. */
-    private fun sanitize(raw: Workspace): Workspace {
-        val wsRows = raw.gridRows.takeIf { it > 0 } ?: DEFAULT_ROWS
-        val wsCols = raw.gridCols.takeIf { it > 0 } ?: DEFAULT_COLS
-
-        val profiles = raw.profiles.asNullable().orEmpty().mapNotNull { p ->
-            val id = p.asNullable()?.id.asNullable()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            Profile(
-                id = id,
-                name = p.name.asNullable()?.takeIf { it.isNotBlank() } ?: "Página",
-                autoSwitchProcess = p.autoSwitchProcess,
-                autoSwitchButtonIds = p.autoSwitchButtonIds.asNullable().orEmpty()
-                    .mapNotNull { it.asNullable()?.trim()?.takeIf { s -> s.isNotEmpty() } }
-                    .distinct(),
-                isDefault = p.isDefault,
-                iconName = p.iconName.asNullable()?.takeIf { it.isNotBlank() } ?: "home",
-                backgroundColor = p.backgroundColor.asNullable()?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_BG,
-                gridRows = p.gridRows.takeIf { it > 0 } ?: wsRows,
-                gridCols = p.gridCols.takeIf { it > 0 } ?: wsCols,
-                showPcVolumeDock = p.showPcVolumeDock,
-                showSpotifyVolumeDock = p.showSpotifyVolumeDock,
-                showVoicemeeterVolumeDock = p.showVoicemeeterVolumeDock,
-                voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.voicemeeterDockTarget.asNullable()),
-                pinnedRowEnabled = p.pinnedRowEnabled,
-                autoReturnSeconds = p.autoReturnSeconds.coerceAtLeast(0),
-                autoReturnProfileId = p.autoReturnProfileId.asNullable()?.takeIf { it.isNotBlank() },
-                customVolumeBars = p.customVolumeBars.asNullable().orEmpty()
-                    .mapNotNull { bar ->
-                        val b = bar.asNullable() ?: return@mapNotNull null
-                        val tgt = b.target.asNullable()?.trim().orEmpty()
-                        if (tgt.isBlank()) return@mapNotNull null
-                        CustomVolumeBar(
-                            id = b.id.asNullable()?.takeIf { it.isNotBlank() } ?: "bar-${tgt.hashCode()}",
-                            kind = b.kind.asNullable()?.takeIf { it.isNotBlank() } ?: "output",
-                            target = tgt,
-                            label = b.label.asNullable()?.takeIf { it.isNotBlank() } ?: tgt,
-                            color = b.color.asNullable()?.takeIf { it.isNotBlank() } ?: "#3B82F6",
-                        )
-                    },
-            )
-        }
-        val profileIds = profiles.map { it.id }.toSet()
-        val fallbackProfileId = profiles.firstOrNull()?.id
-
-        val buttons = raw.buttons.asNullable().orEmpty()
-            .mapNotNull { b -> b.asNullable()?.let { sanitizeButton(it, fallbackProfileId) } }
-            .filter { it.profileId in profileIds }
-
-        val activeProfileId = raw.activeProfileId.asNullable()
-            ?.takeIf { id -> id in profileIds }
-            ?: fallbackProfileId
-            ?: ""
-
-        return Workspace(
-            clientUuid = clientUuid,
-            version = raw.version.coerceAtLeast(1L),
-            activeProfileId = activeProfileId,
-            gridRows = wsRows,
-            gridCols = wsCols,
-            profiles = profiles,
-            buttons = buttons,
-        )
-    }
-
-    private fun sanitizeButton(b: ButtonModel, fallbackProfileId: String? = null): ButtonModel? {
-        val pos = b.position.coerceIn(0, 255) // En Rust `position` es `u8` (0..255)
-        val profileId = b.profileId.asNullable()?.takeIf { it.isNotBlank() }
-            ?: fallbackProfileId
-            ?: return null
-        val id = b.id.asNullable()?.takeIf { it.isNotBlank() } ?: "btn-$profileId-$pos"
-        val actionType = b.actionType.asNullable()?.takeIf { it.isNotBlank() } ?: "NONE"
-        val actionValue = b.actionValue.asNullable() ?: ""
-        val rawIcon = b.iconName.asNullable()?.trim().orEmpty()
-        val resolvedIcon = if (rawIcon.isEmpty() || rawIcon == "default" || rawIcon == "none") {
-            IconMapper.inferIconNameForAction(actionType, actionValue) ?: rawIcon.ifEmpty { "none" }
-        } else {
-            rawIcon
-        }
-        val safeSteps = b.macroSteps.asNullable().orEmpty().map { step ->
-            MacroStep(
-                actionType = step.actionType.asNullable()?.takeIf { it.isNotBlank() } ?: "KEYBOARD_HOTKEY",
-                actionValue = step.actionValue.asNullable() ?: "",
-                delayMs = step.delayMs.coerceIn(0L, 60_000L),
-            )
-        }
-        return ButtonModel(
-            id = id,
-            profileId = profileId,
-            position = pos,
-            label = b.label.asNullable() ?: "",
-            iconName = resolvedIcon,
-            iconTint = b.iconTint,
-            backgroundColor = b.backgroundColor,
-            fontSize = b.fontSize?.coerceIn(1, 255), // En Rust `font_size` es `Option<u8>`
-            actionType = actionType,
-            actionValue = actionValue,
-            isActiveState = b.isActiveState,
-            requireConfirmation = b.requireConfirmation,
-            isPushToTalk = b.isPushToTalk,
-            longPressActionType = b.longPressActionType.asNullable()?.takeIf { it.isNotBlank() },
-            longPressActionValue = b.longPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
-            doubleTapActionType = b.doubleTapActionType.asNullable()?.takeIf { it.isNotBlank() },
-            doubleTapActionValue = b.doubleTapActionValue.asNullable()?.takeIf { it.isNotBlank() },
-            toggleStateEnabled = b.toggleStateEnabled,
-            toggleLabel = b.toggleLabel.asNullable()?.takeIf { it.isNotBlank() },
-            toggleColor = b.toggleColor.asNullable()?.takeIf { it.isNotBlank() },
-            toggleIcon = b.toggleIcon.asNullable()?.takeIf { it.isNotBlank() },
-            toggleActionValue = b.toggleActionValue.asNullable()?.takeIf { it.isNotBlank() },
-            colSpan = b.colSpan.coerceIn(1, 4),
-            rowSpan = b.rowSpan.coerceIn(1, 4),
-            liveWidget = b.liveWidget.asNullable()?.takeIf { it.isNotBlank() },
-            folderAutoReturnSec = b.folderAutoReturnSec.coerceAtLeast(0),
-            macroSteps = safeSteps,
-            widgetKind = b.widgetKind.asNullable()?.takeIf { it.isNotBlank() } ?: "button",
-            dialMin = b.dialMin,
-            dialMax = if (b.dialMax > b.dialMin) b.dialMax else b.dialMin + 100,
-            dialStep = b.dialStep.coerceAtLeast(1),
-            dialValue = b.dialValue,
-            dialUnit = b.dialUnit.asNullable() ?: "%",
-            dialTarget = b.dialTarget.asNullable().orEmpty(),
-            dialPressActionType = b.dialPressActionType.asNullable()?.takeIf { it.isNotBlank() },
-            dialPressActionValue = b.dialPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
-        )
-    }
+    private fun sanitize(raw: Workspace): Workspace =
+        sanitizeWorkspace(clientUuid = clientUuid, raw = raw)
 
     // ==========================================
     // Mensajes salientes
@@ -1680,6 +1568,173 @@ class StreamDockRepository(
             val hasCustomColor = !bg.isNullOrBlank() && bg != "#1A1B26" && bg != "#1E1E2E"
             val isDial = b.widgetKind.equals("dial", ignoreCase = true)
             return hasAction || hasLabel || hasIcon || hasCustomColor || isDial
+        }
+
+        private fun JsonArray.getOrNull(index: Int): JsonElement? =
+            if (index in 0 until size()) get(index) else null
+
+        /**
+         * Parsea un JSON `workspace` tolerando campos faltantes o nulos provenientes de servidores
+         * anteriores (p. ej. PC v3.1.0 sin `auto_switch_button_ids` ni campos de dial).
+         * Nunca invoca `.copy(...)` sobre objetos crudos instanciados por Gson via Unsafe.
+         */
+        fun parseWorkspaceJson(
+            clientUuid: String,
+            json: JsonElement?,
+            previous: Workspace? = null,
+            gson: com.google.gson.Gson = GsonProvider.gson,
+        ): Workspace? {
+            if (json == null || !json.isJsonObject) return null
+            val obj = json.asJsonObject
+            val raw = gson.fromJson(obj, Workspace::class.java) ?: return null
+            val profilesJson = obj.get("profiles")?.takeIf { it.isJsonArray }?.asJsonArray
+            return sanitizeWorkspace(
+                clientUuid = clientUuid,
+                raw = raw,
+                profilesJson = profilesJson,
+                previous = previous,
+            )
+        }
+
+        fun sanitizeWorkspace(
+            clientUuid: String,
+            raw: Workspace,
+            profilesJson: JsonArray? = null,
+            previous: Workspace? = null,
+        ): Workspace {
+            val wsRows = raw.gridRows.takeIf { it > 0 } ?: DEFAULT_ROWS
+            val wsCols = raw.gridCols.takeIf { it > 0 } ?: DEFAULT_COLS
+            val previousById = previous?.profiles?.associateBy { it.id }.orEmpty()
+
+            val profiles = raw.profiles.asNullable().orEmpty().mapIndexedNotNull { index, rawProfile ->
+                val p = rawProfile.asNullable() ?: return@mapIndexedNotNull null
+                val id = p.id.asNullable()?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                val pObj = profilesJson?.getOrNull(index)?.takeIf { it.isJsonObject }?.asJsonObject
+                val prev = previousById[id]
+                val resolvedRows = when {
+                    pObj != null -> if (pObj.has("grid_rows") && p.gridRows > 0) p.gridRows else (prev?.gridRows ?: wsRows)
+                    else -> p.gridRows.takeIf { it > 0 } ?: (prev?.gridRows ?: wsRows)
+                }
+                val resolvedCols = when {
+                    pObj != null -> if (pObj.has("grid_cols") && p.gridCols > 0) p.gridCols else (prev?.gridCols ?: wsCols)
+                    else -> p.gridCols.takeIf { it > 0 } ?: (prev?.gridCols ?: wsCols)
+                }
+                Profile(
+                    id = id,
+                    name = p.name.asNullable()?.takeIf { it.isNotBlank() } ?: "Página",
+                    autoSwitchProcess = p.autoSwitchProcess.asNullable()?.takeIf { it.isNotBlank() },
+                    autoSwitchButtonIds = p.autoSwitchButtonIds.asNullable().orEmpty()
+                        .mapNotNull { it.asNullable()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                        .distinct(),
+                    isDefault = p.isDefault,
+                    iconName = p.iconName.asNullable()?.takeIf { it.isNotBlank() } ?: "home",
+                    backgroundColor = p.backgroundColor.asNullable()?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_BG,
+                    gridRows = resolvedRows,
+                    gridCols = resolvedCols,
+                    showPcVolumeDock = p.showPcVolumeDock,
+                    showSpotifyVolumeDock = p.showSpotifyVolumeDock,
+                    showVoicemeeterVolumeDock = p.showVoicemeeterVolumeDock,
+                    voicemeeterDockTarget = normalizeVoicemeeterDockTarget(p.voicemeeterDockTarget.asNullable()),
+                    pinnedRowEnabled = p.pinnedRowEnabled,
+                    autoReturnSeconds = p.autoReturnSeconds.coerceAtLeast(0),
+                    autoReturnProfileId = p.autoReturnProfileId.asNullable()?.takeIf { it.isNotBlank() },
+                    customVolumeBars = p.customVolumeBars.asNullable().orEmpty()
+                        .mapNotNull { bar ->
+                            val b = bar.asNullable() ?: return@mapNotNull null
+                            val tgt = b.target.asNullable()?.trim().orEmpty()
+                            if (tgt.isBlank()) return@mapNotNull null
+                            CustomVolumeBar(
+                                id = b.id.asNullable()?.takeIf { it.isNotBlank() } ?: "bar-${tgt.hashCode()}",
+                                kind = b.kind.asNullable()?.takeIf { it.isNotBlank() } ?: "output",
+                                target = tgt,
+                                label = b.label.asNullable()?.takeIf { it.isNotBlank() } ?: tgt,
+                                color = b.color.asNullable()?.takeIf { it.isNotBlank() } ?: "#3B82F6",
+                            )
+                        },
+                )
+            }
+            val profileIds = profiles.map { it.id }.toSet()
+            val fallbackProfileId = profiles.firstOrNull()?.id
+
+            val buttons = raw.buttons.asNullable().orEmpty()
+                .mapNotNull { b -> b.asNullable()?.let { sanitizeButton(it, fallbackProfileId) } }
+                .filter { it.profileId in profileIds }
+
+            val activeProfileId = raw.activeProfileId.asNullable()
+                ?.takeIf { id -> id in profileIds }
+                ?: fallbackProfileId
+                ?: ""
+
+            return Workspace(
+                clientUuid = clientUuid,
+                version = raw.version.coerceAtLeast(1L),
+                activeProfileId = activeProfileId,
+                gridRows = wsRows,
+                gridCols = wsCols,
+                profiles = profiles,
+                buttons = buttons,
+            )
+        }
+
+        fun sanitizeButton(b: ButtonModel, fallbackProfileId: String? = null): ButtonModel? {
+            val pos = b.position.coerceIn(0, 255) // En Rust `position` es `u8` (0..255)
+            val profileId = b.profileId.asNullable()?.takeIf { it.isNotBlank() }
+                ?: fallbackProfileId
+                ?: return null
+            val id = b.id.asNullable()?.takeIf { it.isNotBlank() } ?: "btn-$profileId-$pos"
+            val actionType = b.actionType.asNullable()?.takeIf { it.isNotBlank() } ?: "NONE"
+            val actionValue = b.actionValue.asNullable() ?: ""
+            val rawIcon = b.iconName.asNullable()?.trim().orEmpty()
+            val resolvedIcon = if (rawIcon.isEmpty() || rawIcon == "default" || rawIcon == "none") {
+                IconMapper.inferIconNameForAction(actionType, actionValue) ?: rawIcon.ifEmpty { "none" }
+            } else {
+                rawIcon
+            }
+            val safeSteps = b.macroSteps.asNullable().orEmpty().map { step ->
+                MacroStep(
+                    actionType = step.actionType.asNullable()?.takeIf { it.isNotBlank() } ?: "KEYBOARD_HOTKEY",
+                    actionValue = step.actionValue.asNullable() ?: "",
+                    delayMs = step.delayMs.coerceIn(0L, 60_000L),
+                )
+            }
+            return ButtonModel(
+                id = id,
+                profileId = profileId,
+                position = pos,
+                label = b.label.asNullable() ?: "",
+                iconName = resolvedIcon,
+                iconTint = b.iconTint,
+                backgroundColor = b.backgroundColor,
+                fontSize = b.fontSize?.coerceIn(1, 255), // En Rust `font_size` es `Option<u8>`
+                actionType = actionType,
+                actionValue = actionValue,
+                isActiveState = b.isActiveState,
+                requireConfirmation = b.requireConfirmation,
+                isPushToTalk = b.isPushToTalk,
+                longPressActionType = b.longPressActionType.asNullable()?.takeIf { it.isNotBlank() },
+                longPressActionValue = b.longPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
+                doubleTapActionType = b.doubleTapActionType.asNullable()?.takeIf { it.isNotBlank() },
+                doubleTapActionValue = b.doubleTapActionValue.asNullable()?.takeIf { it.isNotBlank() },
+                toggleStateEnabled = b.toggleStateEnabled,
+                toggleLabel = b.toggleLabel.asNullable()?.takeIf { it.isNotBlank() },
+                toggleColor = b.toggleColor.asNullable()?.takeIf { it.isNotBlank() },
+                toggleIcon = b.toggleIcon.asNullable()?.takeIf { it.isNotBlank() },
+                toggleActionValue = b.toggleActionValue.asNullable()?.takeIf { it.isNotBlank() },
+                colSpan = b.colSpan.coerceIn(1, 4),
+                rowSpan = b.rowSpan.coerceIn(1, 4),
+                liveWidget = b.liveWidget.asNullable()?.takeIf { it.isNotBlank() },
+                folderAutoReturnSec = b.folderAutoReturnSec.coerceAtLeast(0),
+                macroSteps = safeSteps,
+                widgetKind = b.widgetKind.asNullable()?.takeIf { it.isNotBlank() } ?: "button",
+                dialMin = b.dialMin,
+                dialMax = if (b.dialMax > b.dialMin) b.dialMax else b.dialMin + 100,
+                dialStep = b.dialStep.coerceAtLeast(1),
+                dialValue = b.dialValue,
+                dialUnit = b.dialUnit.asNullable() ?: "%",
+                dialTarget = b.dialTarget.asNullable().orEmpty(),
+                dialPressActionType = b.dialPressActionType.asNullable()?.takeIf { it.isNotBlank() },
+                dialPressActionValue = b.dialPressActionValue.asNullable()?.takeIf { it.isNotBlank() },
+            )
         }
     }
 }

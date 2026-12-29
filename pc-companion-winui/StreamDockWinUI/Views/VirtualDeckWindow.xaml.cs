@@ -15,6 +15,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Newtonsoft.Json;
 using StreamDockWinUI.Models;
+using StreamDockWinUI.Services;
 using StreamDockWinUI.ViewModels;
 using WinForms = System.Windows.Forms;
 using Brush = System.Windows.Media.Brush;
@@ -978,7 +979,6 @@ namespace StreamDockWinUI.Views
             int baseRows = prof.SafeGridRows;
             int cols = _isRotatedGrid ? baseRows : baseCols;
             int rows = _isRotatedGrid ? baseCols : baseRows;
-            int totalSlots = cols * rows;
 
             for (int c = 0; c < cols; c++)
                 DeckGridHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -991,18 +991,13 @@ namespace StreamDockWinUI.Views
                 byPos[b.Position] = b;
             }
 
-            var occupied = new HashSet<int>();
+            var placements = DeckGridLayoutHelper.ComputePlacements(rows, cols, byPos);
             bool dense = cols >= 6 || rows >= 6;
             double gap = dense ? 3.5 : 5;
 
-            for (int pos = 0; pos < totalSlots; pos++)
+            foreach (var p in placements)
             {
-                if (occupied.Contains(pos)) continue;
-                int r = pos / cols;
-                int c = pos % cols;
-
-                byPos.TryGetValue(pos, out var btn);
-                if (btn == null || !btn.IsConfigured)
+                if (p.Button == null)
                 {
                     var emptyTile = new Border
                     {
@@ -1013,28 +1008,17 @@ namespace StreamDockWinUI.Views
                         CornerRadius = new CornerRadius(dense ? 9 : 12),
                         Margin = new Thickness(gap)
                     };
-                    Grid.SetRow(emptyTile, r);
-                    Grid.SetColumn(emptyTile, c);
+                    Grid.SetRow(emptyTile, p.Row);
+                    Grid.SetColumn(emptyTile, p.Col);
                     DeckGridHost.Children.Add(emptyTile);
                     continue;
                 }
 
-                int colSpan = Math.Min(Math.Max(1, btn.ColSpan), cols - c);
-                int rowSpan = Math.Min(Math.Max(1, btn.RowSpan), rows - r);
-                for (int dr = 0; dr < rowSpan; dr++)
-                {
-                    for (int dc = 0; dc < colSpan; dc++)
-                    {
-                        if (dr != 0 || dc != 0)
-                            occupied.Add((r + dr) * cols + (c + dc));
-                    }
-                }
-
-                var tile = BuildDeckTileElement(btn, dense, gap);
-                Grid.SetRow(tile, r);
-                Grid.SetColumn(tile, c);
-                Grid.SetColumnSpan(tile, colSpan);
-                Grid.SetRowSpan(tile, rowSpan);
+                var tile = BuildDeckTileElement(p.Button, dense, gap);
+                Grid.SetRow(tile, p.Row);
+                Grid.SetColumn(tile, p.Col);
+                Grid.SetColumnSpan(tile, p.ColSpan);
+                Grid.SetRowSpan(tile, p.RowSpan);
                 DeckGridHost.Children.Add(tile);
             }
         }
